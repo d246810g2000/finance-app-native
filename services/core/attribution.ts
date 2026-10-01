@@ -7,7 +7,6 @@ import type { CustomAccountMappings, RawRecord } from '../../types';
 
 export interface AttributionOptions {
   splitProjects?: string[] | null;
-  isSplitShared?: boolean;
   customMappings?: CustomAccountMappings;
 }
 
@@ -37,22 +36,14 @@ export const isSharedAccountName = (
 };
 
 /**
- * Project splitting takes precedence over account splitting. The factor is applied
- * once so a shared project paid from a shared account never becomes 25%.
+ * 只有列在分帳專案裡的支出折半。共享帳戶本身不折，避免和專案分帳搞成兩套規則。
  */
 export const resolveExpenseSplitFactor = (
   project: string | undefined,
-  payAccount: string | undefined,
+  _payAccount: string | undefined,
   options: AttributionOptions = {},
 ): number => {
   if (project && options.splitProjects?.includes(project)) return 0.5;
-  if (
-    options.isSplitShared &&
-    payAccount &&
-    isSharedAccountName(payAccount, options.customMappings)
-  ) {
-    return 0.5;
-  }
   return 1;
 };
 

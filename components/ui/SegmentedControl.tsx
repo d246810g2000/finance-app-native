@@ -97,8 +97,8 @@ export default function SegmentedControl<T extends string>({
         <View
             style={[
                 styles.track,
-                fullWidth && styles.trackFull,
                 isCompact && styles.trackCompact,
+                fullWidth && styles.trackFull,
             ]}
             accessibilityRole="tablist"
             accessibilityLabel={accessibilityLabel}

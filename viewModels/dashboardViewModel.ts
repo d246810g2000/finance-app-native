@@ -16,7 +16,6 @@ export interface DashboardAggregationInput {
   endDate: Date;
   accountFilter: string[] | null;
   excludedAccounts: string[];
-  isSplitShared: boolean;
 }
 
 const EMPTY_AGGREGATION: DashboardAggregation = {
@@ -34,7 +33,6 @@ export function buildDashboardAggregation(input: DashboardAggregationInput): Das
     input.endDate,
     input.accountFilter,
     input.excludedAccounts,
-    input.isSplitShared,
   );
 }
 

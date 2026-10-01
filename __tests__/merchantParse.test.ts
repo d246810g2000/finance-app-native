@@ -50,17 +50,15 @@ describe('resolveExpenseSplitFactor', () => {
   it('applies project split only once even if account is also shared', () => {
     const factor = resolveExpenseSplitFactor('共同開銷', '共享樂天帳戶', {
       splitProjects: ['共同開銷'],
-      isSplitShared: true,
     });
     expect(factor).toBe(0.5);
   });
 
-  it('falls back to shared-account split when project is not in list', () => {
+  it('keeps the full amount when the project is not in the split list', () => {
     const factor = resolveExpenseSplitFactor('正常開銷', '共享樂天帳戶', {
       splitProjects: ['共同開銷'],
-      isSplitShared: true,
     });
-    expect(factor).toBe(0.5);
+    expect(factor).toBe(1);
   });
 });
 

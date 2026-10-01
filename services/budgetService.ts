@@ -1,8 +1,8 @@
 
-import * as FileSystem from 'expo-file-system/legacy';
 import { RawRecord, BudgetRule, BudgetStatus, BudgetCalculationResult, BudgetGlobalConfig, FixedProjectStatus } from '../types';
-import { isSharedAccountName } from './core/attribution';
-import { convertAmountToTwd } from './core/parsing';
+import { readStoredJson, writeStoredJson } from './persistence/jsonFileStore';
+import { countedExpenseAmount } from './expenseAccounting';
+import { countExpenses, isRecordInMonth } from './monthExpenseLedger';
 import {
   buildRecordIndex,
   selectMonthRecords,
@@ -11,22 +11,42 @@ import {
 
 const BUDGET_FILE_NAME = 'budget_rules.json';
 const CONFIG_FILE_NAME = 'budget_config.json';
-const BUDGET_FILE_URI = (FileSystem.documentDirectory || FileSystem.cacheDirectory) + BUDGET_FILE_NAME;
-const CONFIG_FILE_URI = (FileSystem.documentDirectory || FileSystem.cacheDirectory) + CONFIG_FILE_NAME;
+
+const BUILT_IN_SPLITS_VERSION = 1;
+const BUILT_IN_SPLIT_PROJECTS = ['共同開銷', '住家支出'];
 
 // Default configuration
 const DEFAULT_CONFIG: BudgetGlobalConfig = {
-  includedProjects: ['正常開銷', '共同開銷'],
-  splitProjects: ['共同開銷'],
-  projectGroups: {},
+  includedProjects: ['正常開銷', '共同開銷', '住家支出'],
+  splitProjects: [...BUILT_IN_SPLIT_PROJECTS],
+  projectGroups: { 住家支出: 'fixed' },
+  builtInSplitsVersion: BUILT_IN_SPLITS_VERSION,
 };
+
+/** 舊設定補上共同開銷、住家支出的 50% 分帳。已套用過的設定不再改，方便之後手動關掉。 */
+export function applyBuiltInSplitProjects(config: BudgetGlobalConfig): BudgetGlobalConfig {
+  if ((config.builtInSplitsVersion ?? 0) >= BUILT_IN_SPLITS_VERSION) return config;
+  const splitProjects = [...(config.splitProjects || [])];
+  for (const name of BUILT_IN_SPLIT_PROJECTS) {
+    if (!splitProjects.includes(name)) splitProjects.push(name);
+  }
+  const includedProjects = [...(config.includedProjects || [])];
+  if (!includedProjects.includes('住家支出')) includedProjects.push('住家支出');
+  const projectGroups = { ...config.projectGroups };
+  if (!projectGroups['住家支出']) projectGroups['住家支出'] = 'fixed';
+  return {
+    ...config,
+    includedProjects,
+    splitProjects,
+    projectGroups,
+    builtInSplitsVersion: BUILT_IN_SPLITS_VERSION,
+  };
+}
 
 export const loadBudgets = async (): Promise<BudgetRule[]> => {
   try {
-    const info = await FileSystem.getInfoAsync(BUDGET_FILE_URI);
-    if (!info.exists) return [];
-    const content = await FileSystem.readAsStringAsync(BUDGET_FILE_URI);
-    const parsed = JSON.parse(content);
+    const parsed = await readStoredJson<unknown[]>(BUDGET_FILE_NAME);
+    if (!Array.isArray(parsed)) return [];
     // 向下相容：移除舊的 group 欄位（如果有的話）
     return parsed.map((b: unknown) => {
       const rule = b as Partial<BudgetRule>;
@@ -44,7 +64,7 @@ export const loadBudgets = async (): Promise<BudgetRule[]> => {
 
 export const saveBudgets = async (budgets: BudgetRule[]): Promise<void> => {
   try {
-    await FileSystem.writeAsStringAsync(BUDGET_FILE_URI, JSON.stringify(budgets));
+    await writeStoredJson(BUDGET_FILE_NAME, budgets);
   } catch (e) {
     console.error('Failed to save budgets', e);
   }
@@ -52,16 +72,20 @@ export const saveBudgets = async (budgets: BudgetRule[]): Promise<void> => {
 
 export const loadBudgetConfig = async (): Promise<BudgetGlobalConfig> => {
   try {
-    const info = await FileSystem.getInfoAsync(CONFIG_FILE_URI);
-    if (!info.exists) return DEFAULT_CONFIG;
-    const content = await FileSystem.readAsStringAsync(CONFIG_FILE_URI);
-    const parsed = JSON.parse(content);
+    const parsed = await readStoredJson<BudgetGlobalConfig & { projectBudgets?: unknown }>(CONFIG_FILE_NAME);
+    if (!parsed) return DEFAULT_CONFIG;
     // 向下相容：若缺少 projectGroups 欄位，自動填入空物件
     const { projectBudgets: _legacyProjectBudgets, ...rest } = parsed;
-    return {
+    const normalized = applyBuiltInSplitProjects({
       ...rest,
+      splitProjects: rest.splitProjects || [],
+      includedProjects: rest.includedProjects || [],
       projectGroups: parsed.projectGroups || {},
-    };
+    });
+    if ((parsed.builtInSplitsVersion ?? 0) < BUILT_IN_SPLITS_VERSION) {
+      await saveBudgetConfig(normalized);
+    }
+    return normalized;
   } catch (e) {
     console.error('Failed to load budget config', e);
     return DEFAULT_CONFIG;
@@ -70,7 +94,7 @@ export const loadBudgetConfig = async (): Promise<BudgetGlobalConfig> => {
 
 export const saveBudgetConfig = async (config: BudgetGlobalConfig): Promise<void> => {
   try {
-    await FileSystem.writeAsStringAsync(CONFIG_FILE_URI, JSON.stringify(config));
+    await writeStoredJson(CONFIG_FILE_NAME, config);
   } catch (e) {
     console.error('Failed to save budget config', e);
   }
@@ -82,6 +106,51 @@ export const saveBudgetConfig = async (config: BudgetGlobalConfig): Promise<void
 export const getProjectGroup = (project: string, config: BudgetGlobalConfig): 'fixed' | 'daily' => {
   return config.projectGroups[project] || 'daily';
 };
+
+type IncludedSpend = {
+  dailyCategorySpent: Record<string, number>;
+  fixedCategorySpent: Record<string, number>;
+  fixedProjectSpent: Record<string, number>;
+  paidFixedProjects: Set<string>;
+  totalSpent: number;
+  totalDailySpent: number;
+  totalFixedSpent: number;
+};
+
+function collectIncludedSpend(monthRecords: RawRecord[], config: BudgetGlobalConfig): IncludedSpend {
+  const dailyCategorySpent: Record<string, number> = {};
+  const fixedCategorySpent: Record<string, number> = {};
+  const fixedProjectSpent: Record<string, number> = {};
+  const paidFixedProjects = new Set<string>();
+  let totalSpent = 0;
+  let totalDailySpent = 0;
+  let totalFixedSpent = 0;
+
+  countExpenses(monthRecords, config).forEach((expense) => {
+    if (!expense.inBudget) return;
+    const { amount, category, project } = expense;
+    totalSpent += amount;
+    if (expense.group === 'fixed') {
+      fixedProjectSpent[project] = (fixedProjectSpent[project] || 0) + amount;
+      fixedCategorySpent[category] = (fixedCategorySpent[category] || 0) + amount;
+      totalFixedSpent += amount;
+      paidFixedProjects.add(project);
+    } else {
+      dailyCategorySpent[category] = (dailyCategorySpent[category] || 0) + amount;
+      totalDailySpent += amount;
+    }
+  });
+
+  return {
+    dailyCategorySpent,
+    fixedCategorySpent,
+    fixedProjectSpent,
+    paidFixedProjects,
+    totalSpent,
+    totalDailySpent,
+    totalFixedSpent,
+  };
+}
 
 /**
  * 從 Periodic 字串或日期字串提取扣款日 (Day)
@@ -112,6 +181,29 @@ const getDueDayFromRecord = (record: RawRecord): number | null => {
   return null;
 };
 
+/** 納入預算的專案，依分類加總（含固定與日常）。健檢的跨月比較用這份。 */
+export function includedCategorySpend(
+  records: RawRecord[],
+  targetMonth: Date,
+  config: BudgetGlobalConfig,
+): Record<string, number> {
+  const year = targetMonth.getFullYear();
+  const monthIndex = targetMonth.getMonth();
+  const spend = collectIncludedSpend(
+    records.filter(record => isRecordInMonth(record, year, monthIndex)),
+    config,
+  );
+  const totals: Record<string, number> = {};
+  for (const [category, amount] of Object.entries(spend.dailyCategorySpent)) {
+    totals[category] = (totals[category] || 0) + amount;
+  }
+  for (const [category, amount] of Object.entries(spend.fixedCategorySpent)) {
+    totals[category] = (totals[category] || 0) + amount;
+  }
+  for (const category of Object.keys(totals)) totals[category] = Math.round(totals[category]);
+  return totals;
+}
+
 export const calculateBudgetStatus = (
   records: RawRecord[],
   budgets: BudgetRule[],
@@ -128,78 +220,18 @@ export const calculateBudgetStatus = (
   // 1. Filter records for the target month
   const monthRecords = recordIndex
     ? selectMonthRecords(recordIndex, targetMonth).map(record => record.raw)
-    : records.filter(record => {
-    let year, month;
-    if (record.parsedDate) {
-      year = record.parsedDate.getFullYear();
-      month = record.parsedDate.getMonth();
-    } else if (record['日期'] && typeof record['日期'] === 'string') {
-      const dateStr = record['日期'];
-      if (dateStr.includes('/') || dateStr.includes('-')) {
-        const parts = dateStr.includes('/') ? dateStr.split('/') : dateStr.split('-');
-        if (parts.length === 3) {
-          year = parseInt(parts[0], 10);
-          month = parseInt(parts[1], 10) - 1;
-        } else {
-          return false;
-        }
-      } else if (dateStr.length >= 8) {
-        year = parseInt(dateStr.substring(0, 4), 10);
-        month = parseInt(dateStr.substring(4, 6), 10) - 1;
-      } else {
-        return false;
-      }
-    } else {
-      return false;
-    }
-    return year === targetYear && month === targetMonthIndex;
-      });
+    : records.filter(record => isRecordInMonth(record, targetYear, targetMonthIndex));
 
   // 2. Aggregate expenses by category AND project group
-  const dailyCategorySpent: { [category: string]: number } = {};
-  const fixedCategorySpent: { [category: string]: number } = {};
-  const fixedProjectSpent: { [project: string]: number } = {};
-  let totalSpent = 0;
-  let totalDailySpent = 0;
-  let totalFixedSpent = 0;
-
-  // 追蹤固定支出專案是否已付 (用於判斷待繳)
-  const paidFixedProjects = new Set<string>();
-
-  monthRecords.forEach(record => {
-    const expenseAccount = record['付款(轉出)'];
-    const incomeAccount = record['收款(轉入)'];
-    const category = record['分類'] || '';
-
-    if (expenseAccount && !incomeAccount && record['分類'] !== 'SYSTEM' && record['分類'] !== '代付') {
-      const project = record['專案'] || '';
-
-      if (!config.includedProjects.includes(project)) {
-        return;
-      }
-
-      let amount = Math.abs(convertAmountToTwd(record['金額'], record['幣別']));
-
-      if (config.splitProjects.includes(project)) {
-        amount = amount * 0.5;
-      } else if (isSharedAccountName(expenseAccount) && config.isSplitEnabled) {
-        amount = amount * 0.5;
-      }
-
-      totalSpent += amount;
-
-      const group = getProjectGroup(project, config);
-      if (group === 'fixed') {
-        fixedProjectSpent[project] = (fixedProjectSpent[project] || 0) + amount;
-        fixedCategorySpent[category] = (fixedCategorySpent[category] || 0) + amount;
-        totalFixedSpent += amount;
-        paidFixedProjects.add(project);
-      } else {
-        dailyCategorySpent[category] = (dailyCategorySpent[category] || 0) + amount;
-        totalDailySpent += amount;
-      }
-    }
-  });
+  const {
+    dailyCategorySpent,
+    fixedCategorySpent,
+    fixedProjectSpent,
+    paidFixedProjects,
+    totalSpent,
+    totalDailySpent,
+    totalFixedSpent,
+  } = collectIncludedSpend(monthRecords, config);
 
   // 3. Map budget rules to daily statuses
   let totalFixedBudget = 0;
@@ -290,8 +322,7 @@ export const calculateBudgetStatus = (
     const dueDay = getDueDayFromRecord(lastRecord);
     if (dueDay === null) return;
 
-    let lastAmount = Math.abs(convertAmountToTwd(lastRecord['金額'], lastRecord['幣別']));
-    if (config.splitProjects.includes(project)) lastAmount *= 0.5;
+    const lastAmount = countedExpenseAmount(lastRecord, config.splitProjects);
 
     pendingItems.push({
       name: project,

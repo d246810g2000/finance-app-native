@@ -43,29 +43,28 @@ describe('finance core normalization', () => {
     ).toMatchObject({ kind: 'special', splitFactor: 1 });
   });
 
-  it('applies shared-account splitting only once and lets project splitting win', () => {
-    const shared = normalizeTransaction({
+  it('splits only listed projects, not shared accounts', () => {
+    const sharedAccount = normalizeTransaction({
       '日期': '20260702',
       '分類': '餐飲',
       '金額': '1000',
       '幣別': 'TWD',
       '付款(轉出)': '共享樂天帳戶',
-    }, { isSplitShared: true });
+    });
 
-    const projectWins = normalizeTransaction({
+    const projectSplit = normalizeTransaction({
       '日期': '20260702',
       '分類': '餐飲',
       '金額': '1000',
       '幣別': 'TWD',
       '專案': '共同開銷',
-      '付款(轉出)': '現金',
-    }, { splitProjects: ['共同開銷'], isSplitShared: true });
+      '付款(轉出)': '共享樂天帳戶',
+    }, { splitProjects: ['共同開銷'] });
 
-    expect(shared.splitFactor).toBe(0.5);
-    expect(projectWins.splitFactor).toBe(0.5);
+    expect(sharedAccount.splitFactor).toBe(1);
+    expect(projectSplit.splitFactor).toBe(0.5);
     expect(resolveExpenseSplitFactor('共同開銷', '小伊帳戶', {
       splitProjects: ['共同開銷'],
-      isSplitShared: true,
     })).toBe(0.5);
   });
 });

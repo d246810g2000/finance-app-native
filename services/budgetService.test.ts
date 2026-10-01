@@ -1,5 +1,24 @@
-import { calculateBudgetStatus } from './budgetService';
+import { applyBuiltInSplitProjects, calculateBudgetStatus } from './budgetService';
 import { RawRecord, BudgetRule, BudgetGlobalConfig } from '../types';
+
+describe('applyBuiltInSplitProjects', () => {
+  test('adds 住家支出 once, then leaves a later opt-out alone', () => {
+    const upgraded = applyBuiltInSplitProjects({
+      includedProjects: ['正常開銷', '共同開銷'],
+      splitProjects: ['共同開銷'],
+      projectGroups: {},
+    });
+    expect(upgraded.splitProjects).toEqual(['共同開銷', '住家支出']);
+    expect(upgraded.includedProjects).toContain('住家支出');
+    expect(upgraded.projectGroups['住家支出']).toBe('fixed');
+
+    const optedOut = applyBuiltInSplitProjects({
+      ...upgraded,
+      splitProjects: ['共同開銷'],
+    });
+    expect(optedOut.splitProjects).toEqual(['共同開銷']);
+  });
+});
 
 describe('budgetService - calculation logic', () => {
   const mockConfig: BudgetGlobalConfig = {
@@ -91,5 +110,32 @@ describe('budgetService - calculation logic', () => {
     // 住家支出 is paid. Next should be 房屋購置 on 03/20.
     expect(result.nextFixedExpense?.name).toBe('房屋購置');
     expect(result.nextFixedExpense?.date).toBe('03/20');
+  });
+
+  test('rounds each expense and skips 其他/代付', () => {
+    const records: RawRecord[] = [
+      {
+        '日期': '20260305',
+        '分類': '餐飲食品',
+        '子分類': '午餐',
+        '專案': '正常開銷',
+        '金額': '100.6',
+        '幣別': 'TWD',
+        '付款(轉出)': 'Cash',
+        '收款(轉入)': '',
+      } as RawRecord,
+      {
+        '日期': '20260306',
+        '分類': '其他',
+        '子分類': '代付',
+        '專案': '正常開銷',
+        '金額': '9000',
+        '幣別': 'TWD',
+        '付款(轉出)': 'Cash',
+        '收款(轉入)': '',
+      } as RawRecord,
+    ];
+    const result = calculateBudgetStatus(records, mockBudgets, targetMonth, mockConfig);
+    expect(result.totalDailySpent).toBe(101);
   });
 });

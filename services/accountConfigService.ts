@@ -1,18 +1,13 @@
-import * as FileSystem from 'expo-file-system/legacy';
 import { CustomAccountMappings } from '../types';
+import { readStoredJson, writeStoredJson } from './persistence/jsonFileStore';
 
 const ACCOUNT_CONFIG_FILE_NAME = 'account_config.json';
-const ACCOUNT_CONFIG_FILE_URI = (FileSystem.documentDirectory || FileSystem.cacheDirectory) + ACCOUNT_CONFIG_FILE_NAME;
-
 const CUSTOM_MAPPINGS_FILE_NAME = 'custom_account_mappings.json';
-const CUSTOM_MAPPINGS_FILE_URI = (FileSystem.documentDirectory || FileSystem.cacheDirectory) + CUSTOM_MAPPINGS_FILE_NAME;
 
 export const loadExcludedAccounts = async (): Promise<string[]> => {
     try {
-        const info = await FileSystem.getInfoAsync(ACCOUNT_CONFIG_FILE_URI);
-        if (!info.exists) return [];
-        const content = await FileSystem.readAsStringAsync(ACCOUNT_CONFIG_FILE_URI);
-        return JSON.parse(content);
+        const parsed = await readStoredJson<string[]>(ACCOUNT_CONFIG_FILE_NAME);
+        return Array.isArray(parsed) ? parsed : [];
     } catch (e) {
         console.error('Failed to load account config', e);
         return [];
@@ -21,7 +16,7 @@ export const loadExcludedAccounts = async (): Promise<string[]> => {
 
 export const saveExcludedAccounts = async (excludedAccounts: string[]): Promise<void> => {
     try {
-        await FileSystem.writeAsStringAsync(ACCOUNT_CONFIG_FILE_URI, JSON.stringify(excludedAccounts));
+        await writeStoredJson(ACCOUNT_CONFIG_FILE_NAME, excludedAccounts);
     } catch (e) {
         console.error('Failed to save account config', e);
     }
@@ -29,10 +24,8 @@ export const saveExcludedAccounts = async (excludedAccounts: string[]): Promise<
 
 export const loadCustomAccountMappings = async (): Promise<CustomAccountMappings> => {
     try {
-        const info = await FileSystem.getInfoAsync(CUSTOM_MAPPINGS_FILE_URI);
-        if (!info.exists) return {};
-        const content = await FileSystem.readAsStringAsync(CUSTOM_MAPPINGS_FILE_URI);
-        return JSON.parse(content);
+        const parsed = await readStoredJson<CustomAccountMappings>(CUSTOM_MAPPINGS_FILE_NAME);
+        return parsed && typeof parsed === 'object' ? parsed : {};
     } catch (e) {
         console.error('Failed to load custom account mappings', e);
         return {};
@@ -41,7 +34,7 @@ export const loadCustomAccountMappings = async (): Promise<CustomAccountMappings
 
 export const saveCustomAccountMappings = async (mappings: CustomAccountMappings): Promise<void> => {
     try {
-        await FileSystem.writeAsStringAsync(CUSTOM_MAPPINGS_FILE_URI, JSON.stringify(mappings));
+        await writeStoredJson(CUSTOM_MAPPINGS_FILE_NAME, mappings);
     } catch (e) {
         console.error('Failed to save custom account mappings', e);
     }

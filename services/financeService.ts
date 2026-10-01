@@ -29,6 +29,7 @@ import {
   normalizeNoteLines,
 } from './merchantParse';
 import { filterAndSortRecords } from './aggregationService';
+import { countedExpenseAmount, isCountableExpense } from './expenseAccounting';
 
 export {
   extractMerchantName,
@@ -529,16 +530,12 @@ export const isSharedAccountName = (
   return isSharedAccountNameCore(accountName, customMappings);
 };
 
-/**
- * 支出分帳係數（最多 ×0.5 一次，避免專案＋共享帳戶疊加變成 0.25）
- * 優先：專案在 splitProjects；否則在 isSplitShared 時對共享付款帳戶分帳
- */
+/** 支出分帳係數：只有分帳專案折半。 */
 export const resolveExpenseSplitFactor = (
   project: string | undefined,
   payAccount: string | undefined,
   options: {
     splitProjects?: string[] | null;
-    isSplitShared?: boolean;
     customMappings?: CustomAccountMappings;
   } = {}
 ): number => resolveExpenseSplitFactorCore(project, payAccount, options);
@@ -551,6 +548,31 @@ export type BurdenSplitSummary = {
   sharedCount: number;
 };
 
+export type BurdenExpenseLists = {
+  personal: TransformedRecord[];
+  shared: TransformedRecord[];
+};
+
+
+/** 個人全額與共同份額的支出明細。共同份額列的金額已是 50%。 */
+export const listBurdenExpenses = (
+  rawRecords: RawRecord[],
+  startDate: Date | null,
+  endDate: Date | null,
+  options: { splitProjects?: string[] } = {}
+): BurdenExpenseLists => {
+  const { countExpenses, presentCountedExpense } = require('./monthExpenseLedger') as typeof import('./monthExpenseLedger');
+  const rows = countExpenses(filterAndSortRecords(rawRecords, startDate, endDate), {
+    splitProjects: options.splitProjects ?? [],
+    includedProjects: [],
+    projectGroups: {},
+  });
+  return {
+    personal: rows.filter((row) => row.side === 'personal').map((row) => row.display),
+    shared: rows.filter((row) => row.side === 'shared').map(presentCountedExpense),
+  };
+};
+
 /** 個人全額負擔 vs 共同相關（你的 50% 份額） */
 export const summarizePersonalVsSharedBurden = (
   rawRecords: RawRecord[],
@@ -561,44 +583,15 @@ export const summarizePersonalVsSharedBurden = (
     customMappings?: CustomAccountMappings;
   } = {}
 ): BurdenSplitSummary => {
-  const { splitProjects = [], customMappings = {} } = options;
-  const filtered = filterAndSortRecords(rawRecords, startDate, endDate);
-  let personalFull = 0;
-  let sharedShare = 0;
-  let sharedGross = 0;
-  let personalCount = 0;
-  let sharedCount = 0;
-
-  filtered.forEach((row) => {
-    const pay = row['付款(轉出)'];
-    const recv = row['收款(轉入)'];
-    const cat = row['分類'] || row['主類別'] || '';
-    if (!pay || recv) return;
-    if (cat === 'SYSTEM' || cat === '代付' || cat === '轉帳') return;
-    if (cat === '其他' && row['子分類'] === '代付') return;
-
-    const amount = Math.abs(convertAmountToTwd(row['金額'], row['幣別']));
-
-    const project = row['專案'] || '';
-    const isSharedBurden =
-      splitProjects.includes(project) || isSharedAccountName(pay, customMappings);
-
-    if (isSharedBurden) {
-      sharedGross += amount;
-      sharedShare += amount * 0.5;
-      sharedCount += 1;
-    } else {
-      personalFull += amount;
-      personalCount += 1;
-    }
-  });
-
+  const { personal, shared } = listBurdenExpenses(rawRecords, startDate, endDate, options);
+  const personalFull = personal.reduce((sum, row) => sum + Math.abs(row['金額'] || 0), 0);
+  const sharedShare = shared.reduce((sum, row) => sum + Math.abs(row['金額'] || 0), 0);
   return {
     personalFull: Math.round(personalFull),
     sharedShare: Math.round(sharedShare),
-    sharedGross: Math.round(sharedGross),
-    personalCount,
-    sharedCount,
+    sharedGross: Math.round(sharedShare * 2),
+    personalCount: personal.length,
+    sharedCount: shared.length,
   };
 };
 
@@ -922,25 +915,10 @@ export const getCategoryAverage = (
     // Category Check
     if (r['分類'] !== category) return;
 
-    // Expense Check
-    if (!r['付款(轉出)'] || r['收款(轉入)'] || r['分類'] === 'SYSTEM' || r['分類'] === '代付' || (r['分類'] === '其他' && r['子分類'] === '代付')) return;
-
-    // Project Check
-    const project = r['專案'];
-    // Filter Logic: Must be in includedProjects
-    if (!config.includedProjects.includes(project || '')) return;
-
-    // Amount
-    let amount = Math.abs(convertAmountToTwd(r['金額'], r['幣別']));
-
-    // Split Logic（專案分帳優先；否則共享帳戶；不疊加）
-    amount *= resolveExpenseSplitFactor(project, r['付款(轉出)'], {
-      splitProjects: config.splitProjects,
-      isSplitShared: true,
-      customMappings: {},
-    });
-
-    totalAmount += amount;
+    if (!isCountableExpense(r)) return;
+    const project = r['專案'] || '';
+    if (!config.includedProjects.includes(project)) return;
+    totalAmount += countedExpenseAmount(r, config.splitProjects);
   });
 
   return Math.round(totalAmount / 3);
@@ -960,7 +938,6 @@ export const detectExpenseSpikes = (
   startDate: Date,
   endDate: Date,
   accountFilter: string[] | null = null,
-  isSplitShared: boolean = false,
   customMappings: CustomAccountMappings = {},
   projectFilter: string[] | null = null,
   splitProjects: string[] | null = null
@@ -982,20 +959,14 @@ export const detectExpenseSpikes = (
   const currentCategoryRecordsMap: { [cat: string]: RawRecord[] } = {};
 
   const processExpenseRow = (row: RawRecord, targetMap: { [cat: string]: number }, collectMap?: { [cat: string]: RawRecord[] }) => {
-    // 支出驗證邏輯：須有付款帳戶、無收款帳戶，且排除 SYSTEM、代付等
-    if (!row['付款(轉出)'] || row['收款(轉入)'] || row['分類'] === 'SYSTEM' || row['分類'] === '代付' || (row['分類'] === '其他' && row['子分類'] === '代付')) return;
-    if (accountFilter && !accountFilter.includes(row['付款(轉出)'])) return;
+    if (!isCountableExpense(row)) return;
+    if (accountFilter && !accountFilter.includes(row['付款(轉出)'] || '')) return;
 
     const project = row['專案'] || '';
     if (projectFilter && !projectFilter.includes(project)) return;
 
     const cat = row['分類'] || '未分類';
-    let amount = Math.abs(convertAmountToTwd(row['金額'], row['幣別']));
-
-    amount *= resolveExpenseSplitFactor(project, row['付款(轉出)'], {
-      splitProjects,
-      isSplitShared,
-    });
+    const amount = countedExpenseAmount(row, splitProjects || []);
 
     targetMap[cat] = (targetMap[cat] || 0) + amount;
     if (collectMap) {
@@ -1048,7 +1019,6 @@ export const detectExpenseSpikes = (
           const project = r['專案'] || '';
           const factor = resolveExpenseSplitFactor(project, r['付款(轉出)'], {
             splitProjects,
-            isSplitShared,
           });
           if (factor !== 1) {
             return {

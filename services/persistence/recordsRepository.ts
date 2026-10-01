@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import type { RawRecord } from '../../types';
+import { usesWebJsonStore } from './jsonFileStore';
 
 export interface FileSystemRecordsClient {
   documentDirectory?: string | null;
@@ -32,13 +33,33 @@ export function sanitizeRecordsForStorage(records: RawRecord[]): RawRecord[] {
   });
 }
 
+function createBrowserStorageClient(fileName: string): FileSystemRecordsClient {
+  const key = `finance-app:${fileName}`;
+  return {
+    async getInfoAsync() {
+      return { exists: localStorage.getItem(key) != null };
+    },
+    async readAsStringAsync() {
+      return localStorage.getItem(key) ?? '';
+    },
+    async writeAsStringAsync(_fileUri, contents) {
+      localStorage.setItem(key, contents);
+    },
+    async deleteAsync() {
+      localStorage.removeItem(key);
+    },
+  };
+}
+
 export function createFileSystemRecordsRepository(
   options: RecordsRepositoryOptions = {},
 ): RecordsRepository {
-  const client = options.client ?? FileSystem;
   const fileName = options.fileName ?? 'finance_records.json';
+  const client = options.client ?? (usesWebJsonStore() ? createBrowserStorageClient(fileName) : FileSystem);
   const directory = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
-  const fileUri = `${directory}${fileName}`;
+  const fileUri = usesWebJsonStore() && !options.client
+    ? `localStorage://${fileName}`
+    : `${directory}${fileName}`;
 
   return {
     fileUri,

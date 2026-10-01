@@ -8,12 +8,7 @@ import {
 export type HealthDashboard = ReturnType<typeof buildHealthDashboard>;
 
 export interface HealthScopeInput {
-  accountViewType: 'all' | 'personal' | 'shared';
-  personalAccounts: string[];
-  sharedAccounts: string[];
-  isSplitShared: boolean;
-  dailyOnly: boolean;
-  excludedDailyProjects: string[];
+  ownership: 'all' | 'personal' | 'shared';
 }
 
 export interface HealthScreenInput extends HealthScopeInput {
@@ -26,22 +21,12 @@ export interface HealthScreenInput extends HealthScopeInput {
 }
 
 export function buildHealthScreenData(input: HealthScreenInput) {
-  const accountFilter =
-    input.accountViewType === 'personal'
-      ? input.personalAccounts
-      : input.accountViewType === 'shared'
-        ? input.sharedAccounts
-        : null;
   const preparedRows: TransformedRecord[] = input.isFocused
-    ? getIncomeExpenseRows(input.records)
+    ? getIncomeExpenseRows(input.records, { splitProjects: input.budgetConfig.splitProjects })
     : [];
   const healthScope = {
-    accountFilter,
-    isSplitShared: input.isSplitShared,
-    sharedAccounts: input.sharedAccounts,
-    personalAccounts: input.personalAccounts,
-    excludedProjects: input.dailyOnly ? input.excludedDailyProjects : [],
-    excludeTravelProjects: input.dailyOnly,
+    ownership: input.ownership,
+    splitProjects: input.budgetConfig.splitProjects,
     preparedRows,
   };
   const scopedRows = input.isFocused
@@ -49,10 +34,8 @@ export function buildHealthScreenData(input: HealthScreenInput) {
     : [];
   const accountScopedRows = input.isFocused
     ? applyHealthScope(preparedRows, {
-        accountFilter,
-        isSplitShared: input.isSplitShared,
-        sharedAccounts: input.sharedAccounts,
-        personalAccounts: input.personalAccounts,
+        ownership: input.ownership,
+        splitProjects: input.budgetConfig.splitProjects,
       })
     : [];
   const dashboard = input.isFocused

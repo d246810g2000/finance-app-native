@@ -66,7 +66,6 @@ export default function ProjectSettingsModal({
     const [includedProjects, setIncludedProjects] = useState<Set<string>>(new Set());
     const [splitProjects, setSplitProjects] = useState<Set<string>>(new Set());
     const [projectGroups, setProjectGroups] = useState<{ [p: string]: 'fixed' | 'daily' }>({});
-    const [splitSharedAccounts, setSplitSharedAccounts] = useState(false);
     const [excludeTravel, setExcludeTravel] = useState(globalExcludeTravel);
     const [isBatchEditVisible, setIsBatchEditVisible] = useState(false);
 
@@ -92,7 +91,6 @@ export default function ProjectSettingsModal({
         setIncludedProjects(new Set(config.includedProjects));
         setSplitProjects(new Set(config.splitProjects));
         setProjectGroups(config.projectGroups || {});
-        setSplitSharedAccounts(!!config.isSplitEnabled);
         setExcludeTravel(globalExcludeTravel);
     }, [visible, config, lifecycles, globalExcludeTravel]);
 
@@ -136,7 +134,6 @@ export default function ProjectSettingsModal({
             includedProjects: Array.from(includedProjects),
             splitProjects: Array.from(splitProjects),
             projectGroups,
-            isSplitEnabled: splitSharedAccounts,
             healthCheckProjects: config.healthCheckProjects,
             timelineProjects: Array.from(timelineProjects),
         });
@@ -283,22 +280,9 @@ export default function ProjectSettingsModal({
                             <View style={styles.section}>
                                 <Text style={styles.sectionTitle}>分帳規則（最多 50% 一次）</Text>
                                 <Text style={styles.sectionDesc}>
-                                    1) 勾選「自動分帳專案」的支出先以 50% 計入。{'\n'}
-                                    2) 未勾選時，若開啟「共享帳戶分帳」，付款帳戶為共享者再以 50% 計。{'\n'}
-                                    兩者不會疊加。「共同開銷」建議勾選分帳。
+                                    勾選的專案以 50% 計入。共同開銷與住家支出預設已分帳。
                                 </Text>
                                 <View style={styles.card}>
-                                    <View style={[styles.row, styles.rowBorder]}>
-                                        <Text style={styles.rowLabel}>共享帳戶亦套用 50%</Text>
-                                        <Switch
-                                            value={splitSharedAccounts}
-                                            onValueChange={setSplitSharedAccounts}
-                                            trackColor={{ false: colors.border, true: colors.blue }}
-                                            thumbColor={colors.textWhite}
-                                            ios_backgroundColor={colors.border}
-                                            accessibilityLabel="共享帳戶亦套用五成"
-                                        />
-                                    </View>
                                     {includedArray.map((proj, index) => {
                                         const isLast = index === includedArray.length - 1;
                                         return (
@@ -354,7 +338,6 @@ export default function ProjectSettingsModal({
                     includedProjects: Array.from(includedProjects),
                     splitProjects: Array.from(splitProjects),
                     projectGroups,
-                    isSplitEnabled: splitSharedAccounts,
                     timelineProjects: Array.from(timelineProjects),
                 }}
             />

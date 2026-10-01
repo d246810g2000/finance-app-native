@@ -197,7 +197,6 @@ describeFixture('AndroMoney.csv fixture（data/AndroMoney.csv）', () => {
   it('分帳係數不會對共同開銷＋共享帳戶疊加成 0.25', () => {
     const factor = resolveExpenseSplitFactor('共同開銷', '共享樂天帳戶', {
       splitProjects: ['共同開銷'],
-      isSplitShared: true,
     });
     expect(factor).toBe(0.5);
   });

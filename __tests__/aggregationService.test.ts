@@ -58,7 +58,7 @@ describe('aggregationService', () => {
     ];
     const start = new Date(2026, 6, 1);
     const end = new Date(2026, 6, 31);
-    const result = processAndAggregateRecords(records, start, end, ['現金'], [], false);
+    const result = processAndAggregateRecords(records, start, end, ['現金'], []);
 
     expect(result.periodSummary.totalIncome).toBe(10000);
     expect(result.periodSummary.totalExpense).toBe(3000);
@@ -67,7 +67,7 @@ describe('aggregationService', () => {
     expect(result.dailyTrend.length).toBeGreaterThan(0);
   });
 
-  it('processAndAggregateRecords applies 50% split on shared accounts', () => {
+  it('processAndAggregateRecords keeps shared-account amounts whole', () => {
     const shared = '共享樂天帳戶';
     const records = [
       income('20260701', '80000', shared),
@@ -75,11 +75,11 @@ describe('aggregationService', () => {
     ];
     const start = new Date(2026, 6, 1);
     const end = new Date(2026, 6, 31);
-    const result = processAndAggregateRecords(records, start, end, [shared], [], true);
+    const result = processAndAggregateRecords(records, start, end, [shared], []);
 
-    expect(result.periodSummary.totalIncome).toBe(40000);
-    expect(result.periodSummary.totalExpense).toBe(10000);
-    expect(result.aggregatedSummary[shared]?.balance).toBe(30000);
+    expect(result.periodSummary.totalIncome).toBe(80000);
+    expect(result.periodSummary.totalExpense).toBe(20000);
+    expect(result.aggregatedSummary[shared]?.balance).toBe(60000);
   });
 
   it('processAndAggregateRecords returns empty when dates missing', () => {

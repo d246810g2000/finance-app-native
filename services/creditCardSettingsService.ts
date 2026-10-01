@@ -1,8 +1,7 @@
-import * as FileSystem from 'expo-file-system/legacy';
 import { CreditCardSettings, CreditCardSettingsMap } from '../types';
+import { readStoredJson, writeStoredJson } from './persistence/jsonFileStore';
 
 const FILE_NAME = 'credit_card_settings.json';
-const FILE_URI = (FileSystem.documentDirectory || FileSystem.cacheDirectory) + FILE_NAME;
 
 export const DEFAULT_STATEMENT_DAY = 15;
 
@@ -133,10 +132,7 @@ export const clearStatementGroup = (
 
 export const loadCreditCardSettings = async (): Promise<CreditCardSettingsMap> => {
   try {
-    const info = await FileSystem.getInfoAsync(FILE_URI);
-    if (!info.exists) return {};
-    const content = await FileSystem.readAsStringAsync(FILE_URI);
-    const parsed = JSON.parse(content);
+    const parsed = await readStoredJson<CreditCardSettingsMap>(FILE_NAME);
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch (e) {
     console.error('Failed to load credit card settings', e);
@@ -146,7 +142,7 @@ export const loadCreditCardSettings = async (): Promise<CreditCardSettingsMap> =
 
 export const saveCreditCardSettings = async (settings: CreditCardSettingsMap): Promise<void> => {
   try {
-    await FileSystem.writeAsStringAsync(FILE_URI, JSON.stringify(settings));
+    await writeStoredJson(FILE_NAME, settings);
   } catch (e) {
     console.error('Failed to save credit card settings', e);
   }

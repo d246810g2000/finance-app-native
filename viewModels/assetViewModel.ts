@@ -22,7 +22,6 @@ export interface HistoricalPeriodsInput {
   durationInDays: number;
   enabled: boolean;
   accountFilter?: string[] | null;
-  isSplitShared?: boolean;
   endBalance?: number;
 }
 
@@ -44,9 +43,7 @@ export function buildHistoricalPeriods(input: HistoricalPeriodsInput): AssetPeri
     const periodRecords = selectRecordsByPeriod(recordIndex, periodStart, periodEnd)
       .map(record => record.raw);
     for (const record of periodRecords) {
-      const transaction = normalizeTransaction(record, {
-        isSplitShared: input.isSplitShared,
-      });
+      const transaction = normalizeTransaction(record);
       if (transaction.dateKey === null) continue;
 
       const incomeAccount = transaction.incomeAccount || '';

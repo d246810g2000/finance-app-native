@@ -44,7 +44,7 @@ describe('asset historical periods view model', () => {
     });
   });
 
-  it('excludes special records and splits shared expenses once', () => {
+  it('excludes special records and keeps shared-account expenses at full amount', () => {
     const periods = buildHistoricalPeriods({
       records: [
         record({ id: 'special', '分類': '代付', '金額': '500' }),
@@ -54,9 +54,8 @@ describe('asset historical periods view model', () => {
       endDate: new Date(2026, 6, 31),
       durationInDays: 31,
       enabled: true,
-      isSplitShared: true,
     });
 
-    expect(periods[0].expense).toBe(500);
+    expect(periods[0].expense).toBe(1000);
   });
 });

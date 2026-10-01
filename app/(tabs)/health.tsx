@@ -1,4 +1,4 @@
-import React, { memo, useCallback, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
     ScrollView,
     StyleSheet,
@@ -30,7 +30,6 @@ import {
     buildScoreDrilldown,
     type HealthDrilldownResult,
 } from '../../viewModels/healthDrilldown';
-import { PROJECT_DEFINITIONS } from '../../services/projectDefinitions';
 import PageChrome from '../../components/layout/PageChrome';
 import UnifiedDateNavigator from '../../components/layout/UnifiedDateNavigator';
 import SegmentedControl from '../../components/ui/SegmentedControl';
@@ -45,7 +44,6 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 
 type DetailView = 'structure' | 'trends' | 'alerts' | null;
 type AccountViewType = 'all' | 'personal' | 'shared';
-type HealthMode = 'daily' | 'all';
 type HealthStyles = ReturnType<typeof createStyles>;
 
 const SCORE_PARTS = [
@@ -55,10 +53,6 @@ const SCORE_PARTS = [
     ['住房固定', 'housingBurden', HEALTH_SCORE_WEIGHTS.housingBurden],
     ['投資投入', 'investmentHabit', HEALTH_SCORE_WEIGHTS.investmentHabit],
 ] as const;
-
-const DAILY_EXCLUDED_PROJECTS = PROJECT_DEFINITIONS
-    .filter((item) => item.owner === 'capital' || item.owner === 'event')
-    .map((item) => item.name);
 
 function money(value: number): string {
     const sign = value < 0 ? '-' : '';
@@ -93,23 +87,17 @@ export default function HealthScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { records } = useFinanceRecords();
-    const { budgets, budgetConfig, personalAccounts, sharedAccounts } = useFinanceSettings();
+    const { budgets, budgetConfig } = useFinanceSettings();
     const isFocused = useIsFocused();
     const [targetMonth, setTargetMonth] = useState(() => new Date());
     const [detailView, setDetailView] = useState<DetailView>(null);
-    const [accountViewType, setAccountViewType] = useState<AccountViewType>('all');
-    const [healthMode, setHealthMode] = useState<HealthMode>('daily');
+    const [ownership, setOwnership] = useState<AccountViewType>('all');
     const [drilldown, setDrilldown] = useState<HealthDrilldownResult | null>(null);
 
     const screenData = useFocusedMemo(
         isFocused,
         () => buildHealthScreenData({
-            accountViewType,
-            personalAccounts,
-            sharedAccounts,
-            isSplitShared: !!budgetConfig.isSplitEnabled,
-            dailyOnly: healthMode === 'daily',
-            excludedDailyProjects: DAILY_EXCLUDED_PROJECTS,
+            ownership,
             records,
             targetMonth,
             budgetConfig,
@@ -118,11 +106,8 @@ export default function HealthScreen() {
             previousDashboard: null,
         }),
         [
-            accountViewType,
-            personalAccounts,
-            sharedAccounts,
+            ownership,
             budgetConfig,
-            healthMode,
             records,
             targetMonth,
             budgets,
@@ -138,8 +123,21 @@ export default function HealthScreen() {
     const onNext = useCallback(() => setTargetMonth((date) => shiftMonth(date, 1)), []);
     const openDetail = useCallback((view: Exclude<DetailView, null>) => setDetailView(view), []);
     const closeDetail = useCallback(() => setDetailView(null), []);
-    const openDrilldown = useCallback((next: HealthDrilldownResult) => setDrilldown(next), []);
+    const scopeLabel = ownership === 'personal' ? '個人' : ownership === 'shared' ? '共享' : '全部';
+    const splitNote = '與預算頁相同：個人全額，共同開銷與住家支出以 50% 計入';
+
+    const openDrilldown = useCallback((next: HealthDrilldownResult) => {
+        setDrilldown({
+            ...next,
+            title: `${scopeLabel} ${next.title}`,
+            subtitle: [next.subtitle, splitNote].filter(Boolean).join(' · '),
+        });
+    }, [scopeLabel, splitNote]);
     const closeDrilldown = useCallback(() => setDrilldown(null), []);
+
+    useEffect(() => {
+        setDrilldown(null);
+    }, [ownership, targetMonth]);
 
     const openScoreDrilldown = useCallback((scoreKey: keyof typeof dashboard.health.breakdown) => {
         const rows = scoreKey === 'housingBurden' ? accountScopedRows : scopedRows;
@@ -218,7 +216,7 @@ export default function HealthScreen() {
             <PageChrome>
                 <UnifiedDateNavigator
                     dateLabel={monthLabel}
-                    subLabel={healthMode === 'daily' ? '日常健檢' : '含所有專案'}
+                    subLabel={scopeLabel}
                     onPrev={onPrev}
                     onNext={onNext}
                     onCenterPress={() => setTargetMonth(new Date())}
@@ -227,32 +225,22 @@ export default function HealthScreen() {
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                 <View style={styles.filterSection}>
-                    <Text style={styles.controlLabel}>帳戶</Text>
+                    <Text style={styles.controlLabel}>歸屬</Text>
                     <SegmentedControl
                         options={[
                             { value: 'all', label: '全部', icon: 'apps-outline' },
                             { value: 'personal', label: '個人', icon: 'person-outline' },
                             { value: 'shared', label: '共享', icon: 'people-outline' },
                         ]}
-                        value={accountViewType}
-                        onChange={setAccountViewType}
+                        value={ownership}
+                        onChange={setOwnership}
                         variant="filter"
-                        accessibilityLabel="帳戶範圍"
+                        accessibilityLabel="專案歸屬"
                     />
                 </View>
-                <View style={styles.filterSection}>
-                    <Text style={styles.controlLabel}>口徑</Text>
-                    <SegmentedControl
-                        options={[
-                            { value: 'daily', label: '日常', icon: 'leaf-outline' },
-                            { value: 'all', label: '含專案', icon: 'briefcase-outline' },
-                        ]}
-                        value={healthMode}
-                        onChange={setHealthMode}
-                        variant="filter"
-                        accessibilityLabel="健檢分析口徑"
-                    />
-                </View>
+                <Text style={styles.inlineHelper}>
+                    個人是分帳專案以外的全額，共享是共同開銷與住家支出的 50%，對應預算頁的個人全額、共同份額。超支跟預算頁同一套，只算有納入預算的專案。
+                </Text>
 
                 {detailView ? (
                     <View style={styles.detailHeader}>
@@ -277,7 +265,7 @@ export default function HealthScreen() {
                     <EmptyState
                         icon="heart-outline"
                         title="這個範圍尚無收支資料"
-                        description="切換月份、帳戶範圍或改看「含專案」"
+                        description="切換月份、帳戶，或改看日常、專案、全部"
                     />
                 ) : null}
 

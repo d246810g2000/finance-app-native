@@ -1,4 +1,4 @@
-import { detectExpenseSpikes } from '../services/financeService';
+import { detectExpenseSpikes, listBurdenExpenses, summarizePersonalVsSharedBurden } from '../services/financeService';
 import { RawRecord } from '../types';
 
 describe('detectExpenseSpikes', () => {
@@ -114,7 +114,7 @@ describe('detectExpenseSpikes', () => {
     // Filter only for '日常' project:
     // 1. 餐飲 has history of 1000/month in '日常', and current '日常' has 0. (Spike of 2000 in '固定' is ignored) -> No spike for '餐飲'.
     // 2. 娛樂 is new category with 1500 in '日常' -> detected as 'new' spike.
-    const spikes = detectExpenseSpikes(records, startDate, endDate, null, false, {}, ['日常']);
+    const spikes = detectExpenseSpikes(records, startDate, endDate, null, {}, ['日常']);
     expect(spikes).toHaveLength(1);
     expect(spikes[0].category).toBe('娛樂');
     expect(spikes[0].status).toBe('new');
@@ -131,11 +131,52 @@ describe('detectExpenseSpikes', () => {
     const startDate = new Date('2026-07-01');
     const endDate = new Date('2026-07-31');
 
-    const spikes = detectExpenseSpikes(records, startDate, endDate, null, false, {}, null, ['共同']);
+    const spikes = detectExpenseSpikes(records, startDate, endDate, null, {}, null, ['共同']);
     expect(spikes).toHaveLength(1);
     expect(spikes[0].category).toBe('餐飲');
     expect(spikes[0].currentSpent).toBe(1500);
     expect(spikes[0].avgSpent).toBe(500);
     expect(spikes[0].topTransactions[0]['金額']).toBe(-1500);
+  });
+});
+
+describe('burden expense detail', () => {
+  const row = (overrides: Partial<RawRecord>): RawRecord => ({
+    '日期': '20260705',
+    '時間': '1200',
+    '分類': '餐飲',
+    '子分類': '午餐',
+    '金額': '20000',
+    '幣別': 'TWD',
+    '付款(轉出)': '現金',
+    '收款(轉入)': '',
+    '商家(公司)': '超市',
+    '備註': '',
+    '專案': '正常開銷',
+    ...overrides,
+  } as RawRecord);
+
+  it('lists personal full amount and shared half, matching the summary', () => {
+    const records = [
+      row({ '金額': '1052', '專案': '正常開銷', '付款(轉出)': '玉山 UBear 卡' }),
+      row({ '金額': '20000', '專案': '共同開銷' }),
+      row({ '金額': '4000', '專案': '裝潢家具' }),
+      row({ '分類': '代付', '金額': '999' }),
+    ];
+    const start = new Date(2026, 6, 1);
+    const end = new Date(2026, 6, 31, 23, 59, 59);
+    const splitProjects = ['共同開銷', '住家支出'];
+    const lists = listBurdenExpenses(records, start, end, { splitProjects });
+    const summary = summarizePersonalVsSharedBurden(records, start, end, { splitProjects });
+
+    expect(lists.personal).toHaveLength(2);
+    expect(lists.shared).toHaveLength(1);
+    expect(summary.personalCount).toBe(2);
+    expect(summary.sharedCount).toBe(1);
+    expect(summary.personalFull).toBe(5052);
+    expect(summary.sharedShare).toBe(10000);
+    expect(summary.sharedGross).toBe(20000);
+    expect(Math.round(lists.personal.reduce((sum, item) => sum + Math.abs(item['金額']), 0))).toBe(summary.personalFull);
+    expect(Math.round(lists.shared.reduce((sum, item) => sum + Math.abs(item['金額']), 0))).toBe(summary.sharedShare);
   });
 });

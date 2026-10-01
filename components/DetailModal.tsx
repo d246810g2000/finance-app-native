@@ -194,7 +194,9 @@ const DetailRow = memo(function DetailRow({
         <View style={styles.row}>
             <View style={styles.rowLeft}>
                 <Text style={styles.rowName} numberOfLines={1}>{getRecordName(item)}</Text>
-                <Text style={styles.rowMeta}>{item['日期']}{item['專案'] ? ` · ${item['專案']}` : ''}</Text>
+                <Text style={styles.rowMeta} numberOfLines={1}>
+                    {[item['日期'], item['帳戶'], item['專案']].filter(Boolean).join(' · ')}
+                </Text>
                 {item['描述'] ? <Text style={styles.rowDesc} numberOfLines={1}>{item['描述']}</Text> : null}
             </View>
             <Text

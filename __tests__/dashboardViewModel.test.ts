@@ -9,7 +9,6 @@ describe('dashboardViewModel', () => {
       endDate: new Date(2026, 6, 31),
       accountFilter: null,
       excludedAccounts: [],
-      isSplitShared: false,
     });
     expect(result.periodSummary.totalIncome).toBe(0);
     expect(result.dailyTrend).toEqual([]);

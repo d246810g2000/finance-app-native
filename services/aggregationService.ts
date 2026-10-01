@@ -3,7 +3,6 @@ import { ACCOUNT_CATEGORIES } from '../constants';
 import { parseFormattedDate } from '../utils/dateUtils';
 import {
   getCategoryForAccount as getCategoryForAccountCore,
-  isSharedAccountName as isSharedAccountNameCore,
 } from './core/attribution';
 import {
   convertAmountToTwd,
@@ -14,7 +13,6 @@ import {
 } from './core/parsing';
 
 const getCategoryForAccount = getCategoryForAccountCore;
-const isSharedAccountName = (name: string) => isSharedAccountNameCore(name);
 
 // 輔助函數：初始化帳戶數據 - 確保包含所有已定義的帳戶，不僅限於有交易的
 export const initializeAccountData = (rawRecords: RawRecord[], accountFilter: string[] | null = null, excludedAccounts: string[] = [], customMappings: CustomAccountMappings = {}): { accountRunningBalances: { [key: string]: number }, finalAccountsSummary: AccountsSummaryMap } => {
@@ -78,7 +76,7 @@ export const filterAndSortRecords = (rawRecords: RawRecord[], startDate: Date | 
 };
 
 // 輔助函數：更新帳戶餘額和快照
-export const updateAccountBalancesAndSnapshots = (filteredRecords: RawRecord[], accountRunningBalances: { [key: string]: number }, isSplitShared: boolean = false): void => {
+export const updateAccountBalancesAndSnapshots = (filteredRecords: RawRecord[], accountRunningBalances: { [key: string]: number }): void => {
   filteredRecords.forEach(row => {
     const amount = convertAmountToTwd(row['金額'], row['幣別']);
 
@@ -86,17 +84,15 @@ export const updateAccountBalancesAndSnapshots = (filteredRecords: RawRecord[], 
     const expenseAccountName = row['付款(轉出)'];
 
     if (incomeAccountName && accountRunningBalances.hasOwnProperty(incomeAccountName)) {
-      const splitFactor = (isSplitShared && isSharedAccountName(incomeAccountName)) ? 0.5 : 1.0;
-      accountRunningBalances[incomeAccountName] += amount * splitFactor;
+      accountRunningBalances[incomeAccountName] += amount;
     }
     if (expenseAccountName && accountRunningBalances.hasOwnProperty(expenseAccountName)) {
-      const splitFactor = (isSplitShared && isSharedAccountName(expenseAccountName)) ? 0.5 : 1.0;
-      accountRunningBalances[expenseAccountName] -= amount * splitFactor;
+      accountRunningBalances[expenseAccountName] -= amount;
     }
   });
 };
 
-export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Date, endDateOfPeriod: Date, durationInDays: number, accountFilter: string[] | null = null, excludedAccounts: string[] = [], isSplitShared: boolean = false) => {
+export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Date, endDateOfPeriod: Date, durationInDays: number, accountFilter: string[] | null = null, excludedAccounts: string[] = []) => {
   const { accountRunningBalances: initialAccountsState } = initializeAccountData(rawRecords, accountFilter, excludedAccounts);
 
   const sortedAllRecords = [...rawRecords]
@@ -149,12 +145,10 @@ export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Da
 
         // Balance updates must include ALL transactions to be accurate
         if (isIncomeAccountInFilter) {
-          const splitFactor = (isSplitShared && isSharedAccountName(incomeAccountName)) ? 0.5 : 1.0;
-          currentOverallBalances[incomeAccountName] += amount * splitFactor;
+          currentOverallBalances[incomeAccountName] += amount;
         }
         if (isExpenseAccountInFilter) {
-          const splitFactor = (isSplitShared && isSharedAccountName(expenseAccountName)) ? 0.5 : 1.0;
-          currentOverallBalances[expenseAccountName] -= amount * splitFactor;
+          currentOverallBalances[expenseAccountName] -= amount;
         }
 
         // Stats filtering: Determine what counts as "Income" or "Expense" for the chart
@@ -174,11 +168,9 @@ export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Da
         }
 
         if (isIncome) {
-          const splitFactor = (isSplitShared && isSharedAccountName(incomeAccountName)) ? 0.5 : 1.0;
-          dayIncome += amount * splitFactor;
+          dayIncome += amount;
         } else if (isExpense) {
-          const splitFactor = (isSplitShared && isSharedAccountName(expenseAccountName)) ? 0.5 : 1.0;
-          dayExpense += amount * splitFactor;
+          dayExpense += amount;
         }
 
         recordIndex++;
@@ -260,7 +252,7 @@ export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Da
   return { trendData, fullDailyBalanceSnapshots, minDateOverall, maxDateOverall: finalDateForSnapshots };
 };
 
-export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDate: Date | null, chartEndDate: Date | null, accountFilter: string[] | null = null, excludedAccounts: string[] = [], isSplitShared: boolean = false, customMappings: CustomAccountMappings = {}) => {
+export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDate: Date | null, chartEndDate: Date | null, accountFilter: string[] | null = null, excludedAccounts: string[] = [], customMappings: CustomAccountMappings = {}) => {
   if (!chartStartDate || !chartEndDate) {
     return { aggregatedSummary: {}, dailyTrend: [], periodSummary: { totalBalance: 0, totalIncome: 0, totalExpense: 0 }, previousPeriodSummary: { totalBalance: 0, totalIncome: 0, totalExpense: 0 } };
   }
@@ -268,7 +260,7 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
   const { accountRunningBalances: initialAllAccountsState } = initializeAccountData(rawRecords, accountFilter, excludedAccounts);
   let currentAccumulatedBalancesForSummary = { ...initialAllAccountsState };
   const recordsUpToChartEndDate = filterAndSortRecords(rawRecords, null, chartEndDate);
-  updateAccountBalancesAndSnapshots(recordsUpToChartEndDate, currentAccumulatedBalancesForSummary, isSplitShared);
+  updateAccountBalancesAndSnapshots(recordsUpToChartEndDate, currentAccumulatedBalancesForSummary);
 
   const finalAccountsSummary: AccountsSummaryMap = {};
   Object.keys(currentAccumulatedBalancesForSummary).forEach(accName => {
@@ -281,7 +273,7 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
   });
 
   const durationInDays = Math.ceil(Math.abs(chartEndDate.getTime() - chartStartDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  const { trendData: dailyTrend, fullDailyBalanceSnapshots } = generateTrendData(rawRecords, chartStartDate, chartEndDate, durationInDays, accountFilter, excludedAccounts, isSplitShared);
+  const { trendData: dailyTrend, fullDailyBalanceSnapshots } = generateTrendData(rawRecords, chartStartDate, chartEndDate, durationInDays, accountFilter, excludedAccounts);
 
   let periodSummary = { totalBalance: 0, totalIncome: 0, totalExpense: 0 };
   const chartEndDateKey = getIsoDateKey(chartEndDate);
@@ -311,11 +303,9 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
     }
 
     if (isIncome) {
-      const splitFactor = (isSplitShared && isSharedAccountName(incomeAccountName)) ? 0.5 : 1.0;
-      periodSummary.totalIncome += amount * splitFactor;
+      periodSummary.totalIncome += amount;
     } else if (isExpense) {
-      const splitFactor = (isSplitShared && isSharedAccountName(expenseAccountName)) ? 0.5 : 1.0;
-      periodSummary.totalExpense += amount * splitFactor;
+      periodSummary.totalExpense += amount;
     }
   });
 
@@ -350,11 +340,9 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
     }
 
     if (isIncome) {
-      const splitFactor = (isSplitShared && isSharedAccountName(incomeAccountName)) ? 0.5 : 1.0;
-      previousPeriodSummary.totalIncome += amount * splitFactor;
+      previousPeriodSummary.totalIncome += amount;
     } else if (isExpense) {
-      const splitFactor = (isSplitShared && isSharedAccountName(expenseAccountName)) ? 0.5 : 1.0;
-      previousPeriodSummary.totalExpense += amount * splitFactor;
+      previousPeriodSummary.totalExpense += amount;
     }
   });
 

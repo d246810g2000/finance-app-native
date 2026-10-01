@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system/legacy';
+import { readStoredJson, writeStoredJson } from './persistence/jsonFileStore';
 
 export interface StockInfoRow {
   symbol: string;
@@ -25,11 +25,6 @@ const API_BASE = 'https://api.finmindtrade.com/api/v4/data';
 
 export function createEmptyStockInfoCache(): StockInfoCache {
   return { version: 1, syncedAt: null, byName: {} };
-}
-
-function cacheUri(): string {
-  const base = FileSystem.documentDirectory || FileSystem.cacheDirectory;
-  return `${base || ''}${CACHE_FILE_NAME}`;
 }
 
 function toCacheDate(value: Date): string {
@@ -64,14 +59,8 @@ export function buildStockNameMap(rows: StockInfoRow[]): Record<string, string> 
 
 export async function loadStockInfoCache(): Promise<StockInfoCache> {
   try {
-    const fileInfo = await FileSystem.getInfoAsync(cacheUri());
-    if (!fileInfo.exists) return createEmptyStockInfoCache();
-
-    const raw = await FileSystem.readAsStringAsync(cacheUri(), {
-      encoding: FileSystem.EncodingType.UTF8,
-    });
-    const parsed = JSON.parse(raw);
-    return isCache(parsed) ? parsed : createEmptyStockInfoCache();
+    const parsed = await readStoredJson<StockInfoCache>(CACHE_FILE_NAME);
+    return parsed && isCache(parsed) ? parsed : createEmptyStockInfoCache();
   } catch (error) {
     console.warn('Failed to load stock info cache', error);
     return createEmptyStockInfoCache();
@@ -79,9 +68,7 @@ export async function loadStockInfoCache(): Promise<StockInfoCache> {
 }
 
 async function saveStockInfoCache(cache: StockInfoCache): Promise<void> {
-  await FileSystem.writeAsStringAsync(cacheUri(), JSON.stringify(cache), {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
+  await writeStoredJson(CACHE_FILE_NAME, cache);
 }
 
 async function fetchTaiwanStockInfo(): Promise<StockInfoRow[]> {

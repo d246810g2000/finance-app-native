@@ -12,7 +12,8 @@ import { BudgetProgressCard, OtherExpensesCard } from '../../components/budget/B
 import HealthCheckCard from '../../components/budget/HealthCheckCard';
 import BudgetSettingModal from '../../components/budget/BudgetSettingModal';
 import DetailModal from '../../components/DetailModal';
-import { transformRecordsForExport, detectExpenseSpikes, summarizePersonalVsSharedBurden } from '../../services/financeService';
+import { detectExpenseSpikes, listBurdenExpenses, summarizePersonalVsSharedBurden } from '../../services/financeService';
+import { expensesInMonth, presentCountedExpense } from '../../services/monthExpenseLedger';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -108,6 +109,24 @@ export default function BudgetScreen() {
         });
     }, [records, targetMonth, config.splitProjects, customMappings]);
 
+    const openBurdenDetail = useCallback((side: 'personal' | 'shared') => {
+        const start = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1);
+        const end = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0, 23, 59, 59, 999);
+        const lists = listBurdenExpenses(records, start, end, {
+            splitProjects: config.splitProjects || [],
+        });
+        const rows = side === 'personal' ? lists.personal : lists.shared;
+        const total = Math.round(rows.reduce((sum, row) => sum + Math.abs(row['金額'] || 0), 0));
+        const title = side === 'personal' ? '個人全額支出明細' : '共同份額支出明細';
+        const grossNote = side === 'shared'
+            ? ` · 毛額 $${burdenSplit.sharedGross.toLocaleString()}`
+            : '';
+        setDetailModalTitle(title);
+        setDetailModalSubtitle(`${rows.length} 筆 · $${total.toLocaleString()}${grossNote}`);
+        setDetailModalData(rows);
+        setIsDetailModalOpen(true);
+    }, [burdenSplit.sharedGross, config.splitProjects, records, targetMonth]);
+
     // Derived values
     // totalBudget = 所有 BudgetRule 的總和（涵蓋固定+日常）
     const totalBudget = budgetCalc.totalDailyBudget;
@@ -132,8 +151,7 @@ export default function BudgetScreen() {
             records,
             start,
             end,
-            null, // no account filter
-            true, // split shared accounts
+            null,
             customMappings || {},
             projectFilter,
             config.splitProjects
@@ -212,116 +230,32 @@ export default function BudgetScreen() {
     // Detail Modal State
     const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
     const [detailModalTitle, setDetailModalTitle] = useState('');
+    const [detailModalSubtitle, setDetailModalSubtitle] = useState('');
     const [detailModalData, setDetailModalData] = useState<TransformedRecord[]>([]);
 
     const handleCardClick = useCallback((categoryName: string, isOther: boolean = false) => {
-        const targetYear = targetMonth.getFullYear();
-        const targetMonthIndex = targetMonth.getMonth();
-
-        // 只取日常專案的記錄
-        const dailyProjects = config.includedProjects.filter(
-            p => (config.projectGroups[p] || 'daily') === 'daily'
-        );
-
-        const monthlyRecords = records.filter(record => {
-            let year, month;
-            if (record.parsedDate) {
-                year = record.parsedDate.getFullYear();
-                month = record.parsedDate.getMonth();
-            } else if (record['日期'] && typeof record['日期'] === 'string') {
-                const dateStr = record['日期'];
-                if (dateStr.includes('/') || dateStr.includes('-')) {
-                    const parts = dateStr.includes('/') ? dateStr.split('/') : dateStr.split('-');
-                    if (parts.length === 3) {
-                        year = parseInt(parts[0], 10);
-                        month = parseInt(parts[1], 10) - 1;
-                    } else { return false; }
-                } else if (dateStr.length >= 8) {
-                    year = parseInt(dateStr.substring(0, 4), 10);
-                    month = parseInt(dateStr.substring(4, 6), 10) - 1;
-                } else { return false; }
-            } else { return false; }
-
-            if (year !== targetYear || month !== targetMonthIndex) return false;
-
-            const expenseAccount = record['付款(轉出)'];
-            const incomeAccount = record['收款(轉入)'];
-            if (!expenseAccount || incomeAccount || record['分類'] === 'SYSTEM' || record['分類'] === '代付') return false;
-
-            const project = record['專案'] || '';
-            if (!dailyProjects.includes(project)) return false;
-
-            if (isOther) {
-                const budgetedCats = new Set(budgets.map(b => b.category));
-                return !budgetedCats.has(record['分類'] || '');
-            } else {
-                return record['分類'] === categoryName;
-            }
+        const budgetedCats = new Set(budgets.map(b => b.category));
+        const matched = expensesInMonth(records, targetMonth, config).filter((expense) => {
+            if (!expense.inBudget || expense.group !== 'daily') return false;
+            if (isOther) return !budgetedCats.has(expense.category);
+            return expense.category === categoryName;
         });
-
-        const transformedData: TransformedRecord[] = monthlyRecords.flatMap(r => {
-            const tArr = transformRecordsForExport([r]);
-            if (tArr.length === 0) return [];
-            const t = tArr[0];
-            const project = r['專案'] || '';
-            const isSplitProject = config.splitProjects.includes(project);
-            if (isSplitProject) {
-                return [{ ...t, '金額': t['金額'] * 0.5, '專案': t['專案'] ? `${t['專案']} (50%)` : '(分帳 50%)' }];
-            }
-            return [t];
-        });
-
-        setDetailModalTitle(`${isOther ? '其他 (未歸類)' : categoryName} 支出明細 (已按分帳規則計算)`);
+        const transformedData = matched.map(presentCountedExpense);
+        const total = Math.round(matched.reduce((sum, expense) => sum + expense.amount, 0));
+        setDetailModalTitle(`${isOther ? '其他 (未歸類)' : categoryName} 支出明細`);
+        setDetailModalSubtitle(`${transformedData.length} 筆 · $${total.toLocaleString()}`);
         setDetailModalData(transformedData);
         setIsDetailModalOpen(true);
-    }, [records, targetMonth, config]);
+    }, [budgets, records, targetMonth, config]);
 
     // 固定支出專案點擊 → 顯示該專案的明細
     const handleFixedProjectClick = useCallback((projectName: string) => {
-        const targetYear = targetMonth.getFullYear();
-        const targetMonthIndex = targetMonth.getMonth();
-
-        const monthlyRecords = records.filter(record => {
-            let year, month;
-            if (record.parsedDate) {
-                year = record.parsedDate.getFullYear();
-                month = record.parsedDate.getMonth();
-            } else if (record['日期'] && typeof record['日期'] === 'string') {
-                const dateStr = record['日期'];
-                if (dateStr.includes('/') || dateStr.includes('-')) {
-                    const parts = dateStr.includes('/') ? dateStr.split('/') : dateStr.split('-');
-                    if (parts.length === 3) {
-                        year = parseInt(parts[0], 10);
-                        month = parseInt(parts[1], 10) - 1;
-                    } else { return false; }
-                } else if (dateStr.length >= 8) {
-                    year = parseInt(dateStr.substring(0, 4), 10);
-                    month = parseInt(dateStr.substring(4, 6), 10) - 1;
-                } else { return false; }
-            } else { return false; }
-
-            if (year !== targetYear || month !== targetMonthIndex) return false;
-
-            const expenseAccount = record['付款(轉出)'];
-            const incomeAccount = record['收款(轉入)'];
-            if (!expenseAccount || incomeAccount || record['分類'] === 'SYSTEM' || record['分類'] === '代付') return false;
-
-            return (record['專案'] || '') === projectName;
-        });
-
-        const transformedData: TransformedRecord[] = monthlyRecords.flatMap(r => {
-            const tArr = transformRecordsForExport([r]);
-            if (tArr.length === 0) return [];
-            const t = tArr[0];
-            const project = r['專案'] || '';
-            const isSplitProject = config.splitProjects.includes(project);
-            if (isSplitProject) {
-                return [{ ...t, '金額': t['金額'] * 0.5, '專案': t['專案'] ? `${t['專案']} (50%)` : '(分帳 50%)' }];
-            }
-            return [t];
-        });
-
-        setDetailModalTitle(`${projectName} 固定支出明細 (已按分帳規則計算)`);
+        const matched = expensesInMonth(records, targetMonth, config)
+            .filter((expense) => expense.inBudget && expense.project === projectName);
+        const transformedData = matched.map(presentCountedExpense);
+        const total = Math.round(matched.reduce((sum, expense) => sum + expense.amount, 0));
+        setDetailModalTitle(`${projectName} 固定支出明細`);
+        setDetailModalSubtitle(`${transformedData.length} 筆 · $${total.toLocaleString()}`);
         setDetailModalData(transformedData);
         setIsDetailModalOpen(true);
     }, [records, targetMonth, config]);
@@ -354,19 +288,33 @@ export default function BudgetScreen() {
         <View>
             <View style={styles.burdenCard}>
                 <Text style={styles.burdenTitle}>本月負擔拆分</Text>
-                <Text style={styles.burdenDesc}>個人全額 + 共同／共享帳戶的你的 50% 份額（不重複疊加）</Text>
+                <Text style={styles.burdenDesc}>個人全額，加上共同開銷與住家支出的 50%</Text>
                 <View style={styles.burdenRow}>
-                    <View style={styles.burdenItem}>
+                    <AppPressable
+                        onPress={() => openBurdenDetail('personal')}
+                        style={styles.burdenItem}
+                        pressedStyle={styles.burdenItemPressed}
+                        haptic="light"
+                        accessibilityRole="button"
+                        accessibilityLabel={`查看個人全額支出明細，${burdenSplit.personalCount} 筆，${burdenSplit.personalFull} 元`}
+                    >
                         <Text style={styles.burdenLabel}>個人全額</Text>
                         <Text style={styles.burdenValue}>${burdenSplit.personalFull.toLocaleString()}</Text>
                         <Text style={styles.burdenMeta}>{burdenSplit.personalCount} 筆</Text>
-                    </View>
+                    </AppPressable>
                     <View style={styles.burdenDivider} />
-                    <View style={styles.burdenItem}>
+                    <AppPressable
+                        onPress={() => openBurdenDetail('shared')}
+                        style={styles.burdenItem}
+                        pressedStyle={styles.burdenItemPressed}
+                        haptic="light"
+                        accessibilityRole="button"
+                        accessibilityLabel={`查看共同份額支出明細，${burdenSplit.sharedCount} 筆，${burdenSplit.sharedShare} 元`}
+                    >
                         <Text style={styles.burdenLabel}>共同份額</Text>
                         <Text style={[styles.burdenValue, { color: colors.blue }]}>${burdenSplit.sharedShare.toLocaleString()}</Text>
                         <Text style={styles.burdenMeta}>{burdenSplit.sharedCount} 筆 · 毛額 ${burdenSplit.sharedGross.toLocaleString()}</Text>
-                    </View>
+                    </AppPressable>
                 </View>
             </View>
 
@@ -518,6 +466,7 @@ export default function BudgetScreen() {
         styles,
         colors,
         burdenSplit,
+        openBurdenDetail,
         totalBudget,
         budgetCalc.totalFixedSpent,
         budgetCalc.totalDailySpent,
@@ -580,6 +529,7 @@ export default function BudgetScreen() {
                                         badge={badge}
                                         onPress={() => {
                                             setDetailModalTitle(`${spike.category} 異常消費明細 (Top 5)`);
+                                            setDetailModalSubtitle('');
                                             setDetailModalData(spike.topTransactions);
                                             setIsDetailModalOpen(true);
                                         }}
@@ -701,6 +651,7 @@ export default function BudgetScreen() {
                     visible={isDetailModalOpen}
                     onClose={() => setIsDetailModalOpen(false)}
                     title={detailModalTitle}
+                    subtitle={detailModalSubtitle || undefined}
                     records={detailModalData}
                 />
             )}
@@ -724,7 +675,8 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
     burdenTitle: { fontSize: 15, fontWeight: '800', color: colors.onSurface },
     burdenDesc: { fontSize: 12, color: colors.onSurfaceVariant, marginTop: 4, marginBottom: 12, lineHeight: 17 },
     burdenRow: { flexDirection: 'row', alignItems: 'stretch' },
-    burdenItem: { flex: 1, alignItems: 'flex-start' },
+    burdenItem: { flex: 1, alignItems: 'flex-start', borderRadius: RADIUS.sm, paddingVertical: 4 },
+    burdenItemPressed: { opacity: 0.6 },
     burdenDivider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.outlineVariant, marginHorizontal: 12 },
     burdenLabel: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant, marginBottom: 4 },
     burdenValue: { fontSize: 18, fontWeight: '800', color: colors.onSurface, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },

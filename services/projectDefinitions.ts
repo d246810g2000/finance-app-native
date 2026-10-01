@@ -232,6 +232,27 @@ export const PROJECT_DEFINITION_BY_NAME: Record<string, ProjectDefinition> = Obj
   PROJECT_DEFINITIONS.map((d) => [d.name, d])
 );
 
+const PERSONAL_BENEFIT_PROJECTS = new Set(['正常開銷', '投資股票']);
+const SHARED_BENEFIT_PROJECTS = new Set([
+  '共同開銷',
+  '住家支出',
+  '裝潢家具',
+  '房屋購置',
+  '婚禮寶典',
+]);
+
+/**
+ * 健檢的個人／共享看誰受益。
+ * 未標專案回傳 null，只出現在「全部」。
+ */
+export function projectBenefitSide(project: string | undefined): 'personal' | 'shared' | null {
+  const name = (project || '').trim();
+  if (!name) return null;
+  if (PERSONAL_BENEFIT_PROJECTS.has(name)) return 'personal';
+  if (SHARED_BENEFIT_PROJECTS.has(name) || /^\d{6}-/.test(name)) return 'shared';
+  return null;
+}
+
 /** 主要覆核專案清單（分析腳本共用） */
 export const FOCUS_PROJECTS = PROJECT_DEFINITIONS.map((d) => d.name);
 

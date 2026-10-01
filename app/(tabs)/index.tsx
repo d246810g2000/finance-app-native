@@ -536,9 +536,8 @@ export default function DashboardScreen() {
             endDate,
             accountFilter,
             excludedAccounts,
-            isSplitShared: !!budgetConfig.isSplitEnabled,
         }),
-        [records, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.isSplitEnabled],
+        [records, startDate, endDate, accountFilter, excludedAccounts],
     );
 
     const currentSavingsRate = periodSummary.totalIncome > 0
@@ -593,7 +592,6 @@ export default function DashboardScreen() {
             durationInDays,
             enabled: true,
             accountFilter,
-            isSplitShared: !!budgetConfig.isSplitEnabled,
             endBalance: periodSummary.totalBalance,
         });
 

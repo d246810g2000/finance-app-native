@@ -1,4 +1,4 @@
-import * as FileSystem from 'expo-file-system/legacy';
+import { readStoredJson, writeStoredJson } from './persistence/jsonFileStore';
 
 export interface StockPriceQuote {
   symbol: string;
@@ -24,11 +24,6 @@ const dateIndexCache = new WeakMap<StockPriceCache, Map<string, string[]>>();
 
 export function createEmptyStockPriceCache(): StockPriceCache {
   return { version: 2, syncedAt: null, prices: {} };
-}
-
-function cacheUri(): string {
-  const base = FileSystem.documentDirectory || FileSystem.cacheDirectory;
-  return `${base || ''}${CACHE_FILE_NAME}`;
 }
 
 export function toCacheDate(value: Date): string {
@@ -88,14 +83,8 @@ function datesOnOrBefore(cache: StockPriceCache, symbol: string, maxDate: string
 
 export async function loadStockPriceCache(): Promise<StockPriceCache> {
   try {
-    const fileInfo = await FileSystem.getInfoAsync(cacheUri());
-    if (!fileInfo.exists) return createEmptyStockPriceCache();
-
-    const raw = await FileSystem.readAsStringAsync(cacheUri(), {
-      encoding: FileSystem.EncodingType.UTF8,
-    });
-    const parsed = JSON.parse(raw);
-    return isCache(parsed) ? parsed : createEmptyStockPriceCache();
+    const parsed = await readStoredJson<StockPriceCache>(CACHE_FILE_NAME);
+    return parsed && isCache(parsed) ? parsed : createEmptyStockPriceCache();
   } catch (error) {
     console.warn('Failed to load stock price cache', error);
     return createEmptyStockPriceCache();
@@ -103,9 +92,7 @@ export async function loadStockPriceCache(): Promise<StockPriceCache> {
 }
 
 async function saveStockPriceCache(cache: StockPriceCache): Promise<void> {
-  await FileSystem.writeAsStringAsync(cacheUri(), JSON.stringify(cache), {
-    encoding: FileSystem.EncodingType.UTF8,
-  });
+  await writeStoredJson(CACHE_FILE_NAME, cache);
 }
 
 export function getLatestQuotes(
