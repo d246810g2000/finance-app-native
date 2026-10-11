@@ -399,9 +399,6 @@ export default function TravelDetailScreen({ project }: TravelDetailScreenProps)
                         ref={storyRef}
                         project={project}
                         tripName={tripName}
-                        spendingDayCount={spendingDates.length}
-                        peakDay={peakDay}
-                        categoryPie={categoryPie}
                         styleId={storyStyleId}
                     />
                 </View>
