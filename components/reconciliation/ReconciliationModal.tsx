@@ -105,7 +105,7 @@ export default function ReconciliationModal({
   const [statusFilter, setStatusFilter] = useState<ReconStatusFilter>('all');
   const [cardFilter, setCardFilter] = useState<string | null>(null);
   const [keyword, setKeyword] = useState('');
-  const [currentBalance, setCurrentBalance] = useState(EMPTY_BALANCE);
+  const [balanceByCard, setBalanceByCard] = useState<Record<string, number>>({});
 
   const recordsRef = useRef(records);
   useEffect(() => {
@@ -136,9 +136,10 @@ export default function ReconciliationModal({
 
   // 餘額計算較重：只在 Modal 打開或所屬卡片群組、自訂映射變更時計算一次。
   // 對帳狀態（isReconciled）變更不影響帳戶餘額，因此不依賴 records，避免每次對帳時重新跑全量歷史計算。
+  // 各卡餘額分開快取，篩選單一卡片時再取對應餘額。
   useEffect(() => {
     if (!visible) {
-      setCurrentBalance(EMPTY_BALANCE);
+      setBalanceByCard({});
       return;
     }
     let cancelled = false;
@@ -155,10 +156,11 @@ export default function ReconciliationModal({
       const balanceCopy = { ...accountRunningBalances };
       const recordsUpToToday = filterAndSortRecords(currentRecords, null, today);
       updateAccountBalancesAndSnapshots(recordsUpToToday, balanceCopy);
-      const next = Math.round(
-        groupCards.reduce((sum, name) => sum + (balanceCopy[name] || 0), 0)
-      );
-      if (!cancelled) setCurrentBalance(next);
+      const next: Record<string, number> = {};
+      groupCards.forEach(name => {
+        next[name] = Math.round(balanceCopy[name] || EMPTY_BALANCE);
+      });
+      if (!cancelled) setBalanceByCard(next);
     });
     return () => {
       cancelled = true;
@@ -214,11 +216,22 @@ export default function ReconciliationModal({
     });
   }, [statementRecords, statusFilter, cardFilter, keyword, groupCards]);
 
-  const metrics = useMemo(
+  const periodMetrics = useMemo(
     () => computeGroupReconMetrics(statementRecords, groupCards),
     [statementRecords, groupCards]
   );
-  const hasStarted = metrics.reconciledCount > 0;
+  // 底部「對帳金額」跟著列表篩選（狀態／卡片／關鍵字）變動。
+  const displayReconciledAmount = useMemo(
+    () => computeGroupReconMetrics(displayRecords, groupCards).reconciledAmount,
+    [displayRecords, groupCards]
+  );
+  const hasStarted = periodMetrics.reconciledCount > 0;
+
+  const currentBalance = useMemo(() => {
+    const cards = cardFilter ? [cardFilter] : groupCards;
+    return cards.reduce((sum, name) => sum + (balanceByCard[name] || EMPTY_BALANCE), 0);
+  }, [cardFilter, groupCards, balanceByCard]);
+  const balanceCardCount = cardFilter ? 1 : groupCards.length;
 
   const shiftPeriod = useCallback((delta: number) => {
     setPeriod(previous => shiftStatementPeriod(previous, delta));
@@ -236,10 +249,10 @@ export default function ReconciliationModal({
     persistReconcile(id, false);
   }, [persistReconcile]);
 
-  const shouldReconcileAll = metrics.reconciledCount === 0;
+  const shouldReconcileAll = periodMetrics.reconciledCount === 0;
 
   const toggleAllReconcile = useCallback(() => {
-    const nextValue = metrics.reconciledCount === 0;
+    const nextValue = periodMetrics.reconciledCount === 0;
     const updates = statementRecords
       .filter(record => !!record.isReconciled !== nextValue && record.id)
       .map(record => ({
@@ -251,7 +264,7 @@ export default function ReconciliationModal({
       return;
     }
     updateRecords(updates);
-  }, [metrics.reconciledCount, statementRecords, updateRecords]);
+  }, [periodMetrics.reconciledCount, statementRecords, updateRecords]);
 
   const renderItem = useCallback(({ item }: { item: RawRecord }) => (
     <ReconcileSwipeRow
@@ -467,11 +480,12 @@ export default function ReconciliationModal({
           </View>
 
           <ReconFooterBar
-            metrics={metrics}
+            metrics={periodMetrics}
             hasStarted={hasStarted}
             currentBalance={currentBalance}
-            cardCount={groupCards.length}
+            cardCount={balanceCardCount}
             filteredCount={displayRecords.length}
+            displayReconciledAmount={displayReconciledAmount}
           />
         </BottomSheetGestureWrapper>
 

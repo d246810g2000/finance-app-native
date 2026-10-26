@@ -15,7 +15,7 @@ import SectionHeader from '../../components/ui/SectionHeader';
 import PageChrome from '../../components/layout/PageChrome';
 import { aggregateTravelProjects, rankTravelSpendByYear, TravelProject } from '../../services/shared';
 import DateRangeSelector from '../../components/DateRangeSelector';
-import { parseFormattedDate } from '../../utils/dateUtils';
+import { endOfYear, parseFormattedDate, startOfYear } from '../../utils/dateUtils';
 
 type SortKey = 'date_desc' | 'date_asc' | 'expense_desc' | 'expense_asc' | 'duration_desc' | 'duration_asc' | 'dailyAvg_desc' | 'dailyAvg_asc';
 type TravelStyles = ReturnType<typeof createStyles>;
@@ -80,12 +80,8 @@ export default function TravelScreen() {
     const [sortKey, setSortKey] = useState<SortKey>('date_desc');
     const [yearFilter, setYearFilter] = useState<number | null>(null);
 
-    const [startDate, setStartDate] = useState(() => {
-        const d = new Date(); d.setMonth(0, 1); d.setHours(0, 0, 0, 0); return d;
-    });
-    const [endDate, setEndDate] = useState(() => {
-        const d = new Date(); d.setMonth(11, 31); d.setHours(23, 59, 59, 999); return d;
-    });
+    const [startDate, setStartDate] = useState(() => startOfYear());
+    const [endDate, setEndDate] = useState(() => endOfYear());
 
     const listRef = useRef<any>(null);
 

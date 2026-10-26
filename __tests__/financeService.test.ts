@@ -161,6 +161,7 @@ describe('burden expense detail', () => {
       row({ '金額': '1052', '專案': '正常開銷', '付款(轉出)': '玉山 UBear 卡' }),
       row({ '金額': '20000', '專案': '共同開銷' }),
       row({ '金額': '4000', '專案': '裝潢家具' }),
+      row({ '金額': '300', '專案': '' }),
       row({ '分類': '代付', '金額': '999' }),
     ];
     const start = new Date(2026, 6, 1);
@@ -169,13 +170,17 @@ describe('burden expense detail', () => {
     const lists = listBurdenExpenses(records, start, end, { splitProjects });
     const summary = summarizePersonalVsSharedBurden(records, start, end, { splitProjects });
 
-    expect(lists.personal).toHaveLength(2);
+    expect(lists.personal).toHaveLength(1);
     expect(lists.shared).toHaveLength(1);
-    expect(summary.personalCount).toBe(2);
+    expect(lists.untagged).toHaveLength(1);
+    expect(summary.personalCount).toBe(1);
     expect(summary.sharedCount).toBe(1);
-    expect(summary.personalFull).toBe(5052);
+    expect(summary.untaggedCount).toBe(1);
+    expect(summary.personalFull).toBe(1052);
     expect(summary.sharedShare).toBe(10000);
     expect(summary.sharedGross).toBe(20000);
+    expect(summary.untaggedFull).toBe(300);
+    expect(lists.untagged[0]['專案']).toBe('(無專案)');
     expect(Math.round(lists.personal.reduce((sum, item) => sum + Math.abs(item['金額']), 0))).toBe(summary.personalFull);
     expect(Math.round(lists.shared.reduce((sum, item) => sum + Math.abs(item['金額']), 0))).toBe(summary.sharedShare);
   });

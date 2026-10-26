@@ -5,11 +5,13 @@ import { useIsFocused } from 'expo-router/react-navigation';
 import { LineChart } from 'react-native-gifted-charts';
 import { useNavigation } from 'expo-router/react-navigation';
 import { useFinance } from '../../context/FinanceContext';
+import { useFinanceUI } from '../../context/FinanceUIContext';
 import { filterAndSortRecords, transformRecordsForExport, computeProjectLifecycles, ProjectLifecycle } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { AppColors, RADIUS } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import DateRangeSelector from '../../components/DateRangeSelector';
+import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
 import DetailModal from '../../components/DetailModal';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
@@ -88,13 +90,10 @@ export default function ProjectScreen() {
         saveBudgets,
     } = useFinance();
     const isFocused = useIsFocused();
+    const { pageAction, clearPageAction } = useFinanceUI();
 
-    const [startDate, setStartDate] = useState(() => {
-        const d = new Date(); d.setDate(d.getDate() - 29); d.setHours(0, 0, 0, 0); return d;
-    });
-    const [endDate, setEndDate] = useState(() => {
-        const d = new Date(); d.setHours(23, 59, 59, 999); return d;
-    });
+    const [startDate, setStartDate] = useState(() => startOfMonth());
+    const [endDate, setEndDate] = useState(() => endOfMonth());
     const [detailModal, setDetailModal] = useState<{ visible: boolean; title: string; data: TransformedRecord[] }>({
         visible: false, title: '', data: [],
     });
@@ -121,6 +120,12 @@ export default function ProjectScreen() {
             ),
         });
     }, [navigation, colors.textSecondary]);
+
+    useEffect(() => {
+        if (!isFocused || pageAction?.kind !== 'project-settings') return;
+        setSettingsVisible(true);
+        clearPageAction();
+    }, [isFocused, pageAction, clearPageAction]);
 
     const handleDateChange = useCallback((start: Date, end: Date) => {
         setStartDate(start);

@@ -1,5 +1,6 @@
 import { StockRealizedTrade } from './portfolioService';
 import { StockTrade } from './stockTradeService';
+import { endOfYear, startOfYear } from '../utils/dateUtils';
 
 /** Format a local calendar date as YYYYMMDD (matches AndroMoney trade dates). */
 export function toYmd(date: Date): string {
@@ -10,12 +11,7 @@ export function toYmd(date: Date): string {
 }
 
 export function createDefaultInvestmentDateRange(today = new Date()): { startDate: Date; endDate: Date } {
-  const endDate = new Date(today);
-  endDate.setHours(23, 59, 59, 999);
-  const startDate = new Date(today);
-  startDate.setDate(startDate.getDate() - 364);
-  startDate.setHours(0, 0, 0, 0);
-  return { startDate, endDate };
+  return { startDate: startOfYear(today), endDate: endOfYear(today) };
 }
 
 export function inDateRange(ymd: string, startDate: Date, endDate: Date): boolean {

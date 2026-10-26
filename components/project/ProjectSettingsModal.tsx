@@ -131,10 +131,10 @@ export default function ProjectSettingsModal({
     const handleSave = () => {
         onExcludeTravelChange(excludeTravel);
         onSaveConfig({
+            ...config,
             includedProjects: Array.from(includedProjects),
             splitProjects: Array.from(splitProjects),
             projectGroups,
-            healthCheckProjects: config.healthCheckProjects,
             timelineProjects: Array.from(timelineProjects),
         });
         onClose();
@@ -280,11 +280,11 @@ export default function ProjectSettingsModal({
                             <View style={styles.section}>
                                 <Text style={styles.sectionTitle}>分帳規則（最多 50% 一次）</Text>
                                 <Text style={styles.sectionDesc}>
-                                    勾選的專案以 50% 計入。共同開銷與住家支出預設已分帳。
+                                    勾選的專案以 50% 計入共同份額，與是否納入月預算分開。共同開銷、住家支出、裝潢家具、房屋購置預設已分帳。
                                 </Text>
                                 <View style={styles.card}>
-                                    {includedArray.map((proj, index) => {
-                                        const isLast = index === includedArray.length - 1;
+                                    {uniqueProjects.map((proj, index) => {
+                                        const isLast = index === uniqueProjects.length - 1;
                                         return (
                                             <View key={`split-${proj || 'empty'}`} style={[styles.row, !isLast && styles.rowBorder]}>
                                                 <Text style={styles.rowLabel}>{proj || '(無專案)'} · 自動分帳</Text>

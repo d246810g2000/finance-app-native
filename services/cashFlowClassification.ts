@@ -5,7 +5,15 @@
 
 export const INVESTMENT_INCOME_CATEGORIES = new Set(['投資收入']);
 export const INVESTMENT_EXPENSE_CATEGORIES = new Set(['理財投資']);
-export const INVESTMENT_FEE_SUBCATEGORIES = new Set(['轉帳費用']);
+export const INVESTMENT_FEE_SUBCATEGORIES = new Set(['轉帳費用', '手續費']);
+
+/** 手續費、轉帳費是交易成本，不是投入本金。 */
+export function isInvestmentFeeExpense(mainCategory: string, subCategory = ''): boolean {
+  const cat = (mainCategory || '').trim();
+  const sub = (subCategory || '').trim();
+  if (!INVESTMENT_FEE_SUBCATEGORIES.has(sub)) return false;
+  return cat === '費用' || cat === '理財投資';
+}
 
 export type CashFlowBucket = 'investment' | 'living' | 'neutral';
 

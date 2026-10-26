@@ -544,13 +544,16 @@ export type BurdenSplitSummary = {
   personalFull: number;
   sharedShare: number;
   sharedGross: number;
+  untaggedFull: number;
   personalCount: number;
   sharedCount: number;
+  untaggedCount: number;
 };
 
 export type BurdenExpenseLists = {
   personal: TransformedRecord[];
   shared: TransformedRecord[];
+  untagged: TransformedRecord[];
 };
 
 
@@ -570,6 +573,7 @@ export const listBurdenExpenses = (
   return {
     personal: rows.filter((row) => row.side === 'personal').map((row) => row.display),
     shared: rows.filter((row) => row.side === 'shared').map(presentCountedExpense),
+    untagged: rows.filter((row) => row.side === 'untagged').map(presentCountedExpense),
   };
 };
 
@@ -583,15 +587,18 @@ export const summarizePersonalVsSharedBurden = (
     customMappings?: CustomAccountMappings;
   } = {}
 ): BurdenSplitSummary => {
-  const { personal, shared } = listBurdenExpenses(rawRecords, startDate, endDate, options);
+  const { personal, shared, untagged } = listBurdenExpenses(rawRecords, startDate, endDate, options);
   const personalFull = personal.reduce((sum, row) => sum + Math.abs(row['金額'] || 0), 0);
   const sharedShare = shared.reduce((sum, row) => sum + Math.abs(row['金額'] || 0), 0);
+  const untaggedFull = untagged.reduce((sum, row) => sum + Math.abs(row['金額'] || 0), 0);
   return {
     personalFull: Math.round(personalFull),
     sharedShare: Math.round(sharedShare),
     sharedGross: Math.round(sharedShare * 2),
+    untaggedFull: Math.round(untaggedFull),
     personalCount: personal.length,
     sharedCount: shared.length,
+    untaggedCount: untagged.length,
   };
 };
 

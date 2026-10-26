@@ -83,3 +83,31 @@ export function addYears(date: Date, years: number): Date {
     return d;
 }
 
+/** 該月 1 日 00:00:00.000 */
+export function startOfMonth(date = new Date()): Date {
+    const d = new Date(date.getFullYear(), date.getMonth(), 1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+}
+
+/** 該月最後一天 23:59:59.999 */
+export function endOfMonth(date = new Date()): Date {
+    const d = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+    d.setHours(23, 59, 59, 999);
+    return d;
+}
+
+/** 該年 1 月 1 日 00:00:00.000 */
+export function startOfYear(date = new Date()): Date {
+    const d = new Date(date.getFullYear(), 0, 1);
+    d.setHours(0, 0, 0, 0);
+    return d;
+}
+
+/** 該年 12 月 31 日 23:59:59.999 */
+export function endOfYear(date = new Date()): Date {
+    const d = new Date(date.getFullYear(), 11, 31);
+    d.setHours(23, 59, 59, 999);
+    return d;
+}
+

@@ -9,6 +9,7 @@ export type HealthDashboard = ReturnType<typeof buildHealthDashboard>;
 
 export interface HealthScopeInput {
   ownership: 'all' | 'personal' | 'shared';
+  excludedAccounts?: string[];
 }
 
 export interface HealthScreenInput extends HealthScopeInput {
@@ -26,6 +27,7 @@ export function buildHealthScreenData(input: HealthScreenInput) {
     : [];
   const healthScope = {
     ownership: input.ownership,
+    excludedAccounts: input.excludedAccounts,
     splitProjects: input.budgetConfig.splitProjects,
     preparedRows,
   };
@@ -35,6 +37,7 @@ export function buildHealthScreenData(input: HealthScreenInput) {
   const accountScopedRows = input.isFocused
     ? applyHealthScope(preparedRows, {
         ownership: input.ownership,
+        excludedAccounts: input.excludedAccounts,
         splitProjects: input.budgetConfig.splitProjects,
       })
     : [];

@@ -2,7 +2,7 @@
  * 健檢鑽取：把分數／提醒／結構對應到可開 DetailModal 的交易列表。
  */
 import type { BudgetGlobalConfig, BudgetRule, TransformedRecord } from '../types';
-import { classifyCashFlowBucket } from '../services/cashFlowClassification';
+import { classifyCashFlowBucket, isInvestmentFeeExpense } from '../services/cashFlowClassification';
 import { getProjectGroup } from '../services/budgetService';
 import {
   HEALTH_SCORE_WEIGHTS,
@@ -30,11 +30,11 @@ const SCORE_META: Record<ScoreKey, { label: string; hint: string }> = {
   },
   stability: {
     label: '支出波動',
-    hint: '看近數月生活支出穩定性。下列為本月生活支出供對照。',
+    hint: '跟上個月的生活支出比，只有本月衝高才扣分。進行中的月份先推估還會持續的支出。',
   },
   spendControl: {
     label: '預算暴衝',
-    hint: '有預算看超支；無預算看相對近兩月暴衝。下列為相關支出。',
+    hint: '有預算看超支；沒有預算則跟前 6 個月生活支出中位數比，只扣超支。',
   },
   housingBurden: {
     label: '住房固定',
@@ -42,7 +42,7 @@ const SCORE_META: Record<ScoreKey, { label: string; hint: string }> = {
   },
   investmentHabit: {
     label: '投資投入',
-    hint: '投資支出佔生活收入的比例。下列為本月投資相關支出。',
+    hint: '投資收入，加上扣除手續費後的理財投入，佔生活收入。',
   },
 };
 
@@ -88,6 +88,14 @@ function investmentExpenses(rows: TransformedRecord[]): TransformedRecord[] {
   return rows.filter((r) => isExpense(r) && cashBucket(r) === 'investment');
 }
 
+function investmentActivity(rows: TransformedRecord[]): TransformedRecord[] {
+  return rows.filter((r) => {
+    if (cashBucket(r) !== 'investment') return false;
+    if (isIncome(r)) return true;
+    return isExpense(r) && !isInvestmentFeeExpense(r['主類別'] || '', r['子類別'] || '');
+  });
+}
+
 function categoryExpenses(rows: TransformedRecord[], category: string): TransformedRecord[] {
   return rows.filter((r) => isExpense(r) && (r['主類別'] || '') === category);
 }
@@ -130,7 +138,7 @@ export function buildScoreDrilldown({
     );
   }
   if (scoreKey === 'investmentHabit') {
-    return result(title, meta.hint, investmentExpenses(month));
+    return result(title, meta.hint, investmentActivity(month));
   }
   if (scoreKey === 'spendControl' && budgets.length > 0) {
     const overCats = budgets

@@ -140,7 +140,7 @@ describe('financialHealthService', () => {
     expect(daily.breakdown.housingBurden).toBe(5);
   });
 
-  it('computeHealthScore investmentHabit rewards consistent 理財投資 spend', () => {
+  it('computeHealthScore investmentHabit counts real 理財投資, not a three-month fee average', () => {
     const records = [
       income('2026/05/01', '100000'),
       expense('2026/05/10', '理財投資', '8000'),
@@ -151,7 +151,83 @@ describe('financialHealthService', () => {
       expense('2026/07/15', '餐飲', '10000'),
     ];
     const result = computeHealthScore(records, july, config, []);
+    // 8000 / 100000 = 8% → 14 分。只看這個月，不跟前後月平均。
     expect(result.breakdown.investmentHabit).toBe(14);
+  });
+
+  it('investment income scores the month and brokerage fees do not', () => {
+    const records = [
+      income('2026/07/01', '100000'),
+      {
+        ...income('2026/07/06', '12000'),
+        '分類': '投資收入',
+        '子分類': '股票',
+      },
+      expense('2026/07/06', '費用', '500', { '子分類': '轉帳費用', '專案': '投資股票' }),
+      expense('2026/07/15', '餐飲', '10000'),
+    ];
+    const result = computeHealthScore(records, july, config, []);
+    expect(result.breakdown.investmentHabit).toBe(20);
+  });
+
+  it('fees alone are not treated as investment contribution', () => {
+    const records = [
+      income('2026/07/01', '100000'),
+      expense('2026/07/06', '理財投資', '500', { '子分類': '手續費', '專案': '投資股票' }),
+      expense('2026/07/15', '餐飲', '10000'),
+    ];
+    const result = computeHealthScore(records, july, config, []);
+    expect(result.breakdown.investmentHabit).toBe(0);
+  });
+
+  it('a spike month is unstable without pulling the next month down with it', () => {
+    const records: RawRecord[] = [];
+    const months = ['2026/02', '2026/03', '2026/04', '2026/05', '2026/06', '2026/07', '2026/08', '2026/09'];
+    months.forEach((month, index) => {
+      records.push(income(`${month}/01`, '80000'));
+      records.push(expense(`${month}/05`, '餐飲', index === 6 ? '80000' : '10000'));
+    });
+    const asOf = new Date(2026, 9, 6);
+    const august = computeHealthScore(records, new Date(2026, 7, 1), config, [], { asOf });
+    const september = computeHealthScore(records, new Date(2026, 8, 1), config, [], { asOf });
+    expect(august.breakdown.stability).toBe(4);
+    expect(september.breakdown.stability).toBe(HEALTH_SCORE_WEIGHTS.stability);
+  });
+
+  it('open month paces variable spending and leaves fixed charges as booked', () => {
+    const october = new Date(2026, 9, 1);
+    const asOf = new Date(2026, 9, 6);
+    const paced = computeHealthScore([
+      income('2026/10/01', '80000'),
+      expense('2026/10/02', '餐飲', '40000'),
+    ], october, config, [], { asOf });
+    const closed = computeHealthScore([
+      income('2026/10/01', '80000'),
+      expense('2026/10/02', '餐飲', '40000'),
+    ], october, config, [], { asOf: new Date(2026, 10, 1) });
+    expect(paced.kpi.expense).toBe(40000);
+    expect(paced.breakdown.livingSurplus).toBe(0);
+    expect(closed.breakdown.livingSurplus).toBe(25);
+
+    const fixedStays = computeHealthScore([
+      income('2026/10/01', '80000'),
+      expense('2026/10/01', '居家', '20000', { '專案': '住家支出' }),
+      expense('2026/10/02', '餐飲', '2000'),
+    ], october, config, [], { asOf });
+    expect(fixedStays.breakdown.livingSurplus).toBe(25);
+  });
+
+  it('open month keeps last month housing when this month has not posted yet', () => {
+    const records = [
+      income('2026/09/01', '100000'),
+      expense('2026/09/08', '居家生活', '40000', { '專案': '房屋購置' }),
+      income('2026/10/01', '100000'),
+      expense('2026/10/03', '餐飲', '1000'),
+    ];
+    const result = computeHealthScore(records, new Date(2026, 9, 1), config, [], {
+      asOf: new Date(2026, 9, 6),
+    });
+    expect(result.breakdown.housingBurden).toBe(5);
   });
 
   it('computeCashflowMonth splits fixed vs variable', () => {
@@ -234,17 +310,17 @@ describe('financialHealthService', () => {
     const sankey = computeCashflowSankey(records, may, config, {
       splitProjects: ['共同開銷'],
     });
-    expect(sankey.income).toBe(81363);
+    expect(sankey.income).toBe(41363);
     expect(sankey.sources.map((s) => s.label).sort()).toEqual(['公司薪資', '共享薪資'].sort());
     expect(sankey.sources.find((s) => s.label === '公司薪資')?.amount).toBe(1363);
-    expect(sankey.sources.find((s) => s.label === '共享薪資')?.amount).toBe(80000);
+    expect(sankey.sources.find((s) => s.label === '共享薪資')?.amount).toBe(40000);
 
     const sharedOnly = computeCashflowSankey(records, may, config, {
       ownership: 'shared',
       splitProjects: ['共同開銷'],
     });
     expect(sharedOnly.sources.map((s) => s.label)).toEqual(['公司薪資']);
-    expect(sharedOnly.sources[0]?.amount).toBe(80000);
+    expect(sharedOnly.sources[0]?.amount).toBe(40000);
   });
 
   it('computeCashflowSankeyLanes separates personal and shared flows', () => {
@@ -263,7 +339,7 @@ describe('financialHealthService', () => {
         '收款(轉入)': '共享樂天帳戶',
         '專案': '共同開銷',
       },
-      expense('2026/05/06', '餐飲', '5000', { '付款(轉出)': '富邦銀行' }),
+      expense('2026/05/06', '餐飲', '5000', { '付款(轉出)': '富邦銀行', '專案': '正常開銷' }),
       {
         ...expense('2026/05/07', '餐飲', '20000'),
         '付款(轉出)': '共享樂天帳戶',
@@ -279,7 +355,7 @@ describe('financialHealthService', () => {
     expect(lanes.personal.expense).toBe(5000);
     expect(lanes.personal.sources.map((s) => s.label)).toEqual(['公司薪資']);
 
-    expect(lanes.shared.income).toBe(80000);
+    expect(lanes.shared.income).toBe(40000);
     expect(lanes.shared.expense).toBe(10000);
     expect(lanes.shared.sources.map((s) => s.label)).toEqual(['公司薪資']);
   });
@@ -325,8 +401,8 @@ describe('financialHealthService', () => {
 
   it('evaluateHealthRules prefixes personal scope on titles', () => {
     const records = [
-      { ...income('2026/07/01', '10000'), '專案': '正常開銷' },
-      expense('2026/07/05', '餐飲', '15000'),
+      { ...income('2026/07/01', '10000'), '收款(轉入)': '富邦銀行', '專案': '正常開銷' },
+      expense('2026/07/05', '餐飲', '15000', { '付款(轉出)': '現金', '專案': '正常開銷' }),
     ];
     const insights = evaluateHealthRules(records, july, config, [], {
       ownership: 'personal',
@@ -413,31 +489,106 @@ describe('financialHealthService', () => {
     expect(achievements.find((a) => a.id === 'no-overspend')?.unlocked).toBe(true);
   });
 
-  it('ownership matches budget personal full amount and shared half share', () => {
+  it('ownership follows the asset page account lists and still halves split projects', () => {
     const records = [
-      income('2026/07/01', '80000'),
+      { ...income('2026/07/01', '80000'), '收款(轉入)': '富邦銀行', '專案': '正常開銷' },
       expense('2026/07/05', '醫療保健', '1052', { '專案': '正常開銷', '付款(轉出)': '玉山 UBear 卡' }),
       expense('2026/07/06', '餐飲', '20000', { '專案': '共同開銷', '付款(轉出)': '現金' }),
-      expense('2026/07/07', '居家生活', '30000', { '專案': '裝潢家具' }),
+      expense('2026/07/07', '居家生活', '30000', { '專案': '裝潢家具', '付款(轉出)': '現金' }),
+      expense('2026/07/08', '餐飲', '800', { '專案': '', '付款(轉出)': '共享樂天帳戶' }),
+      { ...income('2026/07/09', '5000'), '分類': '投資收入', '專案': '投資股票', '收款(轉入)': '股票' },
     ];
     const splitProjects = ['共同開銷', '住家支出'];
     const personal = computeHealthScore(records, july, config, [], {
       ownership: 'personal',
       splitProjects,
     });
-    expect(personal.kpi.income).toBe(80000);
-    expect(personal.kpi.expense).toBe(31052);
+    expect(personal.kpi.income).toBe(82500);
+    expect(personal.kpi.expense).toBe(0);
 
     const shared = computeHealthScore(records, july, config, [], {
       ownership: 'shared',
       splitProjects,
     });
     expect(shared.kpi.income).toBe(0);
-    expect(shared.kpi.expense).toBe(10000);
+    expect(shared.kpi.expense).toBe(41852);
 
     const all = computeHealthScore(records, july, config, [], { splitProjects });
-    expect(all.kpi.income).toBe(80000);
-    expect(all.kpi.expense).toBe(41052);
+    expect(all.kpi.income).toBe(82500);
+    expect(all.kpi.expense).toBe(41852);
+  });
+
+  it('keeps 投資股票 with its account, and halves split-project income', () => {
+    const records = [
+      { ...income('2026/07/01', '3000'), '分類': '投資收入', '子分類': '股息', '專案': '投資股票', '收款(轉入)': '股票' },
+      expense('2026/07/02', '理財投資', '500', { '專案': '投資股票', '付款(轉出)': '股票' }),
+      expense('2026/07/03', '餐飲', '1000', { '專案': '正常開銷', '付款(轉出)': '現金' }),
+      { ...income('2026/07/04', '80000'), '專案': '共同開銷', '收款(轉入)': '共享樂天帳戶' },
+    ];
+    const splitProjects = ['共同開銷'];
+    const personal = computeHealthScore(records, july, config, [], {
+      ownership: 'personal',
+      splitProjects,
+    });
+    expect(personal.kpi.income).toBe(1500);
+    expect(personal.kpi.expense).toBe(1250);
+
+    const shared = computeHealthScore(records, july, config, [], {
+      ownership: 'shared',
+      splitProjects,
+    });
+    expect(shared.kpi.income).toBe(40000);
+    expect(shared.kpi.expense).toBe(0);
+
+    const all = computeHealthScore(records, july, config, [], { splitProjects });
+    expect(all.kpi.income).toBe(41500);
+    expect(all.kpi.expense).toBe(1250);
+  });
+
+  it('halves 投資股票 income on both personal and shared accounts', () => {
+    const records = [
+      { ...income('2026/07/04', '3495'), '分類': '投資收入', '子分類': '股息', '專案': '投資股票', '收款(轉入)': 'Line bank' },
+      { ...income('2026/07/04', '5707'), '分類': '投資收入', '子分類': '股息', '專案': '投資股票', '收款(轉入)': '共享樂天帳戶' },
+    ];
+    const personal = computeHealthScore(records, july, config, [], { ownership: 'personal' });
+    const shared = computeHealthScore(records, july, config, [], { ownership: 'shared' });
+    expect(personal.kpi.income).toBe(1748);
+    expect(shared.kpi.income).toBe(2854);
+  });
+
+  it('personal scope excludes travel projects and untagged records', () => {
+    const records = [
+      { ...income('2026/07/01', '80000'), '收款(轉入)': '富邦銀行', '專案': '正常開銷' },
+      { ...income('2026/07/02', '9000'), '收款(轉入)': '富邦銀行', '專案': '' },
+      expense('2026/07/05', '餐飲', '10000', { '專案': '正常開銷', '付款(轉出)': '現金' }),
+      expense('2026/07/11', '餐飲', '3000', { '專案': '', '付款(轉出)': '現金' }),
+      expense('2026/07/12', '旅遊', '20000', { '專案': '260701-日本', '付款(轉出)': '現金' }),
+      expense('2026/07/13', '旅遊', '8000', { '專案': '260701-日本', '付款(轉出)': '共享樂天帳戶' }),
+    ];
+    const personal = computeHealthScore(records, july, config, [], { ownership: 'personal' });
+    expect(personal.kpi.income).toBe(80000);
+    expect(personal.kpi.expense).toBe(10000);
+
+    const shared = computeHealthScore(records, july, config, [], { ownership: 'shared' });
+    expect(shared.kpi.expense).toBe(8000);
+
+    const all = computeHealthScore(records, july, config, []);
+    expect(all.kpi.income).toBe(89000);
+    expect(all.kpi.expense).toBe(41000);
+  });
+
+  it('counts 住家支出 and 裝潢家具 as shared even when paid from a personal account', () => {
+    const records = [
+      expense('2026/07/05', '居家', '10000', { '專案': '住家支出', '付款(轉出)': '現金' }),
+      expense('2026/07/06', '居家生活', '8000', { '專案': '裝潢家具', '付款(轉出)': '富邦銀行' }),
+      expense('2026/07/07', '餐飲', '4000', { '專案': '正常開銷', '付款(轉出)': '現金' }),
+    ];
+    const splitProjects = ['共同開銷', '住家支出', '裝潢家具', '房屋購置'];
+    const personal = computeHealthScore(records, july, config, [], { ownership: 'personal', splitProjects });
+    expect(personal.kpi.expense).toBe(4000);
+
+    const shared = computeHealthScore(records, july, config, [], { ownership: 'shared', splitProjects });
+    expect(shared.kpi.expense).toBe(9000);
   });
 
   it('halves 住家支出 once even when the payment account is also shared', () => {
@@ -491,7 +642,7 @@ describe('financialHealthService', () => {
 
     const dashboard = buildHealthDashboard(records, july, config, [], scope);
     expect(dashboard.health.kpi.expense).toBe(50000);
-    expect(dashboard.health.kpi.income).toBe(8000);
+    expect(dashboard.health.kpi.income).toBe(4000);
 
     const rows = getIncomeExpenseRows(records, scope);
     expect(rows.map((row) => row['專案']).sort()).toEqual(['260701-日本', '投資股票', '裝潢家具']);

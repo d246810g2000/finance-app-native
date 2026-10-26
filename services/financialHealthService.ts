@@ -2,6 +2,7 @@
  * 財務健檢：純統計＋規則（無 LLM）
  * 涵蓋健康分數、現金流、支出結構、儲蓄率、規則洞察、固定扣款、行為統計、月報、成就
  */
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../constants';
 import { RawRecord, BudgetRule, BudgetGlobalConfig, TransformedRecord } from '../types';
 import { transformRecordsForExport } from './financeService';
 import { countExpenses } from './monthExpenseLedger';
@@ -9,7 +10,9 @@ import { calculateBudgetStatus, getProjectGroup, includedCategorySpend } from '.
 import { parseFormattedDate } from '../utils/dateUtils';
 import {
   accumulateCashFlowSplit,
+  classifyCashFlowBucket,
   emptyCashFlowSplit,
+  isInvestmentFeeExpense,
   type CashFlowSplit,
 } from './cashFlowClassification';
 
@@ -153,12 +156,17 @@ const DEFAULT_CONFIG: BudgetGlobalConfig = {
   projectGroups: {},
 };
 
-/** 個人／共享看專案受益者，不看付款卡 */
+/** 與資產頁帳戶範圍相同：全部、個人帳戶、共享帳戶。 */
 export type HealthOwnership = 'all' | 'personal' | 'shared';
 
+const PERSONAL_ACCOUNT_SET = new Set(PERSONAL_ACCOUNTS);
+const SHARED_ACCOUNT_SET = new Set(SHARED_ACCOUNTS);
+
 export type HealthScopeOptions = {
-  /** 未設定或 all = 不依專案歸屬過濾 */
+  /** 未設定或 all = 不依帳戶範圍過濾 */
   ownership?: HealthOwnership;
+  /** 資產頁隱藏的帳戶，各範圍都不計入。 */
+  excludedAccounts?: string[];
   /** 這些專案以 50% 計入。 */
   splitProjects?: string[];
   /** 日常健檢時排除的資本／事件專案；專案口徑時改為只保留這些 */
@@ -179,6 +187,8 @@ export type HealthScopeOptions = {
   basePreparedRows?: TransformedRecord[];
   /** 內部快取：避免同一張健檢頁重複轉換完整紀錄 */
   preparedRows?: TransformedRecord[];
+  /** 分數用的「今天」。進行中的月份會依這一天推估還會持續的支出。 */
+  asOf?: Date;
   /** 內部標記：preparedRows 已套用歸屬／專案篩選 */
   scopeApplied?: boolean;
   /** 內部快取：每個月份只聚合一次 */
@@ -290,39 +300,71 @@ function isCapitalOrTravelProject(
   return Boolean(excludeTravelProjects && /^\d{6}-/.test(project));
 }
 
-/** 日常與專案互斥；全部不過濾。未指定口徑時沿用排除清單。 */
+/** 日常與專案互斥；全部不過濾。個人範圍不含沒標專案與旅遊專案。 */
 function matchesProjectLens(
   project: string,
   excludedProjects: Set<string> | null,
   scope: HealthScopeOptions,
 ): boolean {
-  const isProject = isCapitalOrTravelProject(project, excludedProjects, scope.excludeTravelProjects);
+  const name = project.trim();
+  const travel = /^\d{6}-/.test(name);
+  const untagged = name.length === 0;
+  if (scope.ownership === 'personal' && scope.projectLens !== 'project' && (travel || untagged)) return false;
+  const isProject = isCapitalOrTravelProject(name, excludedProjects, scope.excludeTravelProjects);
   if (scope.projectLens === 'all') return true;
   if (scope.projectLens === 'project') return isProject;
   return !isProject;
 }
 
+/** 家庭共用專案：歸共享支出，不因付款帳戶是個人帳戶就進個人。 */
+const HOUSEHOLD_SHARED_PROJECTS = new Set(['共同開銷', '住家支出', '裝潢家具', '房屋購置']);
+
+function isHouseholdSharedProject(project: string, splitProjects?: readonly string[]): boolean {
+  const name = project.trim();
+  if (!name) return false;
+  if (HOUSEHOLD_SHARED_PROJECTS.has(name)) return true;
+  return Boolean(splitProjects?.includes(name));
+}
+
+function matchesOwnership(
+  account: string,
+  project: string,
+  ownership: HealthOwnership,
+  excludedAccounts: Set<string>,
+  splitProjects?: readonly string[],
+): boolean {
+  if (excludedAccounts.has(account)) return false;
+  const household = isHouseholdSharedProject(project, splitProjects);
+  if (ownership === 'personal') {
+    if (household) return false;
+    return PERSONAL_ACCOUNT_SET.has(account);
+  }
+  if (ownership === 'shared') {
+    return household || SHARED_ACCOUNT_SET.has(account);
+  }
+  return true;
+}
+
 /**
- * 支出金額已在月份清單算好。這裡只篩個人／共享與專案口徑。
+ * 支出金額已在月份清單算好。這裡依資產頁的帳戶範圍篩選，再套專案口徑。
  */
 export function applyHealthScope(
   rows: TransformedRecord[],
   scope?: HealthScopeOptions
 ): TransformedRecord[] {
   if (!scope) return rows;
-  const ownership = scope.ownership && scope.ownership !== 'all' ? scope.ownership : null;
+  const ownership = scope.ownership ?? 'all';
+  const excludedAccounts = new Set(scope.excludedAccounts ?? []);
   const excludedProjects = scope.excludedProjects?.length
     ? new Set(scope.excludedProjects)
     : null;
-  const splitProjects = scope.splitProjects?.length ? new Set(scope.splitProjects) : null;
 
   const out: TransformedRecord[] = [];
   for (const r of rows) {
     if (isExcludedBurdenExpense(r)) continue;
+    const account = r['帳戶'] || '';
     const project = r['專案'] || '';
-    const inSplit = Boolean(splitProjects?.has(project));
-    if (ownership === 'shared' && !inSplit) continue;
-    if (ownership === 'personal' && inSplit) continue;
+    if (!matchesOwnership(account, project, ownership, excludedAccounts, scope.splitProjects)) continue;
     if (!matchesProjectLens(project, excludedProjects, scope)) continue;
     out.push(r);
   }
@@ -339,15 +381,33 @@ export function getIncomeExpenseRows(
   return applyHealthScope(rows, scope);
 }
 
-/** 收入維持原列；支出改讀月份清單，金額已含分帳。 */
+/** 分帳專案與投資股票的收支都先折半。投資股票仍依帳戶歸個人或共享。 */
+const STOCK_SPLIT_PROJECT = '投資股票';
+
+function splitProjectsForAmounts(splitProjects?: string[]): string[] {
+  const projects = [...(splitProjects ?? [])];
+  if (!projects.includes(STOCK_SPLIT_PROJECT)) projects.push(STOCK_SPLIT_PROJECT);
+  return projects;
+}
+
 function ledgerRows(records: RawRecord[], splitProjects?: string[]): TransformedRecord[] {
-  const income = transformRecordsForExport(records).filter((row) => row['記錄類型'] === '收入');
+  const amountSplits = splitProjectsForAmounts(splitProjects);
+  const splits = new Set(amountSplits);
+  const income = transformRecordsForExport(records)
+    .filter((row) => row['記錄類型'] === '收入')
+    .map((row) => applyIncomeSplit(row, splits));
   const expenses = countExpenses(records, {
-    splitProjects: splitProjects ?? [],
+    splitProjects: amountSplits,
     includedProjects: [],
     projectGroups: {},
   }).map((expense) => expense.display);
   return [...income, ...expenses];
+}
+
+function applyIncomeSplit(row: TransformedRecord, splitProjects: Set<string>): TransformedRecord {
+  const project = row['專案'] || '';
+  if (!splitProjects.has(project)) return row;
+  return { ...row, '金額': Math.abs(row['金額'] || 0) * 0.5 };
 }
 
 function expenseAbs(r: TransformedRecord): number {
@@ -574,16 +634,68 @@ function scoreLivingSurplus(livingIncome: number, livingNet: number): number {
   return 0;
 }
 
-function scoreStability(expenseHistory: number[]): number {
-  if (expenseHistory.length < 2) return 12;
-  const mean = expenseHistory.reduce((a, b) => a + b, 0) / expenseHistory.length;
-  if (mean <= 0) return 12;
-  const variance =
-    expenseHistory.reduce((s, x) => s + (x - mean) ** 2, 0) / expenseHistory.length;
-  const cv = Math.sqrt(variance) / mean;
-  if (cv < 0.15) return HEALTH_SCORE_WEIGHTS.stability;
-  if (cv < 0.3) return 14;
-  if (cv < 0.5) return 8;
+const SCORE_BASELINE_MONTHS = 6;
+
+type MonthProgress = { elapsed: number; total: number; open: boolean };
+
+function monthProgress(targetMonth: Date, asOf: Date): MonthProgress {
+  const total = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
+  const now = asOf.getTime();
+  if (now < monthStart(targetMonth).getTime()) return { elapsed: 0, total, open: true };
+  if (now > monthEnd(targetMonth).getTime()) return { elapsed: total, total, open: false };
+  const elapsed = Math.min(total, Math.max(1, asOf.getDate()));
+  return { elapsed, total, open: elapsed < total };
+}
+
+function median(values: number[]): number {
+  if (!values.length) return 0;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** 進行中的月份：固定支出照實算，其餘生活支出依已過天數推成整月。 */
+function referenceLivingExpense(
+  rows: TransformedRecord[],
+  target: Date,
+  config: BudgetGlobalConfig,
+  progress: MonthProgress,
+): number {
+  let fixed = 0;
+  let variable = 0;
+  for (const row of rows) {
+    const date = recordDate(row);
+    if (isNaN(date.getTime()) || !inMonth(date, target) || !isExpense(row)) continue;
+    if (classifyCashFlowBucket(row['記錄類型'], row['主類別'] || '', row['子類別'] || '') !== 'living') continue;
+    const amount = expenseAbs(row);
+    if (isFixedExpense(row, config)) fixed += amount;
+    else variable += amount;
+  }
+  const scale = progress.open && progress.elapsed > 0 ? progress.total / progress.elapsed : 1;
+  return roundMoney(fixed + variable * scale);
+}
+
+/** 投資收入＋實質投入。手續費、轉帳費不算。 */
+function investmentContribution(rows: TransformedRecord[], target: Date): number {
+  let total = 0;
+  for (const row of rows) {
+    const date = recordDate(row);
+    if (isNaN(date.getTime()) || !inMonth(date, target)) continue;
+    const main = row['主類別'] || '';
+    const sub = row['子類別'] || '';
+    if (classifyCashFlowBucket(row['記錄類型'], main, sub) !== 'investment') continue;
+    if (isIncome(row)) total += expenseAbs(row);
+    else if (isExpense(row) && !isInvestmentFeeExpense(main, sub)) total += expenseAbs(row);
+  }
+  return roundMoney(total);
+}
+
+function scoreStability(current: number, previous: number): number {
+  if (previous <= 0) return 12;
+  const ratio = current / previous;
+  if (ratio <= 1.15) return HEALTH_SCORE_WEIGHTS.stability;
+  if (ratio <= 1.3) return 14;
+  if (ratio <= 1.5) return 8;
   return 4;
 }
 
@@ -603,17 +715,13 @@ function scoreBudgetDiscipline(
   return max;
 }
 
-function scoreSpendControl(
-  categoryTotals: Record<string, number>,
-  priorExpenseTotals: number[],
-): number {
+function scoreSpendControl(current: number, baseline: number[]): number {
   const max = HEALTH_SCORE_WEIGHTS.spendControl;
-  const currTotal = Object.values(categoryTotals).reduce((a, b) => a + b, 0);
-  const priors = priorExpenseTotals.filter((n) => n > 0);
+  const priors = baseline.filter((n) => n > 0);
   if (!priors.length) return 14;
-  const avgPrev = priors.reduce((a, b) => a + b, 0) / priors.length;
-  if (avgPrev <= 0) return 14;
-  const ratio = currTotal / avgPrev;
+  const mid = median(priors);
+  if (mid <= 0) return 14;
+  const ratio = current / mid;
   if (ratio <= 1.1) return max;
   if (ratio <= 1.3) return 12;
   if (ratio <= 1.5) return 6;
@@ -630,21 +738,15 @@ function scoreHousingBurden(burdenExpense: number, livingIncome: number): number
   return 1;
 }
 
-function scoreInvestmentHabit(investRates: Array<number | null>): number {
+function scoreInvestmentHabit(contribution: number, livingIncome: number): number {
   const max = HEALTH_SCORE_WEIGHTS.investmentHabit;
-  const rates = investRates.filter((r): r is number => r !== null);
-  if (!rates.length) return 10;
-  const avg = rates.reduce((a, b) => a + b, 0) / rates.length;
-  const activeMonths = rates.filter((r) => r > 0).length;
-  let score = 0;
-  if (avg >= 0.1) score = max;
-  else if (avg >= 0.05) score = 14;
-  else if (avg >= 0.02) score = 8;
-  else if (avg > 0) score = 4;
-  else score = 0;
-  // 近月有中斷投入時略扣，鼓勵穩定習慣
-  if (rates.length >= 3 && activeMonths <= 1 && score > 0) score = Math.max(0, score - 4);
-  return score;
+  if (livingIncome <= 0) return contribution > 0 ? 10 : 0;
+  const rate = contribution / livingIncome;
+  if (rate >= 0.1) return max;
+  if (rate >= 0.05) return 14;
+  if (rate >= 0.02) return 8;
+  if (rate > 0) return 4;
+  return 0;
 }
 
 /** 依專案歸屬與分帳過濾，不排除資本專案（住房負擔用） */
@@ -654,6 +756,7 @@ function getAccountScopedRows(
 ): TransformedRecord[] {
   return getIncomeExpenseRows(records, {
     ownership: scope?.ownership,
+    excludedAccounts: scope?.excludedAccounts,
     splitProjects: scope?.splitProjects,
     preparedRows: scope?.basePreparedRows,
     scopeApplied: false,
@@ -696,32 +799,30 @@ export function computeHealthScore(
   const rate = savingsRate(curr.income, curr.expense);
   const net = curr.income - curr.expense;
   const split = curr.cashFlowSplit;
-
-  const livingExpenseHistory: number[] = [];
-  const priorExpenseTotals: number[] = [];
-  const investRates: Array<number | null> = [];
-  for (let i = 2; i >= 0; i--) {
-    const month = shiftMonth(targetMonth, -i);
-    const agg = aggregateMonth(rows, month, config, scope?.monthlyCache);
-    livingExpenseHistory.push(agg.cashFlowSplit.livingExpense);
-    if (i > 0) priorExpenseTotals.push(agg.cashFlowSplit.livingExpense);
-    const livingIncome = agg.cashFlowSplit.livingIncome;
-    investRates.push(
-      livingIncome > 0 ? agg.cashFlowSplit.investmentExpense / livingIncome : null,
+  const progress = monthProgress(targetMonth, scope?.asOf ?? new Date());
+  const livingForScore = referenceLivingExpense(rows, targetMonth, config, progress);
+  const baselineLiving: number[] = [];
+  for (let i = SCORE_BASELINE_MONTHS; i >= 1; i--) {
+    baselineLiving.push(
+      aggregateMonth(rows, shiftMonth(targetMonth, -i), config, scope?.monthlyCache).cashFlowSplit.livingExpense,
     );
   }
 
   const accountRows = getAccountScopedRows(records, scope);
-  const housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config);
+  let housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config);
+  if (progress.open && housingBurden <= 0) {
+    const priorHousing = sumHousingBurdenInMonth(accountRows, shiftMonth(targetMonth, -1), config);
+    if (priorHousing > 0) housingBurden = priorHousing;
+  }
 
   const breakdown: HealthScoreBreakdown = {
-    livingSurplus: scoreLivingSurplus(split.livingIncome, split.livingNet),
-    stability: scoreStability(livingExpenseHistory),
+    livingSurplus: scoreLivingSurplus(split.livingIncome, split.livingIncome - livingForScore),
+    stability: scoreStability(livingForScore, baselineLiving[baselineLiving.length - 1] ?? 0),
     spendControl: budgets.length
       ? scoreBudgetDiscipline(calculateBudgetStatus(records, budgets, targetMonth, config).dailyStatuses)
-      : scoreSpendControl(curr.categoryTotals, priorExpenseTotals),
+      : scoreSpendControl(livingForScore, baselineLiving),
     housingBurden: scoreHousingBurden(housingBurden, split.livingIncome),
-    investmentHabit: scoreInvestmentHabit(investRates),
+    investmentHabit: scoreInvestmentHabit(investmentContribution(rows, targetMonth), split.livingIncome),
   };
 
   const hasAny = curr.income > 0 || curr.expense > 0;
@@ -974,8 +1075,8 @@ export function computeCashflowSankey(
 }
 
 /**
- * 依分帳專案拆出個人／共享兩條流向（不受當前 ownership 影響）。
- * 個人是分帳以外的全額，共享是分帳專案支出的 50%。
+ * 依資產頁帳戶範圍拆出個人／共享兩條流向（不受當前 ownership 影響）。
+ * 分帳專案的收支仍以 50% 計入。
  */
 export function computeCashflowSankeyLanes(
   records: RawRecord[],
@@ -985,6 +1086,7 @@ export function computeCashflowSankeyLanes(
 ): { personal: CashflowSankey; shared: CashflowSankey } {
   const splitProjects = scope?.splitProjects ?? config.splitProjects;
   const projectScope: HealthScopeOptions = {
+    excludedAccounts: scope?.excludedAccounts,
     excludedProjects: scope?.excludedProjects,
     excludeTravelProjects: scope?.excludeTravelProjects,
     projectLens: scope?.projectLens,
@@ -1244,19 +1346,19 @@ export function evaluateHealthRules(
     }
   }
 
-  // Rule: investment habit thin
+  // Rule: investment contribution thin（投資收入＋扣除手續費的投入，不是手續費本身）
   if (split.livingIncome > 0) {
-    const investRate = split.investmentExpense / split.livingIncome;
-    const prevInvest =
-      prev.cashFlowSplit.livingIncome > 0
-        ? prev.cashFlowSplit.investmentExpense / prev.cashFlowSplit.livingIncome
-        : 0;
+    const contribution = investmentContribution(rows, targetMonth);
+    const investRate = contribution / split.livingIncome;
+    const prevLiving = prev.cashFlowSplit.livingIncome;
+    const prevContribution = investmentContribution(rows, shiftMonth(targetMonth, -1));
+    const prevInvest = prevLiving > 0 ? prevContribution / prevLiving : 0;
     if (investRate < 0.02 && prevInvest < 0.02) {
       insights.push({
         id: 'low-investment-habit',
         severity: 'info',
         title: titled('投資投入偏少'),
-        detail: `本月投資支出佔生活收入 ${(investRate * 100).toFixed(1)}%（建議持續投入）`,
+        detail: `本月投資收入與實質投入佔生活收入 ${(investRate * 100).toFixed(1)}%（手續費不計）`,
       });
     }
   }

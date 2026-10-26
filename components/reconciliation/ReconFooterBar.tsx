@@ -11,6 +11,8 @@ interface ReconFooterBarProps {
   currentBalance: number;
   cardCount?: number;
   filteredCount?: number;
+  /** 有篩選時顯示的對帳金額；未傳則用整期 metrics */
+  displayReconciledAmount?: number;
 }
 
 export default function ReconFooterBar({
@@ -19,10 +21,12 @@ export default function ReconFooterBar({
   currentBalance,
   cardCount = 1,
   filteredCount,
+  displayReconciledAmount,
 }: ReconFooterBarProps) {
   const { colors, typography } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
 
+  const reconciledAmount = displayReconciledAmount ?? metrics.reconciledAmount;
   const balanceText =
     `${currentBalance < 0 ? '-' : ''}${Math.abs(currentBalance).toLocaleString()}`;
   const showFilteredHint =
@@ -32,7 +36,7 @@ export default function ReconFooterBar({
     <View
       style={styles.wrap}
       accessibilityRole="summary"
-      accessibilityLabel={`帳單 ${metrics.totalCount} 筆，對帳金額 ${metrics.reconciledAmount.toLocaleString()}，當前餘額 ${balanceText}${metrics.isComplete ? '，本期已對帳完成' : ''}`}
+      accessibilityLabel={`帳單 ${metrics.totalCount} 筆，對帳金額 ${reconciledAmount.toLocaleString()}，當前餘額 ${balanceText}${metrics.isComplete ? '，本期已對帳完成' : ''}`}
     >
       {metrics.isComplete ? (
         <View style={styles.complete} accessibilityLiveRegion="polite">
@@ -58,7 +62,7 @@ export default function ReconFooterBar({
         <View style={styles.metric}>
           <Text style={styles.label}>對帳金額</Text>
           <Text style={[styles.value, { color: colors.primary }]} selectable>
-            TW$ {metrics.reconciledAmount.toLocaleString()}
+            TW$ {reconciledAmount.toLocaleString()}
           </Text>
         </View>
         <View style={styles.divider} />

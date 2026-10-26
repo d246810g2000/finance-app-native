@@ -61,10 +61,10 @@ describe('investmentFilters', () => {
     expect(sumRealizedPnl(filtered)).toBe(1000);
   });
 
-  it('creates a default 365-day range ending today', () => {
+  it('creates a default calendar-year range', () => {
     const today = new Date(2026, 7, 24, 15, 0, 0);
     const { startDate, endDate } = createDefaultInvestmentDateRange(today);
-    expect(toYmd(endDate)).toBe('20260824');
-    expect(toYmd(startDate)).toBe('20250825');
+    expect(toYmd(startDate)).toBe('20260101');
+    expect(toYmd(endDate)).toBe('20261231');
   });
 });

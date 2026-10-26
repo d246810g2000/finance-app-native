@@ -12,10 +12,6 @@ import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
 import { useFinance } from '../../context/FinanceContext';
 import NotificationService from '../../services/NotificationService';
 
-import AccountMappingModal from '../account/AccountMappingModal';
-import AccountSettingsModal from '../account/AccountSettingsModal';
-import CreditCardManagementModal from '../reconciliation/CreditCardManagementModal';
-
 interface SettingsModalProps {
     visible: boolean;
     onClose: () => void;
@@ -73,17 +69,7 @@ export default function SettingsModal({ visible, onClose }: SettingsModalProps) 
     const insets = useSafeAreaInsets();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const swipe = useBottomSheetSwipe(onClose, visible, { disableSheetSwipe: true });
-    const {
-        records,
-        customMappings,
-        saveCustomMappings,
-        excludedAccounts,
-        saveExcludedAccounts,
-    } = useFinance();
-
-    const [isMappingVisible, setIsMappingVisible] = useState(false);
-    const [isVisibilityVisible, setIsVisibilityVisible] = useState(false);
-    const [isCreditCardSettingsVisible, setIsCreditCardSettingsVisible] = useState(false);
+    const { records } = useFinance();
     const [notificationEnabled, setNotificationEnabled] = useState(false);
 
     useEffect(() => {
@@ -91,19 +77,6 @@ export default function SettingsModal({ visible, onClose }: SettingsModalProps) 
             NotificationService.isEnabled().then(setNotificationEnabled);
         }
     }, [visible]);
-
-    const allAccountsForMapping = React.useMemo(() => {
-        const set = new Set<string>();
-        Object.keys(customMappings).forEach(acc => set.add(acc));
-        records.forEach(r => {
-            if (r['收款(轉入)']) set.add(r['收款(轉入)'].trim());
-            if (r['付款(轉出)']) set.add(r['付款(轉出)'].trim());
-        });
-        set.delete('代付');
-        set.delete('轉帳');
-        set.delete('');
-        return Array.from(set).sort();
-    }, [customMappings, records]);
 
     const toggleNotification = async () => {
         if (!NotificationService.isSupported()) {
@@ -146,14 +119,14 @@ export default function SettingsModal({ visible, onClose }: SettingsModalProps) 
                     <View style={styles.dismissArea} />
                 </TouchableWithoutFeedback>
 
-                {/* 與 DetailModal 相同：固定 height 90% + ScrollView flex:1；支援下滑關閉 */}
+                {/* 固定高度讓下滑關閉跟 ScrollView 一起運作 */}
                 <BottomSheetGestureWrapper
                     swipe={swipe}
                     style={[styles.container, { paddingBottom: insets.bottom + 8 }]}
                     header={(
                         <>
                             <View style={styles.handleBar} />
-                            <SheetHeader title="系統設定" onClose={onClose} style={styles.headerOverride} />
+                            <SheetHeader title="外觀與通知" onClose={onClose} style={styles.headerOverride} />
                         </>
                     )}
                 >
@@ -166,54 +139,7 @@ export default function SettingsModal({ visible, onClose }: SettingsModalProps) 
                         onScroll={swipe.handleScroll}
                         scrollEventThrottle={swipe.scrollEventThrottle}
                     >
-                        {/* 1. 帳戶與資產設定 */}
                         <View style={styles.settingsSection}>
-                            <View style={styles.sectionTitleRow}>
-                                <Ionicons name="card-outline" size={16} color={colors.primary} style={styles.sectionIcon} />
-                                <Text style={styles.sectionTitle}>帳戶與資產設定</Text>
-                            </View>
-                            <View style={[styles.card, { backgroundColor: colors.surfaceContainer, borderColor: colors.outlineVariant }]}>
-                                <SettingsRow
-                                    icon="git-branch-outline"
-                                    iconColor={colors.primary}
-                                    iconBg={colors.primaryContainer}
-                                    title="帳戶分類對照設定"
-                                    subtitle="自訂 CSV 帳戶的「個人/共用」歸屬與類別"
-                                    onPress={() => setIsMappingVisible(true)}
-                                    colors={colors}
-                                    styles={styles}
-                                />
-                                <View style={[styles.divider, { backgroundColor: colors.outlineVariant }]} />
-                                <SettingsRow
-                                    icon="layers-outline"
-                                    iconColor={colors.primary}
-                                    iconBg={colors.primaryContainer}
-                                    title="信用卡對帳設定"
-                                    subtitle="結帳日、帳單群組，並可由此開始對帳"
-                                    onPress={() => setIsCreditCardSettingsVisible(true)}
-                                    colors={colors}
-                                    styles={styles}
-                                />
-                                <View style={[styles.divider, { backgroundColor: colors.outlineVariant }]} />
-                                <SettingsRow
-                                    icon="eye-off-outline"
-                                    iconColor={colors.green}
-                                    iconBg={colors.greenLight}
-                                    title="帳戶顯示隱私設定"
-                                    subtitle="設定要隱藏或排除不列入統計的帳戶"
-                                    onPress={() => setIsVisibilityVisible(true)}
-                                    colors={colors}
-                                    styles={styles}
-                                />
-                            </View>
-                        </View>
-
-                        {/* 2. 系統與喜好 */}
-                        <View style={styles.settingsSection}>
-                            <View style={styles.sectionTitleRow}>
-                                <Ionicons name="settings-outline" size={16} color={colors.onSurface} style={styles.sectionIcon} />
-                                <Text style={styles.sectionTitle}>系統與喜好設定</Text>
-                            </View>
                             <View style={[styles.card, { backgroundColor: colors.surfaceContainer, borderColor: colors.outlineVariant }]}>
                                 <SettingsRow
                                     icon="notifications-outline"
@@ -248,24 +174,6 @@ export default function SettingsModal({ visible, onClose }: SettingsModalProps) 
                     </ScrollView>
                 </BottomSheetGestureWrapper>
             </ModalBackdrop>
-
-            <AccountMappingModal
-                visible={isMappingVisible}
-                onClose={() => setIsMappingVisible(false)}
-                unmappedAccounts={allAccountsForMapping}
-                onSave={saveCustomMappings}
-                existingMappings={customMappings}
-            />
-            <AccountSettingsModal
-                visible={isVisibilityVisible}
-                onClose={() => setIsVisibilityVisible(false)}
-                excludedAccounts={excludedAccounts}
-                onSave={saveExcludedAccounts}
-            />
-            <CreditCardManagementModal
-                visible={isCreditCardSettingsVisible}
-                onClose={() => setIsCreditCardSettingsVisible(false)}
-            />
         </Modal>
     );
 }
@@ -275,7 +183,7 @@ const createStyles = (colors: AppColors) =>
         dismissArea: { flex: 1, width: '100%' },
         container: {
             width: '100%',
-            height: '90%',
+            height: 360,
             backgroundColor: colors.surfaceContainer,
             borderTopLeftRadius: RADIUS.sheet,
             borderTopRightRadius: RADIUS.sheet,

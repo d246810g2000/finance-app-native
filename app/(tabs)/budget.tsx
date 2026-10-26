@@ -1,9 +1,10 @@
-import React, { useState, useMemo, useCallback, useLayoutEffect } from 'react';
+import React, { useState, useMemo, useCallback, useEffect, useLayoutEffect } from 'react';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { View, Text, StyleSheet, RefreshControl, Pressable, Alert, Modal, Platform } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from 'expo-router/react-navigation';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
+import { useFinanceUI } from '../../context/FinanceUIContext';
 import { calculateBudgetStatus } from '../../services/budgetService';
 import { BudgetRule, TransformedRecord, BudgetStatus } from '../../types';
 import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
@@ -12,13 +13,13 @@ import { BudgetProgressCard, OtherExpensesCard } from '../../components/budget/B
 import HealthCheckCard from '../../components/budget/HealthCheckCard';
 import BudgetSettingModal from '../../components/budget/BudgetSettingModal';
 import DetailModal from '../../components/DetailModal';
-import { detectExpenseSpikes, listBurdenExpenses, summarizePersonalVsSharedBurden } from '../../services/financeService';
+import { detectExpenseSpikes } from '../../services/financeService';
 import { expensesInMonth, presentCountedExpense } from '../../services/monthExpenseLedger';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import UnifiedDateNavigator from '../../components/layout/UnifiedDateNavigator';
-import ModalBackdrop from '../../components/ui/ModalBackdrop';
+import MonthPickerModal from '../../components/layout/MonthPickerModal';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
 import SectionHeader from '../../components/ui/SectionHeader';
@@ -30,8 +31,8 @@ type DailyRow =
     | { kind: 'other'; amount: number };
 
 export default function BudgetScreen() {
-    const { colors, typography, isDark } = useAppTheme();
-    const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+    const { colors } = useAppTheme();
+    const styles = useMemo(() => createStyles(colors), [colors]);
     const { records, refreshRecords } = useFinanceRecords();
     const {
         budgets,
@@ -41,6 +42,7 @@ export default function BudgetScreen() {
     } = useFinanceSettings();
     const navigation = useNavigation();
     const isFocused = useIsFocused();
+    const { pageAction, clearPageAction } = useFinanceUI();
     const [refreshing, setRefreshing] = useState(false);
 
     // Budget State
@@ -49,7 +51,6 @@ export default function BudgetScreen() {
     // Modals State
     const [isModalOpen, setIsModalOpen] = useState(false);
     const [showMonthPicker, setShowMonthPicker] = useState(false);
-    const [pickerYear, setPickerYear] = useState(() => new Date().getFullYear());
 
     // Sort State
     type BudgetSortKey = 'spent_desc' | 'spent_asc' | 'limit_desc' | 'limit_asc' | 'pct_desc' | 'pct_asc' | 'remaining_desc' | 'remaining_asc' | 'name_asc' | 'name_desc';
@@ -99,33 +100,6 @@ export default function BudgetScreen() {
         }
         return rows;
     }, [sortedDailyStatuses, budgetCalc.dailyUnbudgetedSpent]);
-
-    const burdenSplit = useMemo(() => {
-        const start = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1);
-        const end = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0, 23, 59, 59, 999);
-        return summarizePersonalVsSharedBurden(records, start, end, {
-            splitProjects: config.splitProjects || [],
-            customMappings,
-        });
-    }, [records, targetMonth, config.splitProjects, customMappings]);
-
-    const openBurdenDetail = useCallback((side: 'personal' | 'shared') => {
-        const start = new Date(targetMonth.getFullYear(), targetMonth.getMonth(), 1);
-        const end = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0, 23, 59, 59, 999);
-        const lists = listBurdenExpenses(records, start, end, {
-            splitProjects: config.splitProjects || [],
-        });
-        const rows = side === 'personal' ? lists.personal : lists.shared;
-        const total = Math.round(rows.reduce((sum, row) => sum + Math.abs(row['金額'] || 0), 0));
-        const title = side === 'personal' ? '個人全額支出明細' : '共同份額支出明細';
-        const grossNote = side === 'shared'
-            ? ` · 毛額 $${burdenSplit.sharedGross.toLocaleString()}`
-            : '';
-        setDetailModalTitle(title);
-        setDetailModalSubtitle(`${rows.length} 筆 · $${total.toLocaleString()}${grossNote}`);
-        setDetailModalData(rows);
-        setIsDetailModalOpen(true);
-    }, [burdenSplit.sharedGross, config.splitProjects, records, targetMonth]);
 
     // Derived values
     // totalBudget = 所有 BudgetRule 的總和（涵蓋固定+日常）
@@ -178,11 +152,6 @@ export default function BudgetScreen() {
         const newDate = new Date(targetMonth);
         newDate.setMonth(newDate.getMonth() + offset);
         setTargetMonth(newDate);
-    };
-
-    const handleSelectMonth = (monthIndex: number) => {
-        setTargetMonth(new Date(pickerYear, monthIndex, 1));
-        setShowMonthPicker(false);
     };
 
     const openModal = useCallback((rule?: BudgetRule) => {
@@ -279,6 +248,12 @@ export default function BudgetScreen() {
         });
     }, [navigation, colors.textPrimary, openModal, styles.headerAddBtn, styles.headerAddBtnPressed]);
 
+    useEffect(() => {
+        if (!isFocused || pageAction?.kind !== 'add-budget') return;
+        openModal();
+        clearPageAction();
+    }, [isFocused, pageAction, openModal, clearPageAction]);
+
     const showEmptyState =
         budgetCalc.dailyStatuses.length === 0 &&
         budgetCalc.fixedProjectStatuses.length === 0 &&
@@ -286,38 +261,6 @@ export default function BudgetScreen() {
 
     const listHeader = useMemo(() => (
         <View>
-            <View style={styles.burdenCard}>
-                <Text style={styles.burdenTitle}>本月負擔拆分</Text>
-                <Text style={styles.burdenDesc}>個人全額，加上共同開銷與住家支出的 50%</Text>
-                <View style={styles.burdenRow}>
-                    <AppPressable
-                        onPress={() => openBurdenDetail('personal')}
-                        style={styles.burdenItem}
-                        pressedStyle={styles.burdenItemPressed}
-                        haptic="light"
-                        accessibilityRole="button"
-                        accessibilityLabel={`查看個人全額支出明細，${burdenSplit.personalCount} 筆，${burdenSplit.personalFull} 元`}
-                    >
-                        <Text style={styles.burdenLabel}>個人全額</Text>
-                        <Text style={styles.burdenValue}>${burdenSplit.personalFull.toLocaleString()}</Text>
-                        <Text style={styles.burdenMeta}>{burdenSplit.personalCount} 筆</Text>
-                    </AppPressable>
-                    <View style={styles.burdenDivider} />
-                    <AppPressable
-                        onPress={() => openBurdenDetail('shared')}
-                        style={styles.burdenItem}
-                        pressedStyle={styles.burdenItemPressed}
-                        haptic="light"
-                        accessibilityRole="button"
-                        accessibilityLabel={`查看共同份額支出明細，${burdenSplit.sharedCount} 筆，${burdenSplit.sharedShare} 元`}
-                    >
-                        <Text style={styles.burdenLabel}>共同份額</Text>
-                        <Text style={[styles.burdenValue, { color: colors.blue }]}>${burdenSplit.sharedShare.toLocaleString()}</Text>
-                        <Text style={styles.burdenMeta}>{burdenSplit.sharedCount} 筆 · 毛額 ${burdenSplit.sharedGross.toLocaleString()}</Text>
-                    </AppPressable>
-                </View>
-            </View>
-
             {/* ══ Unified Summary Card ══ */}
             <View style={styles.summaryCard}>
                 <LinearGradient
@@ -465,8 +408,6 @@ export default function BudgetScreen() {
     ), [
         styles,
         colors,
-        burdenSplit,
-        openBurdenDetail,
         totalBudget,
         budgetCalc.totalFixedSpent,
         budgetCalc.totalDailySpent,
@@ -576,10 +517,7 @@ export default function BudgetScreen() {
                     subLabel={`總預算 $${totalBudget.toLocaleString()}`}
                     onPrev={() => handleMonthChange(-1)}
                     onNext={() => handleMonthChange(1)}
-                    onCenterPress={() => {
-                        setPickerYear(targetMonth.getFullYear());
-                        setShowMonthPicker(true);
-                    }}
+                    onCenterPress={() => setShowMonthPicker(true)}
                 />
             </PageChrome>
 
@@ -610,41 +548,15 @@ export default function BudgetScreen() {
                 />
             )}
 
-            <Modal visible={showMonthPicker} transparent animationType="fade" onRequestClose={() => setShowMonthPicker(false)}>
-                <ModalBackdrop colors={colors} placement="center" isDark={isDark}>
-                    <Pressable style={StyleSheet.absoluteFill} onPress={() => setShowMonthPicker(false)} />
-                    <View style={styles.monthPickerContent}>
-                        <View style={styles.monthPickerHeader}>
-                            <Pressable onPress={() => setPickerYear(y => y - 1)} hitSlop={8} accessibilityLabel="上一年">
-                                <Ionicons name="chevron-back" size={24} color={colors.primary} />
-                            </Pressable>
-                            <Text style={styles.monthPickerTitle}>{pickerYear} 年</Text>
-                            <Pressable onPress={() => setPickerYear(y => y + 1)} hitSlop={8} accessibilityLabel="下一年">
-                                <Ionicons name="chevron-forward" size={24} color={colors.primary} />
-                            </Pressable>
-                        </View>
-                        <View style={styles.monthGrid}>
-                            {Array.from({ length: 12 }, (_, i) => (
-                                <Pressable
-                                    key={i}
-                                    style={[
-                                        styles.monthCell,
-                                        targetMonth.getFullYear() === pickerYear && targetMonth.getMonth() === i && styles.monthCellActive,
-                                    ]}
-                                    onPress={() => handleSelectMonth(i)}
-                                >
-                                    <Text style={[
-                                        styles.monthCellText,
-                                        targetMonth.getFullYear() === pickerYear && targetMonth.getMonth() === i && styles.monthCellTextActive,
-                                    ]}>
-                                        {i + 1}月
-                                    </Text>
-                                </Pressable>
-                            ))}
-                        </View>
-                    </View>
-                </ModalBackdrop>
-            </Modal>
+            <MonthPickerModal
+                visible={showMonthPicker}
+                selected={targetMonth}
+                onClose={() => setShowMonthPicker(false)}
+                onSelect={(monthStart) => {
+                    setTargetMonth(monthStart);
+                    setShowMonthPicker(false);
+                }}
+            />
 
             {isDetailModalOpen && (
                 <DetailModal
@@ -659,29 +571,11 @@ export default function BudgetScreen() {
     );
 }
 
-const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppTheme>['typography']) => StyleSheet.create({
+const createStyles = (colors: AppColors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.surface },
     scrollContent: { paddingVertical: 12, paddingHorizontal: 16, paddingBottom: 40, gap: 4 },
 
     // ── Unified Summary Card ──
-    burdenCard: {
-        backgroundColor: colors.surfaceContainer,
-        borderRadius: RADIUS.md,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.outlineVariant,
-        padding: 16,
-        marginBottom: 12,
-    },
-    burdenTitle: { fontSize: 15, fontWeight: '800', color: colors.onSurface },
-    burdenDesc: { fontSize: 12, color: colors.onSurfaceVariant, marginTop: 4, marginBottom: 12, lineHeight: 17 },
-    burdenRow: { flexDirection: 'row', alignItems: 'stretch' },
-    burdenItem: { flex: 1, alignItems: 'flex-start', borderRadius: RADIUS.sm, paddingVertical: 4 },
-    burdenItemPressed: { opacity: 0.6 },
-    burdenDivider: { width: StyleSheet.hairlineWidth, backgroundColor: colors.outlineVariant, marginHorizontal: 12 },
-    burdenLabel: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant, marginBottom: 4 },
-    burdenValue: { fontSize: 18, fontWeight: '800', color: colors.onSurface, letterSpacing: -0.3, fontVariant: ['tabular-nums'] },
-    burdenMeta: { fontSize: 11, color: colors.onSurfaceVariant, marginTop: 4 },
-
     summaryCard: {
         backgroundColor: colors.surfaceContainer, ...withContinuousRadius(RADIUS.md), padding: 16,
         borderWidth: StyleSheet.hairlineWidth, borderColor: colors.outlineVariant, marginBottom: 6,
@@ -791,30 +685,4 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
     healthAlertList: { gap: 10 },
     healthAlertCount: { fontSize: 12, fontWeight: '800', letterSpacing: 0.2 },
 
-    // Month picker
-    monthPickerContent: {
-        backgroundColor: colors.surfaceContainer,
-        borderRadius: RADIUS.md,
-        padding: 20,
-        width: '100%',
-        maxWidth: 340,
-        alignSelf: 'center',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.outlineVariant,
-    },
-    monthPickerHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 },
-    monthPickerTitle: { ...typography.h3 },
-    monthGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center' },
-    monthCell: {
-        width: '30%',
-        paddingVertical: 12,
-        alignItems: 'center',
-        borderRadius: RADIUS.sm,
-        backgroundColor: colors.surface,
-        borderWidth: 1,
-        borderColor: colors.divider,
-    },
-    monthCellActive: { backgroundColor: colors.primaryContainer, borderColor: colors.primaryContainer },
-    monthCellText: { fontSize: 15, fontWeight: '600', color: colors.textSecondary },
-    monthCellTextActive: { color: colors.textWhite, fontWeight: '700' },
 });

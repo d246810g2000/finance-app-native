@@ -1,5 +1,5 @@
 
-import React, { useMemo, useState, useCallback, memo } from 'react';
+import React, { useMemo, useState, useCallback, useEffect, memo } from 'react';
 import { View, Text, ScrollView, Dimensions, Pressable, StyleSheet, Modal, TouchableWithoutFeedback } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { BarChart, LineChartBicolor } from 'react-native-gifted-charts';
@@ -12,6 +12,7 @@ import { TransformedRecord } from '../../types';
 import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import DateRangeSelector from '../../components/DateRangeSelector';
+import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
 import DetailModal from '../../components/DetailModal';
 import AccountDetailModal from '../../components/AccountDetailModal';
 import SegmentedControl from '../../components/ui/SegmentedControl';
@@ -29,6 +30,7 @@ import AccountSettingsModal from '../../components/account/AccountSettingsModal'
 import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
 import { useRouter } from 'expo-router';
+import { useFinanceUI } from '../../context/FinanceUIContext';
 
 const SCREEN_WIDTH = Dimensions.get('window').width;
 
@@ -447,6 +449,7 @@ export default function DashboardScreen() {
     const { budgetConfig } = useFinanceSettings();
     const { colors, typography, assetClassColors } = useAppTheme();
     const isFocused = useIsFocused();
+    const { pageAction, clearPageAction } = useFinanceUI();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const navigation = useNavigation();
     const router = useRouter();
@@ -483,6 +486,12 @@ export default function DashboardScreen() {
         });
     }, [navigation, colors.textSecondary]);
 
+    useEffect(() => {
+        if (!isFocused || pageAction?.kind !== 'account-settings') return;
+        setIsAccountSettingsVisible(true);
+        clearPageAction();
+    }, [isFocused, pageAction, clearPageAction]);
+
     const toggleGroup = useCallback((groupName: string) => {
         setCollapsedGroups(prev => {
             const next = new Set(prev);
@@ -502,12 +511,8 @@ export default function DashboardScreen() {
         }));
     }, []);
 
-    const [startDate, setStartDate] = useState(() => {
-        const d = new Date(); d.setDate(d.getDate() - 29); d.setHours(0, 0, 0, 0); return d;
-    });
-    const [endDate, setEndDate] = useState(() => {
-        const d = new Date(); d.setHours(23, 59, 59, 999); return d;
-    });
+    const [startDate, setStartDate] = useState(() => startOfMonth());
+    const [endDate, setEndDate] = useState(() => endOfMonth());
 
     const [detailModal, setDetailModal] = useState<{
         visible: boolean; title: string; data: TransformedRecord[];

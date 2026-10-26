@@ -1,14 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, Dimensions, type ColorValue } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, ScrollView, Dimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS } from 'react-native-reanimated';
 import { RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import { useFinanceUI } from '../../context/FinanceUIContext';
+import { useFinanceUI, type PageAction } from '../../context/FinanceUIContext';
+import { useFinance } from '../../context/FinanceContext';
 import SettingsModal from '../settings/SettingsModal';
 import CreditCardManagementModal from '../reconciliation/CreditCardManagementModal';
+import AccountMappingModal from '../account/AccountMappingModal';
 import { MOTION_DURATION } from '../ui/motion';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -65,7 +67,8 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
     const router = useRouter();
     const { colors } = useAppTheme();
     const insets = useSafeAreaInsets();
-    const { setSearchModalVisible, menuVisible: propVisible, setMenuVisible } = useFinanceUI();
+    const { setSearchModalVisible, menuVisible: propVisible, setMenuVisible, requestPageAction } = useFinanceUI();
+    const { records, customMappings, saveCustomMappings } = useFinance();
 
     const actualVisible = visible !== undefined ? visible : propVisible;
     const actualOnClose = onClose || (() => setMenuVisible(false));
@@ -77,10 +80,31 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
     const backdropOpacity = useSharedValue(0);
     const shouldOpenSettingsAfterClose = useRef(false);
     const shouldOpenCreditCardsAfterClose = useRef(false);
+    const shouldOpenMappingAfterClose = useRef(false);
+    const pendingPageAction = useRef<{ path: string; action: PageAction } | null>(null);
+    const requestPageActionRef = useRef(requestPageAction);
+    const routerRef = useRef(router);
+    requestPageActionRef.current = requestPageAction;
+    routerRef.current = router;
     const [hasOpenedOnce, setHasOpenedOnce] = useState(false);
     const [isAnimating, setIsAnimating] = useState(false);
     const [isSettingsVisible, setIsSettingsVisible] = useState(false);
     const [isCreditCardSettingsVisible, setIsCreditCardSettingsVisible] = useState(false);
+    const [isMappingVisible, setIsMappingVisible] = useState(false);
+
+    const mappingAccounts = useMemo(() => {
+        if (!isMappingVisible) return [];
+        const names = new Set<string>();
+        Object.keys(customMappings).forEach((account) => names.add(account));
+        records.forEach((record) => {
+            if (record['收款(轉入)']) names.add(record['收款(轉入)'].trim());
+            if (record['付款(轉出)']) names.add(record['付款(轉出)'].trim());
+        });
+        names.delete('代付');
+        names.delete('轉帳');
+        names.delete('');
+        return Array.from(names).sort();
+    }, [isMappingVisible, customMappings, records]);
 
     const handleAnimationEnd = useCallback(() => {
         setIsAnimating(false);
@@ -90,6 +114,14 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
         } else if (shouldOpenCreditCardsAfterClose.current) {
             shouldOpenCreditCardsAfterClose.current = false;
             setIsCreditCardSettingsVisible(true);
+        } else if (shouldOpenMappingAfterClose.current) {
+            shouldOpenMappingAfterClose.current = false;
+            setIsMappingVisible(true);
+        } else if (pendingPageAction.current) {
+            const next = pendingPageAction.current;
+            pendingPageAction.current = null;
+            requestPageActionRef.current(next.action);
+            routerRef.current.push(next.path as never);
         }
     }, []);
 
@@ -147,6 +179,16 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
         actualOnClose();
     };
 
+    const openAccountMapping = () => {
+        shouldOpenMappingAfterClose.current = true;
+        actualOnClose();
+    };
+
+    const openPageAction = (path: string, action: PageAction) => {
+        pendingPageAction.current = { path, action };
+        actualOnClose();
+    };
+
     const openSearch = () => {
         actualOnClose();
         requestAnimationFrame(() => {
@@ -187,7 +229,7 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                             <View style={styles.header}>
                                 <View>
                                     <Text style={styles.headerTitle}>更多</Text>
-                                    <Text style={styles.headerSubtitle}>工具、分析與設定</Text>
+                                    <Text style={styles.headerSubtitle}>工具與設定</Text>
                                 </View>
                                 <Pressable
                                     onPress={actualOnClose}
@@ -200,6 +242,13 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                                 </Pressable>
                             </View>
 
+                            <ScrollView
+                                style={styles.menuScroll}
+                                contentContainerStyle={styles.menuScrollContent}
+                                showsVerticalScrollIndicator={false}
+                                bounces
+                                keyboardShouldPersistTaps="handled"
+                            >
                             <Text style={styles.sectionLabel}>工具</Text>
                             <View style={styles.menuCard}>
                                 <MenuRow
@@ -209,6 +258,17 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                                     iconColor={colors.primary}
                                     iconBg={colors.primaryContainer}
                                     onPress={openSearch}
+                                    colors={colors}
+                                    styles={styles}
+                                    showDivider
+                                />
+                                <MenuRow
+                                    icon="storefront-outline"
+                                    label="商家消費"
+                                    subtitle="排行榜與發票品項"
+                                    iconColor={colors.primary}
+                                    iconBg={colors.primaryContainer}
+                                    onPress={() => navigateTo('/merchant')}
                                     colors={colors}
                                     styles={styles}
                                     showDivider
@@ -236,22 +296,41 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                                 />
                             </View>
 
-                            <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>分析</Text>
-                            <View style={styles.menuCard}>
-                                <MenuRow
-                                    icon="storefront-outline"
-                                    label="商家消費"
-                                    subtitle="排行榜與發票品項"
-                                    iconColor={colors.primary}
-                                    iconBg={colors.primaryContainer}
-                                    onPress={() => navigateTo('/merchant')}
-                                    colors={colors}
-                                    styles={styles}
-                                />
-                            </View>
-
                             <Text style={[styles.sectionLabel, styles.sectionLabelSpaced]}>設定</Text>
                             <View style={styles.menuCard}>
+                                <MenuRow
+                                    icon="eye-off-outline"
+                                    label="帳戶顯示"
+                                    subtitle="隱藏不列入資產的帳戶"
+                                    iconColor={colors.primary}
+                                    iconBg={colors.primaryContainer}
+                                    onPress={() => openPageAction('/', 'account-settings')}
+                                    colors={colors}
+                                    styles={styles}
+                                    showDivider
+                                />
+                                <MenuRow
+                                    icon="git-branch-outline"
+                                    label="帳戶分類對照"
+                                    subtitle="個人／共享與帳戶類別"
+                                    iconColor={colors.primary}
+                                    iconBg={colors.primaryContainer}
+                                    onPress={openAccountMapping}
+                                    colors={colors}
+                                    styles={styles}
+                                    showDivider
+                                />
+                                <MenuRow
+                                    icon="folder-open-outline"
+                                    label="專案與分帳"
+                                    subtitle="時間軸、納入預算與分帳專案"
+                                    iconColor={colors.primary}
+                                    iconBg={colors.primaryContainer}
+                                    onPress={() => openPageAction('/project', 'project-settings')}
+                                    colors={colors}
+                                    styles={styles}
+                                    showDivider
+                                />
                                 <MenuRow
                                     icon="card-outline"
                                     label="信用卡對帳"
@@ -264,9 +343,9 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                                     showDivider
                                 />
                                 <MenuRow
-                                    icon="settings-outline"
-                                    label="偏好設定"
-                                    subtitle="帳戶、預算與外觀主題"
+                                    icon="contrast-outline"
+                                    label="外觀與通知"
+                                    subtitle="主題與預算常駐通知"
                                     iconColor={colors.green}
                                     iconBg={colors.greenLight}
                                     onPress={openSettings}
@@ -278,6 +357,7 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                             <View style={styles.footer}>
                                 <Text style={styles.footerText}>個人財務管理</Text>
                             </View>
+                            </ScrollView>
                         </View>
                     </Reanimated.View>
                 </View>
@@ -293,6 +373,15 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                 <CreditCardManagementModal
                     visible={isCreditCardSettingsVisible}
                     onClose={() => setIsCreditCardSettingsVisible(false)}
+                />
+            ) : null}
+            {isMappingVisible ? (
+                <AccountMappingModal
+                    visible
+                    onClose={() => setIsMappingVisible(false)}
+                    unmappedAccounts={mappingAccounts}
+                    onSave={saveCustomMappings}
+                    existingMappings={customMappings}
                 />
             ) : null}
         </>
@@ -320,6 +409,12 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
             flex: 1,
             width: MENU_WIDTH,
             backgroundColor: colors.surface,
+        },
+        menuScroll: {
+            flex: 1,
+        },
+        menuScrollContent: {
+            paddingBottom: 8,
         },
         header: {
             flexDirection: 'row',

@@ -1,10 +1,20 @@
 import type { BudgetGlobalConfig, RawRecord, TransformedRecord } from '../types';
 import { countedExpenseAmount, isCountableExpense } from './expenseAccounting';
 import { transformRecord } from './financeService';
+import { projectBenefitSide } from './projectDefinitions';
 
 export type ExpenseLedgerConfig = Pick<BudgetGlobalConfig, 'splitProjects' | 'includedProjects' | 'projectGroups'>;
 
-export type ExpenseSide = 'personal' | 'shared';
+export type ExpenseSide = 'personal' | 'shared' | 'untagged' | 'other';
+
+/** 個人計正常開銷與投資股票；分帳專案是共享；沒標專案獨立出來。其餘具名專案留給專案頁與旅遊。 */
+export function expenseSide(project: string, splitProjects: readonly string[] = []): ExpenseSide {
+  const name = project.trim();
+  if (!name) return 'untagged';
+  if (splitProjects.includes(name)) return 'shared';
+  if (projectBenefitSide(name) === 'personal') return 'personal';
+  return 'other';
+}
 
 /** 一筆已算好的支出。金額是正的台幣，分帳專案已乘 50%。 */
 export type CountedExpense = {
@@ -56,14 +66,13 @@ export function countExpense(row: RawRecord, config: ExpenseLedgerConfig = empty
   const amount = countedExpenseAmount(row, config.splitProjects || []);
   const display = expenseDisplay(row, amount);
   if (!display) return null;
-  const split = (config.splitProjects || []).includes(project);
   return {
     source: row,
     display,
     amount,
     project,
     category: row['分類'] || row['主類別'] || '',
-    side: split ? 'shared' : 'personal',
+    side: expenseSide(project, config.splitProjects || []),
     inBudget: (config.includedProjects || []).includes(project),
     group: config.projectGroups?.[project] || 'daily',
   };
@@ -91,8 +100,11 @@ export function expensesInMonth(
   );
 }
 
-/** 明細上標出共同份額已經是 50%。 */
+/** 明細上標出共同份額已經是 50%，沒標專案的列標成無專案。 */
 export function presentCountedExpense(expense: CountedExpense): TransformedRecord {
+  if (expense.side === 'untagged') {
+    return { ...expense.display, '專案': '(無專案)' };
+  }
   if (expense.side !== 'shared') return expense.display;
   const project = expense.display['專案'];
   return {

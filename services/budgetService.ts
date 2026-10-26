@@ -12,8 +12,13 @@ import {
 const BUDGET_FILE_NAME = 'budget_rules.json';
 const CONFIG_FILE_NAME = 'budget_config.json';
 
-const BUILT_IN_SPLITS_VERSION = 1;
-const BUILT_IN_SPLIT_PROJECTS = ['共同開銷', '住家支出'];
+const BUILT_IN_SPLITS_VERSION = 2;
+/** 依版本補上分帳。已套用過的版本不再改，使用者關掉後會保留。 */
+const BUILT_IN_SPLIT_BATCHES: { version: number; projects: string[] }[] = [
+  { version: 1, projects: ['共同開銷', '住家支出'] },
+  { version: 2, projects: ['裝潢家具', '房屋購置'] },
+];
+const BUILT_IN_SPLIT_PROJECTS = BUILT_IN_SPLIT_BATCHES.flatMap((batch) => batch.projects);
 
 // Default configuration
 const DEFAULT_CONFIG: BudgetGlobalConfig = {
@@ -23,17 +28,23 @@ const DEFAULT_CONFIG: BudgetGlobalConfig = {
   builtInSplitsVersion: BUILT_IN_SPLITS_VERSION,
 };
 
-/** 舊設定補上共同開銷、住家支出的 50% 分帳。已套用過的設定不再改，方便之後手動關掉。 */
+/** 舊設定補上分帳專案。只補尚未套用的版本，已關掉的不會被加回去。資本專案只分帳，不進月預算。 */
 export function applyBuiltInSplitProjects(config: BudgetGlobalConfig): BudgetGlobalConfig {
-  if ((config.builtInSplitsVersion ?? 0) >= BUILT_IN_SPLITS_VERSION) return config;
+  const current = config.builtInSplitsVersion ?? 0;
+  if (current >= BUILT_IN_SPLITS_VERSION) return config;
   const splitProjects = [...(config.splitProjects || [])];
-  for (const name of BUILT_IN_SPLIT_PROJECTS) {
-    if (!splitProjects.includes(name)) splitProjects.push(name);
+  for (const batch of BUILT_IN_SPLIT_BATCHES) {
+    if (current >= batch.version) continue;
+    for (const name of batch.projects) {
+      if (!splitProjects.includes(name)) splitProjects.push(name);
+    }
   }
   const includedProjects = [...(config.includedProjects || [])];
-  if (!includedProjects.includes('住家支出')) includedProjects.push('住家支出');
   const projectGroups = { ...config.projectGroups };
-  if (!projectGroups['住家支出']) projectGroups['住家支出'] = 'fixed';
+  if (current < 1) {
+    if (!includedProjects.includes('住家支出')) includedProjects.push('住家支出');
+    if (!projectGroups['住家支出']) projectGroups['住家支出'] = 'fixed';
+  }
   return {
     ...config,
     includedProjects,

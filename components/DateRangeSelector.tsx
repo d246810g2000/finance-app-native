@@ -4,6 +4,7 @@ import { AppColors, RADIUS, withContinuousRadius } from '../theme';
 import { useAppTheme } from '../context/ThemeContext';
 import UnifiedDateNavigator from './layout/UnifiedDateNavigator';
 import ModalBackdrop from './ui/ModalBackdrop';
+import { endOfMonth, endOfYear, startOfMonth, startOfYear } from '../utils/dateUtils';
 
 interface DateRangeSelectorProps {
     startDate: Date;
@@ -45,11 +46,15 @@ export default function DateRangeSelector({ startDate, endDate, onDateChange, su
     }, [onDateChange]);
 
     const setMonthRange = useCallback((offset: number) => {
+        const target = new Date();
+        target.setMonth(target.getMonth() + offset, 1);
+        onDateChange(startOfMonth(target), endOfMonth(target));
+        setShowModal(false);
+    }, [onDateChange]);
+
+    const setYearRange = useCallback(() => {
         const now = new Date();
-        const targetMonth = new Date(now.getFullYear(), now.getMonth() + offset, 1);
-        const end = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0);
-        end.setHours(23, 59, 59, 999);
-        onDateChange(targetMonth, end);
+        onDateChange(startOfYear(now), endOfYear(now));
         setShowModal(false);
     }, [onDateChange]);
 
@@ -96,18 +101,16 @@ export default function DateRangeSelector({ startDate, endDate, onDateChange, su
                         <Text style={styles.sectionLabel}>月份</Text>
                         <View style={styles.presetGrid}>
                             {[
-                                { label: '本月', offset: 0 },
-                                { label: '上月', offset: -1 },
-                                { label: '前2月', offset: -2 },
-                                { label: '前3月', offset: -3 },
+                                { label: '本月', onPress: () => setMonthRange(0) },
+                                { label: '今年', onPress: setYearRange },
                             ].map(m => (
                                 <Pressable
-                                    key={m.offset}
+                                    key={m.label}
                                     style={({ pressed }) => [
                                         styles.presetBtn,
                                         pressed && styles.presetBtnPressed
                                     ]}
-                                    onPress={() => setMonthRange(m.offset)}
+                                    onPress={m.onPress}
                                     accessibilityRole="button"
                                     accessibilityLabel={`選擇${m.label}`}
                                 >

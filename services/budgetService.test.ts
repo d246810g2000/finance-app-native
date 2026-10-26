@@ -8,8 +8,8 @@ describe('applyBuiltInSplitProjects', () => {
       splitProjects: ['共同開銷'],
       projectGroups: {},
     });
-    expect(upgraded.splitProjects).toEqual(['共同開銷', '住家支出']);
-    expect(upgraded.includedProjects).toContain('住家支出');
+    expect(upgraded.splitProjects).toEqual(['共同開銷', '住家支出', '裝潢家具', '房屋購置']);
+    expect(upgraded.includedProjects).toEqual(['正常開銷', '共同開銷', '住家支出']);
     expect(upgraded.projectGroups['住家支出']).toBe('fixed');
 
     const optedOut = applyBuiltInSplitProjects({
@@ -17,6 +17,18 @@ describe('applyBuiltInSplitProjects', () => {
       splitProjects: ['共同開銷'],
     });
     expect(optedOut.splitProjects).toEqual(['共同開銷']);
+  });
+
+  test('adds 裝潢家具 and 房屋購置 without restoring an earlier opt-out', () => {
+    const next = applyBuiltInSplitProjects({
+      includedProjects: ['正常開銷', '共同開銷', '住家支出'],
+      splitProjects: ['共同開銷'],
+      projectGroups: { 住家支出: 'fixed' },
+      builtInSplitsVersion: 1,
+    });
+    expect(next.splitProjects).toEqual(['共同開銷', '裝潢家具', '房屋購置']);
+    expect(next.includedProjects).toEqual(['正常開銷', '共同開銷', '住家支出']);
+    expect(next.builtInSplitsVersion).toBe(2);
   });
 });
 
