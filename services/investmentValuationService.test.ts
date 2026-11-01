@@ -1,0 +1,77 @@
+import {
+  buildInvestmentValuation,
+  formatValuationDate,
+} from '../services/investmentValuationService';
+import type { StockPriceCache } from '../services/stockPriceService';
+import type { RawRecord } from '../types';
+
+function buyRecord(id: string, date: string, account = '股票', note = '台積電 1000 1股'): RawRecord {
+  return {
+    id,
+    '日期': date,
+    '分類': '轉帳',
+    '收款(轉入)': account,
+    '付款(轉出)': '現金',
+    '金額': '1000',
+    '幣別': 'TWD',
+    '備註': note,
+  };
+}
+
+const cache: StockPriceCache = {
+  version: 1,
+  syncedAt: null,
+  prices: { '2330': { '20261030': 3000 } },
+};
+
+describe('investment valuation', () => {
+  it('adds unrealized P&L on top of the cost already sitting in the brokerage balance', () => {
+    const valuation = buildInvestmentValuation(
+      [buyRecord('a', '20240102'), buyRecord('b', '20240103')],
+      cache,
+    );
+
+    expect(valuation.hasHoldings).toBe(true);
+    expect(valuation.cost).toBe(2000);
+    expect(valuation.marketValue).toBe(6000);
+    // 帳面淨資產已含成本 2000，所以只把 4000 的未實現損益加上去。
+    expect(valuation.unrealizedPnl).toBe(4000);
+    expect(valuation.pricedCount).toBe(1);
+    expect(valuation.unpricedCount).toBe(0);
+    expect(valuation.asOfDate).toBe('20261030');
+  });
+
+  it('falls back to cost and counts missing quotes instead of reporting zero value', () => {
+    const valuation = buildInvestmentValuation([buyRecord('a', '20240102')], null);
+
+    expect(valuation.cost).toBe(1000);
+    expect(valuation.marketValue).toBe(1000);
+    expect(valuation.unrealizedPnl).toBe(0);
+    expect(valuation.pricedCount).toBe(0);
+    expect(valuation.unpricedCount).toBe(1);
+    expect(valuation.asOfDate).toBeNull();
+  });
+
+  it('only values securities accounts inside the requested scope', () => {
+    const records = [
+      buyRecord('personal', '20240102', '股票'),
+      buyRecord('shared', '20240102', '共享股票帳戶'),
+    ];
+
+    const shared = buildInvestmentValuation(records, cache, { accounts: ['共享股票帳戶'] });
+    expect(shared.cost).toBe(1000);
+    expect(shared.accounts.map((row) => row.account)).toEqual(['共享股票帳戶']);
+
+    const personal = buildInvestmentValuation(records, cache, { accounts: ['股票'] });
+    expect(personal.cost).toBe(1000);
+    expect(personal.marketValue).toBe(3000);
+
+    expect(buildInvestmentValuation(records, cache, { accounts: ['富邦銀行'] }).hasHoldings).toBe(false);
+  });
+
+  it('formats the quote date for the card label', () => {
+    expect(formatValuationDate('20261030')).toBe('10/30');
+    expect(formatValuationDate(null)).toBeNull();
+    expect(formatValuationDate('bad')).toBeNull();
+  });
+});

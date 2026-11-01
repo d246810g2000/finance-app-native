@@ -5,7 +5,7 @@ import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { BarChart, LineChartBicolor } from 'react-native-gifted-charts';
 import Animated, { FadeInDown, FadeInLeft } from 'react-native-reanimated';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
-import { transformRecordsForExport, filterAndSortRecords } from '../../services/financeService';
+import { filterAndSortRecords } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS, ASSET_CLASSES } from '../../constants';
 import { TransformedRecord } from '../../types';
@@ -25,7 +25,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useIsFocused } from 'expo-router/react-navigation';
 import { loadExcludedAccounts, saveExcludedAccounts } from '../../services/accountConfigService';
 import { buildHistoricalPeriods } from '../../viewModels/assetViewModel';
-import { buildAccountTableData, buildDashboardAggregation } from '../../viewModels/dashboardViewModel';
+import { buildAccountTableData, buildDashboardAggregation, buildKpiRecords } from '../../viewModels/dashboardViewModel';
 import AccountSettingsModal from '../../components/account/AccountSettingsModal';
 import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
@@ -60,11 +60,11 @@ const SummaryCard = memo(function SummaryCard({ title, value, previousValue, isP
     const arrow = isPositive ? '↑' : isNegative ? '↓' : '−';
     const iconMap: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
         '資產': 'wallet-outline', '收入': 'arrow-up-circle-outline', '支出': 'arrow-down-circle-outline',
-        '儲蓄率': 'pie-chart-outline', '日均消費': 'cafe-outline',
+        '現金結餘率': 'pie-chart-outline', '日均消費': 'cafe-outline',
     };
     const accentMap: Record<string, string> = {
         '資產': colors.primary, '收入': colors.green, '支出': colors.red,
-        '儲蓄率': colors.blue, '日均消費': colors.yellow,
+        '現金結餘率': colors.blue, '日均消費': colors.yellow,
     };
 
     return (
@@ -118,6 +118,51 @@ type AccountGroupForRatio = {
     category: string;
     totalBalance: number;
 };
+
+const ScopeNote = memo(function ScopeNote({
+    colors,
+    styles,
+    splitProjects,
+}: {
+    colors: AppColors;
+    styles: DashboardStyles;
+    splitProjects?: string[];
+}) {
+    const [expanded, setExpanded] = useState(false);
+    const splitLabel = splitProjects && splitProjects.length > 0
+        ? splitProjects.join('、')
+        : '尚未在預算設定勾選';
+
+    return (
+        <View style={styles.scopeNoteWrap}>
+            <Pressable
+                onPress={() => setExpanded((value) => !value)}
+                accessibilityRole="button"
+                accessibilityState={{ expanded }}
+                accessibilityLabel="收支口徑說明"
+                style={({ pressed }) => [styles.scopeNoteHeader, pressed && { opacity: 0.7 }]}
+            >
+                <Ionicons name="information-circle-outline" size={16} color={colors.onSurfaceVariant} />
+                <Text style={styles.scopeNoteTitle}>收支已按個人份額計算</Text>
+                <Ionicons
+                    name={expanded ? 'chevron-up' : 'chevron-down'}
+                    size={14}
+                    color={colors.textMuted}
+                />
+            </Pressable>
+            {expanded ? (
+                <View style={styles.scopeNoteBody}>
+                    <Text style={styles.scopeNoteLine}>收入只算所得；代付回款、期初餘額、轉帳不計入。</Text>
+                    <Text style={styles.scopeNoteLine}>支出不含代付與轉帳，代墊未收回另外在健檢頁顯示。</Text>
+                    <Text style={styles.scopeNoteLine}>分帳專案（{splitLabel}）以 50% 計入。</Text>
+                    <Text style={styles.scopeNoteLine}>投資股票只有進共享帳戶時才折半。</Text>
+                    <Text style={styles.scopeNoteLine}>帳戶餘額與淨資產永遠是實際金額。</Text>
+                    <Text style={styles.scopeNoteLine}>現金結餘率＝（收入 − 支出）÷ 收入。</Text>
+                </View>
+            ) : null}
+        </View>
+    );
+});
 
 const AccountRatioPanel = memo(function AccountRatioPanel({
     groups,
@@ -515,7 +560,7 @@ export default function DashboardScreen() {
     const [endDate, setEndDate] = useState(() => endOfMonth());
 
     const [detailModal, setDetailModal] = useState<{
-        visible: boolean; title: string; data: TransformedRecord[];
+        visible: boolean; title: string; data: TransformedRecord[]; subtitle?: string;
     }>({ visible: false, title: '', data: [] });
 
     const [accountDetailModal, setAccountDetailModal] = useState<{
@@ -541,8 +586,9 @@ export default function DashboardScreen() {
             endDate,
             accountFilter,
             excludedAccounts,
+            splitProjects: budgetConfig.splitProjects,
         }),
-        [records, startDate, endDate, accountFilter, excludedAccounts],
+        [records, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects],
     );
 
     const currentSavingsRate = periodSummary.totalIncome > 0
@@ -556,21 +602,27 @@ export default function DashboardScreen() {
     }, []);
 
     const handleSummaryCardClick = useCallback((type: 'income' | 'expense') => {
-        const recordsInPeriod = filterAndSortRecords(records, startDate, endDate);
-        const filteredRaw = recordsInPeriod.filter(row => {
-            const isIncomeAcc = row['收款(轉入)'] && (!accountFilter || accountFilter.includes(row['收款(轉入)']));
-            const isExpenseAcc = row['付款(轉出)'] && (!accountFilter || accountFilter.includes(row['付款(轉出)']));
-            let isIncome = isIncomeAcc && !isExpenseAcc;
-            let isExpense = isExpenseAcc && !isIncomeAcc;
-            if (row['分類'] === '代付' || (row['分類'] === '其他' && row['子分類'] === '代付')) return false;
-            if (row['分類'] === '轉帳') {
-                if (!(row['子分類'] === '小伊轉帳' && isIncome)) return false;
-            }
-            return type === 'income' ? isIncome : isExpense;
+        const transformed = buildKpiRecords({
+            records,
+            startDate,
+            endDate,
+            accountFilter,
+            excludedAccounts,
+            splitProjects: budgetConfig.splitProjects,
+            kind: type,
         });
-        const transformed = transformRecordsForExport(filteredRaw);
-        setDetailModal({ visible: true, title: `${type === 'income' ? '收入' : '支出'}明細`, data: transformed });
-    }, [records, startDate, endDate, accountFilter]);
+        const splitNote = budgetConfig.splitProjects && budgetConfig.splitProjects.length > 0
+            ? '；共同專案以 50% 顯示'
+            : '';
+        setDetailModal({
+            visible: true,
+            title: `${type === 'income' ? '收入' : '支出'}明細`,
+            data: transformed,
+            subtitle: type === 'income'
+                ? `已排除代付回款、期初與轉帳${splitNote}`
+                : `已排除代付與轉帳${splitNote}`,
+        });
+    }, [records, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects]);
 
     const handleAccountClick = useCallback((accountName: string) => {
         setAccountDetailModal({ visible: true, accountName });
@@ -598,10 +650,27 @@ export default function DashboardScreen() {
             enabled: true,
             accountFilter,
             endBalance: periodSummary.totalBalance,
+            splitProjects: budgetConfig.splitProjects,
         });
 
 
-    }, [savingsModalVisible, balanceModalVisible, records, recordIndex, startDate, endDate, durationInDays, accountFilter, periodSummary.totalBalance]);
+    }, [savingsModalVisible, balanceModalVisible, records, recordIndex, startDate, endDate, durationInDays, accountFilter, periodSummary.totalBalance, budgetConfig.splitProjects]);
+
+    /**
+     * 預估卡的起點是「實際總餘額」，所以成長率也必須用實際淨流（cashNet）。
+     * 12 期的長度跟著日期範圍變，一律換算成「每月」再乘 6／12／60，
+     * 否則選 7 天時「半年後」其實只是 42 天後。
+     */
+    const wealthProjection = useMemo(() => {
+        if (past12PeriodsData.length === 0) return null;
+        const days = Math.max(1, durationInDays) * past12PeriodsData.length;
+        const cashTotal = past12PeriodsData.reduce((sum, item) => sum + item.cashNet, 0);
+        const shareTotal = past12PeriodsData.reduce((sum, item) => sum + item.net, 0);
+        return {
+            monthlyCash: (cashTotal / days) * 30,
+            monthlyShare: (shareTotal / days) * 30,
+        };
+    }, [durationInDays, past12PeriodsData]);
 
     const accountTableData = useMemo(
         () => buildAccountTableData(aggregatedSummary, collapsedGroups),
@@ -660,9 +729,15 @@ export default function DashboardScreen() {
                     onPress={() => handleSummaryCardClick('income')} colors={colors} styles={styles} />
                 <SummaryCard index={2} title="支出" value={periodSummary.totalExpense} previousValue={previousPeriodSummary.totalExpense}
                     invertColor onPress={() => handleSummaryCardClick('expense')} colors={colors} styles={styles} />
-                <SummaryCard index={3} title="儲蓄率" value={currentSavingsRate} previousValue={prevSavingsRate} isPercentage
+                <SummaryCard index={3} title="現金結餘率" value={currentSavingsRate} previousValue={prevSavingsRate} isPercentage
                     onPress={() => setSavingsModalVisible(true)} colors={colors} styles={styles} />
             </View>
+
+            <ScopeNote
+                colors={colors}
+                styles={styles}
+                splitProjects={budgetConfig.splitProjects}
+            />
 
 
 
@@ -723,6 +798,7 @@ export default function DashboardScreen() {
                 <DetailModal
                     visible
                     title={detailModal.title}
+                    subtitle={detailModal.subtitle}
                     records={detailModal.data}
                     onClose={() => setDetailModal({ ...detailModal, visible: false })}
                 />
@@ -770,35 +846,39 @@ export default function DashboardScreen() {
                         >
 
                             {/* Future Wealth Projection Card */}
-                            {(() => {
-                                const avgNetIncome = past12PeriodsData.reduce((sum, d) => sum + d.net, 0) / 12;
-                                return (
-                                    <View style={styles.projectionCard}>
-                                        <View style={styles.projectionHeader}>
-                                            <Ionicons name="sparkles-outline" size={18} color={colors.primary} style={styles.projectionIcon} />
-                                            <Text style={{ ...typography.body, fontWeight: '800', color: colors.primary }}>未來財富預估</Text>
-                                        </View>
-                                        <Text style={[typography.bodySm, styles.projectionDesc, { color: colors.textSecondary }]}>
-                                            根據過去 12 期平均淨存額 <Text style={{ fontWeight: '700', color: avgNetIncome >= 0 ? colors.green : colors.red }}>${Math.round(avgNetIncome).toLocaleString()}</Text> 推算：
-                                        </Text>
+                            {wealthProjection ? (
+                                <View style={styles.projectionCard}>
+                                    <View style={styles.projectionHeader}>
+                                        <Ionicons name="sparkles-outline" size={18} color={colors.primary} style={styles.projectionIcon} />
+                                        <Text style={{ ...typography.body, fontWeight: '800', color: colors.primary }}>未來財富預估</Text>
+                                    </View>
+                                    <Text style={[typography.bodySm, styles.projectionDesc, { color: colors.textSecondary }]}>
+                                        起點是目前總餘額，成長用近 12 期<Text style={{ fontWeight: '700' }}>實際淨流</Text>
+                                        {' '}
+                                        <Text style={{ fontWeight: '700', color: wealthProjection.monthlyCash >= 0 ? colors.green : colors.red }}>${Math.round(wealthProjection.monthlyCash).toLocaleString()}</Text>
+                                        ／月 推算（含家庭總額）：
+                                    </Text>
 
-                                        <View style={[styles.projectionGrid, SHADOWS.sm]}>
-                                            <View style={styles.projectionCol}>
-                                                <Text style={styles.projectionLabel}>半年後</Text>
-                                                <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + avgNetIncome * 6).toLocaleString()}</Text>
-                                            </View>
-                                            <View style={styles.projectionCol}>
-                                                <Text style={styles.projectionLabel}>一年後</Text>
-                                                <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + avgNetIncome * 12).toLocaleString()}</Text>
-                                            </View>
-                                            <View style={styles.projectionColLast}>
-                                                <Text style={styles.projectionLabel}>五年後</Text>
-                                                <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + avgNetIncome * 60).toLocaleString()}</Text>
-                                            </View>
+                                    <View style={[styles.projectionGrid, SHADOWS.sm]}>
+                                        <View style={styles.projectionCol}>
+                                            <Text style={styles.projectionLabel}>半年後</Text>
+                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + wealthProjection.monthlyCash * 6).toLocaleString()}</Text>
+                                        </View>
+                                        <View style={styles.projectionCol}>
+                                            <Text style={styles.projectionLabel}>一年後</Text>
+                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + wealthProjection.monthlyCash * 12).toLocaleString()}</Text>
+                                        </View>
+                                        <View style={styles.projectionColLast}>
+                                            <Text style={styles.projectionLabel}>五年後</Text>
+                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + wealthProjection.monthlyCash * 60).toLocaleString()}</Text>
                                         </View>
                                     </View>
-                                );
-                            })()}
+
+                                    <Text style={[typography.bodySm, styles.projectionFoot, { color: colors.textMuted }]}>
+                                        個人份額口徑：${Math.round(wealthProjection.monthlyShare).toLocaleString()}／月（共同專案與投資已折半，僅供對照）
+                                    </Text>
+                                </View>
+                            ) : null}
 
                             {past12PeriodsData.length > 0 && (
                                 <View style={styles.chartCard}>
@@ -920,7 +1000,7 @@ export default function DashboardScreen() {
                         header={(
                             <>
                                 <View style={styles.modalHandleBar} />
-                                <SheetHeader title="儲蓄率趨勢 (過去 12 期)" onClose={() => setSavingsModalVisible(false)} style={{ backgroundColor: 'transparent' }} />
+                                <SheetHeader title="現金結餘率趨勢 (過去 12 期)" onClose={() => setSavingsModalVisible(false)} style={{ backgroundColor: 'transparent' }} />
                             </>
                         )}
                     >
@@ -932,7 +1012,7 @@ export default function DashboardScreen() {
                             {/* Trend Chart (BarChart with dynamic red/green bars based on net amount) */}
                             {past12PeriodsData.length > 0 && (
                                 <View style={styles.chartCard}>
-                                    <Text style={[typography.caption, styles.chartCardTitle, { color: colors.textMuted }]}>過去 12 期淨存額與儲蓄率</Text>
+                                    <Text style={[typography.caption, styles.chartCardTitle, { color: colors.textMuted }]}>過去 12 期淨存額與現金結餘率</Text>
                                     {(() => {
                                         const maxRate = Math.max(...past12PeriodsData.map(d => d.rate));
                                         const rateMaxValue = Math.max(0, maxRate + (maxRate * 0.15) + 15);
@@ -1054,6 +1134,20 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     summaryCardChangeText: { fontSize: 11, fontWeight: '800', fontVariant: ['tabular-nums'] },
     summaryCardChangeLabel: { color: colors.onSurfaceVariant, fontSize: 11, fontWeight: '500' },
     tapHint: { fontSize: 11, color: colors.onSurfaceVariant, marginTop: 8, textAlign: 'right', fontWeight: '500' },
+    scopeNoteWrap: {
+        marginHorizontal: 16,
+        marginTop: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        borderRadius: RADIUS.sm,
+        backgroundColor: colors.surfaceContainer,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.outlineVariant,
+    },
+    scopeNoteHeader: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+    scopeNoteTitle: { flex: 1, fontSize: 12, fontWeight: '700', color: colors.onSurfaceVariant },
+    scopeNoteBody: { gap: 4, paddingTop: 4, paddingBottom: 2 },
+    scopeNoteLine: { fontSize: 11, lineHeight: 16, color: colors.textMuted },
     modalChartCard: {
         backgroundColor: colors.surfaceContainer,
         marginHorizontal: 16,
@@ -1194,6 +1288,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     projectionHeader: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
     projectionIcon: { marginRight: 8 },
     projectionDesc: { marginBottom: 16, lineHeight: 20 },
+    projectionFoot: { marginTop: 12, lineHeight: 18 },
     projectionGrid: {
         flexDirection: 'row',
         justifyContent: 'space-between',

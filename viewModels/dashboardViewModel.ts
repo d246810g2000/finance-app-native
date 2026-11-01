@@ -1,6 +1,16 @@
-import type { AccountsSummaryMap, TrendDataPoint } from '../types';
+import type { AccountsSummaryMap, TransformedRecord, TrendDataPoint } from '../types';
 import type { RawRecord } from '../types';
-import { processAndAggregateRecords } from '../services/aggregationService';
+import {
+  filterAndSortRecords,
+  initializeAccountData,
+  processAndAggregateRecords,
+} from '../services/aggregationService';
+import { transformRecord } from '../services/financeService';
+import {
+  incomeRule,
+  isReimbursementCategory,
+  splitFactor,
+} from '../services/incomeScope';
 import { ASSET_CLASSES, getAssetClass } from '../constants';
 
 export interface DashboardAggregation {
@@ -16,6 +26,8 @@ export interface DashboardAggregationInput {
   endDate: Date;
   accountFilter: string[] | null;
   excludedAccounts: string[];
+  /** 共同專案折半設定；收支 KPI 與健檢共用，帳戶餘額不受影響。 */
+  splitProjects?: string[];
 }
 
 const EMPTY_AGGREGATION: DashboardAggregation = {
@@ -33,7 +45,62 @@ export function buildDashboardAggregation(input: DashboardAggregationInput): Das
     input.endDate,
     input.accountFilter,
     input.excludedAccounts,
+    {},
+    input.splitProjects ?? [],
   );
+}
+
+export interface KpiRecordsInput {
+  records: RawRecord[];
+  startDate: Date;
+  endDate: Date;
+  accountFilter: string[] | null;
+  excludedAccounts: string[];
+  splitProjects?: string[];
+  kind: 'income' | 'expense';
+}
+
+/**
+ * 首頁 KPI 的明細列：口徑與 processAndAggregateRecords 完全相同。
+ * 回傳的金額已依個人份額折半，所以列表合計會等於卡片上的數字。
+ */
+export function buildKpiRecords(input: KpiRecordsInput): TransformedRecord[] {
+  const { accountRunningBalances } = initializeAccountData(
+    input.records,
+    input.accountFilter,
+    input.excludedAccounts,
+  );
+  const inScope = (account: string): boolean => Boolean(
+    account
+    && Object.prototype.hasOwnProperty.call(accountRunningBalances, account)
+    && (!input.accountFilter || input.accountFilter.includes(account)),
+  );
+
+  const result: TransformedRecord[] = [];
+  for (const row of filterAndSortRecords(input.records, input.startDate, input.endDate)) {
+    const receive = String(row['收款(轉入)'] || '');
+    const pay = String(row['付款(轉出)'] || '');
+    const isIncome = inScope(receive) && !inScope(pay);
+    const isExpense = inScope(pay) && !inScope(receive);
+    if (input.kind === 'income' && !isIncome) continue;
+    if (input.kind === 'expense' && !isExpense) continue;
+
+    const main = String(row['分類'] || row['主類別'] || '');
+    const sub = String(row['子分類'] || '');
+    if (isIncome && !incomeRule(main, sub).countsAsIncome) continue;
+    if (isExpense && isReimbursementCategory(main, sub)) continue;
+
+    const transformed = transformRecord(row);
+    if (!transformed) continue;
+    const single = Array.isArray(transformed) ? transformed[0] : transformed;
+    const factor = splitFactor(
+      String(row['專案'] || ''),
+      input.splitProjects ?? [],
+      isIncome ? receive : pay,
+    );
+    result.push(factor === 1 ? single : { ...single, '金額': single['金額'] * factor });
+  }
+  return result;
 }
 
 export interface AccountTableAccount {

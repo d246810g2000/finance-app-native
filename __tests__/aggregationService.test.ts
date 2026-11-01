@@ -82,6 +82,40 @@ describe('aggregationService', () => {
     expect(result.aggregatedSummary[shared]?.balance).toBe(60000);
   });
 
+  it('excludes reimbursements from KPIs but keeps them in balances', () => {
+    const shared = '共享樂天帳戶';
+    const records = [
+      income('20260701', '100000', shared),
+      { ...income('20260702', '3000'), '分類': '代付', '子分類': '代付' },
+      { ...expense('20260703', '3000'), '分類': '其他', '子分類': '代付' },
+      { ...expense('20260704', '20000', shared), '專案': '共同開銷' },
+    ];
+    const start = new Date(2026, 6, 1);
+    const end = new Date(2026, 6, 31);
+    const result = processAndAggregateRecords(
+      records, start, end, ['現金', shared], [], {}, ['共同開銷'],
+    );
+
+    expect(result.periodSummary.totalIncome).toBe(100000);
+    expect(result.periodSummary.totalExpense).toBe(10000);
+    // 餘額是實際金額：代付一進一出，帳戶不變；折半也不影響帳戶
+    expect(result.aggregatedSummary[shared]?.balance).toBe(80000);
+    expect(result.aggregatedSummary['現金']?.balance).toBe(0);
+  });
+
+  it('halves investment income only when it lands in a shared account', () => {
+    const records = [
+      { ...income('20260701', '10000', '股票'), '分類': '投資收入', '子分類': '股息', '專案': '投資股票' },
+      { ...income('20260702', '20000', '共享股票帳戶'), '分類': '投資收入', '子分類': '股息', '專案': '投資股票' },
+    ];
+    const start = new Date(2026, 6, 1);
+    const end = new Date(2026, 6, 31);
+    const result = processAndAggregateRecords(
+      records, start, end, ['股票', '共享股票帳戶'], [],
+    );
+    expect(result.periodSummary.totalIncome).toBe(20000);
+  });
+
   it('processAndAggregateRecords returns empty when dates missing', () => {
     const result = processAndAggregateRecords([income('20260701', '1')], null, null);
     expect(result.periodSummary).toEqual({ totalBalance: 0, totalIncome: 0, totalExpense: 0 });

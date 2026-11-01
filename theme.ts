@@ -231,6 +231,7 @@ export const ASSET_CLASS_COLORS_LIGHT: Record<string, string> = {
     '固定資產': '#2563EB',
     '負債': '#64748B',
     '應收款': '#0EA5E9',
+    '其他資產': '#78716C',
 };
 
 export const ASSET_CLASS_COLORS_DARK: Record<string, string> = {
@@ -239,6 +240,7 @@ export const ASSET_CLASS_COLORS_DARK: Record<string, string> = {
     '固定資產': '#60A5FA',
     '負債': '#94A3B8',
     '應收款': '#38BDF8',
+    '其他資產': '#A8A29E',
 };
 
 export function getAssetClassColors(isDark: boolean): Record<string, string> {

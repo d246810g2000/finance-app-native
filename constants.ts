@@ -40,8 +40,10 @@ export const ASSET_CLASSES: { [key: string]: string[] } = {
   '流動資金': ['現金', '銀行', '儲值卡'],
   '投資': ['證券戶', '其他'],
   '固定資產': [],
-  '負債': ['信用卡'],
   '應收款': [],
+  '負債': ['信用卡'],
+  /** 未對應到帳戶分類的餘額也要顯示，不能靜默消失。 */
+  '其他資產': [],
 };
 
 /** @deprecated Prefer getAssetClassColors(isDark) / useAppTheme().assetClassColors for dark-mode tonal variants. */
@@ -53,5 +55,5 @@ export const getAssetClass = (category: string): string => {
       return assetClass;
     }
   }
-  return '未分類'; // Should not happen if all categories are mapped
+  return '其他資產'; // 未對應分類的帳戶仍要計入資產，不可靜默丟棄
 };

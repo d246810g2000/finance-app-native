@@ -22,13 +22,23 @@ import {
 } from '../../services/financialHealthService';
 import { buildHealthScreenData, type HealthDashboard } from '../../viewModels/healthViewModel';
 import {
+    buildAdvanceDrilldown,
     buildCashFlowSplitDrilldown,
     buildCategoryDrilldown,
+    buildDuplicateCandidateDrilldown,
     buildInsightDrilldown,
     buildKpiDrilldown,
     buildScoreDrilldown,
+    buildUntaggedDrilldown,
+    buildUntaggedGroupDrilldown,
     type HealthDrilldownResult,
 } from '../../viewModels/healthDrilldown';
+import { buildDataQualityReport, groupUntaggedRecords } from '../../services/dataQualityService';
+import UntaggedReviewSheet from '../../components/health/UntaggedReviewSheet';
+import { buildInvestmentValuation, formatValuationDate } from '../../services/investmentValuationService';
+import { loadStockInfoCache, type StockInfoCache } from '../../services/stockInfoService';
+import { loadStockPriceCache, type StockPriceCache } from '../../services/stockPriceService';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
 import PageChrome from '../../components/layout/PageChrome';
 import UnifiedDateNavigator from '../../components/layout/UnifiedDateNavigator';
 import MonthPickerModal from '../../components/layout/MonthPickerModal';
@@ -73,7 +83,7 @@ export default function HealthScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { records } = useFinanceRecords();
-    const { budgets, budgetConfig, excludedAccounts } = useFinanceSettings();
+    const { budgets, budgetConfig, excludedAccounts, customMappings } = useFinanceSettings();
     const isFocused = useIsFocused();
     const [targetMonth, setTargetMonth] = useState(() => new Date());
     const [showMonthPicker, setShowMonthPicker] = useState(false);
@@ -91,19 +101,66 @@ export default function HealthScreen() {
             budgets,
             isFocused: true,
             previousDashboard: null,
+            customMappings,
         }),
         [
             ownership,
             excludedAccounts,
-            budgetConfig,
             records,
             targetMonth,
+            budgetConfig,
             budgets,
+            customMappings,
         ],
     );
     const dashboard = screenData.dashboard;
     const scopedRows = screenData.scopedRows;
     const accountScopedRows = screenData.accountScopedRows;
+    const advance = screenData.advance;
+    const netWorth = screenData.netWorth;
+
+    // 資料品質與月份無關：一律看全部期間，只排除設定中隱藏的帳戶。
+    const dataQuality = useFocusedMemo(
+        isFocused,
+        () => buildDataQualityReport(records, { excludedAccounts }),
+        [records, excludedAccounts],
+    );
+
+    // 報價快取非同步載入；沒有報價時淨資產維持帳面值。
+    const [priceCache, setPriceCache] = useState<StockPriceCache | null>(null);
+    const [infoCache, setInfoCache] = useState<StockInfoCache | null>(null);
+    useEffect(() => {
+        let mounted = true;
+        Promise.all([loadStockPriceCache(), loadStockInfoCache()])
+            .then(([prices, info]) => {
+                if (!mounted) return;
+                setPriceCache(prices);
+                setInfoCache(info);
+            })
+            .catch(() => {});
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    const valuation = useFocusedMemo(
+        isFocused,
+        () => buildInvestmentValuation(records, priceCache, {
+            accounts: ownership === 'personal'
+                ? PERSONAL_ACCOUNTS
+                : ownership === 'shared'
+                    ? SHARED_ACCOUNTS
+                    : null,
+            infoByName: infoCache?.byName,
+        }),
+        [records, priceCache, infoCache, ownership],
+    );
+
+    const [untaggedVisible, setUntaggedVisible] = useState(false);
+    const untaggedGroups = useMemo(
+        () => (untaggedVisible ? groupUntaggedRecords(records, { excludedAccounts }) : []),
+        [untaggedVisible, records, excludedAccounts],
+    );
 
     const chartWidth = Math.max(240, width - 32 - 20);
     const monthLabel = `${targetMonth.getFullYear()}年 ${targetMonth.getMonth() + 1}月`;
@@ -167,6 +224,23 @@ export default function HealthScreen() {
     ) => {
         openDrilldown(buildCashFlowSplitDrilldown({ kind, rows: scopedRows, targetMonth }));
     }, [openDrilldown, scopedRows, targetMonth]);
+
+    const openAdvanceDrilldown = useCallback(() => {
+        openDrilldown(buildAdvanceDrilldown({ summary: advance }));
+    }, [advance, openDrilldown]);
+
+    // 資料品質是全部期間，不加「個人／共享」前綴，避免誤解成當月數字。
+    const openDuplicateDrilldown = useCallback(() => {
+        setDrilldown(buildDuplicateCandidateDrilldown({ report: dataQuality }));
+    }, [dataQuality]);
+
+    const openUntaggedDrilldown = useCallback(() => {
+        setDrilldown(buildUntaggedDrilldown({
+            report: dataQuality,
+            records,
+            excludedAccounts,
+        }));
+    }, [dataQuality, excludedAccounts, records]);
 
     const scoreColor = useCallback((score: number | null) => {
         if (score === null) return colors.textMuted;
@@ -316,9 +390,9 @@ export default function HealthScreen() {
                             />
                             <GlanceTile
                                 icon="pie-chart-outline"
-                                label="儲蓄率"
+                                label="現金結餘率"
                                 value={pct(dashboard.savings.averageRate, 0)}
-                                hint="12 個月平均"
+                                hint="近 12 個月合計"
                                 colors={colors}
                                 styles={styles}
                             />
@@ -349,6 +423,86 @@ export default function HealthScreen() {
                                 colors={colors}
                                 styles={styles}
                             />
+                        </View>
+
+                        {advance.paidCount > 0 || netWorth ? (
+                            <View style={styles.qualityGrid}>
+                                {advance.paidCount > 0 ? (
+                                    <QualityTile
+                                        icon="swap-horizontal-outline"
+                                        label="代墊未回收"
+                                        value={`$${Math.abs(advance.outstanding).toLocaleString()}`}
+                                        valueColor={advance.outstanding > 0 ? colors.yellow : colors.textMuted}
+                                        hint={
+                                            advance.outstanding >= 0
+                                                ? `已墊 $${advance.paidTotal.toLocaleString()} · 收回 $${advance.recoveredTotal.toLocaleString()}${advance.oldestOutstandingDays !== null ? ` · 最久 ${advance.oldestOutstandingDays} 天` : ''}`
+                                                : `收回比墊出多 $${Math.abs(advance.outstanding).toLocaleString()}`
+                                        }
+                                        onPress={openAdvanceDrilldown}
+                                        colors={colors}
+                                        styles={styles}
+                                    />
+                                ) : null}
+                                {netWorth ? (
+                                    <QualityTile
+                                        icon="trending-up-outline"
+                                        label={valuation.hasHoldings && valuation.pricedCount > 0 ? '淨資產（含市值）' : '帳面淨資產'}
+                                        value={money(
+                                            valuation.hasHoldings && valuation.pricedCount > 0
+                                                ? netWorth.end.netWorth + valuation.unrealizedPnl
+                                                : netWorth.end.netWorth,
+                                        )}
+                                        valueColor={netWorth.rate === null
+                                            ? colors.textPrimary
+                                            : netWorth.rate >= 0 ? colors.green : colors.red}
+                                        hint={[
+                                            netWorth.rate === null
+                                                ? '帳面成長 —'
+                                                : `${netWorth.rate >= 0 ? '+' : ''}${netWorth.rate.toFixed(1)}% 帳面成長`,
+                                            valuation.hasHoldings && valuation.pricedCount > 0
+                                                ? `未實現 ${money(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
+                                                : null,
+                                            valuation.unpricedCount > 0 ? `${valuation.unpricedCount} 檔缺價以成本計` : null,
+                                            netWorth.isPartial ? '本月至今' : null,
+                                        ].filter(Boolean).join(' · ')}
+                                        colors={colors}
+                                        styles={styles}
+                                    />
+                                ) : null}
+                            </View>
+                        ) : null}
+
+                        <View style={styles.qualitySection}>
+                            <View style={styles.sparkHeader}>
+                                <Text style={styles.sparkTitle}>資料品質</Text>
+                                <Text style={styles.sparkHint}>全部期間 · 不影響上方 KPI</Text>
+                            </View>
+                            <View style={styles.qualityGrid}>
+                                <QualityTile
+                                    icon="copy-outline"
+                                    label="重複候選"
+                                    value={`${dataQuality.duplicateGroups.length} 組`}
+                                    valueColor={dataQuality.duplicateGroups.length > 0 ? colors.yellow : colors.green}
+                                    hint={dataQuality.duplicateGroups.length > 0
+                                        ? `${dataQuality.duplicateRecordCount} 筆 · 點開逐組比對`
+                                        : '沒有發現重複'}
+                                    onPress={dataQuality.duplicateGroups.length > 0 ? openDuplicateDrilldown : undefined}
+                                    colors={colors}
+                                    styles={styles}
+                                />
+                                <QualityTile
+                                    icon="pricetags-outline"
+                                    label="未標專案"
+                                    value={`${dataQuality.untagged.count} 筆`}
+                                    valueColor={dataQuality.untagged.count > 0 ? colors.yellow : colors.green}
+                                    hint={dataQuality.untagged.count > 0
+                                        ? `$${Math.round(dataQuality.untagged.amountTwd).toLocaleString()} · 佔支出 ${pct(dataQuality.untagged.share * 100, 0)} · 點開看是哪幾類`
+                                        : '支出都已標專案'}
+                                    onPress={dataQuality.untagged.count > 0 ? () => setUntaggedVisible(true) : undefined}
+                                    colors={colors}
+                                    styles={styles}
+                                />
+                            </View>
                         </View>
 
                         <ExpenseMix
@@ -403,6 +557,23 @@ export default function HealthScreen() {
                     onClose={closeDrilldown}
                 />
             ) : null}
+
+            <UntaggedReviewSheet
+                visible={untaggedVisible}
+                groups={untaggedGroups}
+                totalCount={dataQuality.untagged.count}
+                totalAmountTwd={dataQuality.untagged.amountTwd}
+                share={dataQuality.untagged.share}
+                onClose={() => setUntaggedVisible(false)}
+                onOpenGroup={(group) => {
+                    setUntaggedVisible(false);
+                    setDrilldown(buildUntaggedGroupDrilldown(group));
+                }}
+                onViewAll={() => {
+                    setUntaggedVisible(false);
+                    openUntaggedDrilldown();
+                }}
+            />
         </View>
     );
 }
@@ -488,6 +659,57 @@ function GlanceTile({
         <AppPressable
             onPress={onPress}
             style={styles.glanceTile}
+            pressedStyle={styles.pressed}
+            haptic="light"
+            accessibilityRole="button"
+            accessibilityLabel={`${label} ${value}${hint ? `，${hint}` : ''}`}
+        >
+            {body}
+        </AppPressable>
+    );
+}
+
+function QualityTile({
+    icon,
+    label,
+    value,
+    hint,
+    valueColor,
+    onPress,
+    colors,
+    styles,
+}: {
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+    label: string;
+    value: string;
+    hint?: string;
+    valueColor?: string;
+    onPress?: () => void;
+    colors: AppColors;
+    styles: HealthStyles;
+}) {
+    const body = (
+        <>
+            <View style={styles.qualityHeader}>
+                <Ionicons name={icon} size={15} color={colors.onSurfaceVariant} />
+                <Text style={styles.qualityLabel} numberOfLines={1}>{label}</Text>
+                {onPress ? (
+                    <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
+                ) : null}
+            </View>
+            <Text style={[styles.qualityValue, valueColor ? { color: valueColor } : null]} numberOfLines={1}>
+                {value}
+            </Text>
+            {hint ? <Text style={styles.qualityHint} numberOfLines={2}>{hint}</Text> : null}
+        </>
+    );
+    if (!onPress) {
+        return <View style={styles.qualityTile}>{body}</View>;
+    }
+    return (
+        <AppPressable
+            onPress={onPress}
+            style={styles.qualityTile}
             pressedStyle={styles.pressed}
             haptic="light"
             accessibilityRole="button"
@@ -649,6 +871,23 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     glanceLabel: { fontSize: 11, color: colors.textMuted, marginTop: 4 },
     glanceValue: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
     glanceHint: { fontSize: 11, color: colors.textMuted },
+    qualityGrid: { flexDirection: 'row', gap: 8 },
+    qualitySection: { marginTop: 12, gap: 6 },
+    qualityTile: {
+        flex: 1,
+        minHeight: 96,
+        backgroundColor: colors.surfaceContainer,
+        borderWidth: StyleSheet.hairlineWidth,
+        borderColor: colors.outlineVariant,
+        ...withContinuousRadius(RADIUS.md),
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        gap: 3,
+    },
+    qualityHeader: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 18 },
+    qualityLabel: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.textMuted },
+    qualityValue: { fontSize: 18, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
+    qualityHint: { fontSize: 10, lineHeight: 14, color: colors.textMuted },
     mixTrack: {
         flexDirection: 'row',
         height: 10,

@@ -1,7 +1,7 @@
 /**
  * 健檢鑽取：把分數／提醒／結構對應到可開 DetailModal 的交易列表。
  */
-import type { BudgetGlobalConfig, BudgetRule, TransformedRecord } from '../types';
+import type { BudgetGlobalConfig, BudgetRule, RawRecord, TransformedRecord } from '../types';
 import { classifyCashFlowBucket, isInvestmentFeeExpense } from '../services/cashFlowClassification';
 import { getProjectGroup } from '../services/budgetService';
 import {
@@ -14,6 +14,14 @@ import {
   toMonthKey,
 } from '../services/financialHealthService';
 import { parseFormattedDate } from '../utils/dateUtils';
+import { transformRecordsForExport } from '../services/financeService';
+import type { AdvanceSummary } from '../services/advanceService';
+import {
+  flattenDuplicateRecords,
+  flattenUntaggedRecords,
+  type DataQualityReport,
+  type UntaggedGroup,
+} from '../services/dataQualityService';
 
 export type HealthDrilldownResult = {
   title: string;
@@ -311,3 +319,71 @@ export function buildCashFlowSplitDrilldown({
 }
 
 export { SCORE_META };
+
+/** 代墊明細：收入列是收回、支出列是墊付，兩側都不進收支 KPI。 */
+export function buildAdvanceDrilldown({
+  summary,
+}: {
+  summary: AdvanceSummary;
+}): HealthDrilldownResult {
+  const money = (value: number) => `$${Math.round(value).toLocaleString()}`;
+  return result(
+    '代墊明細',
+    `墊付 ${money(summary.paidTotal)}（${summary.paidCount} 筆）· 收回 ${money(summary.recoveredTotal)}（${summary.recoveredCount} 筆）· 未收回 ${money(summary.outstanding)}`,
+    transformRecordsForExport(summary.records),
+  );
+}
+
+/**
+ * 重複候選明細。
+ *
+ * 刻意不排序（`result` 會按金額排），讓同一組的紀錄相鄰；
+ * DetailModal 預設按日期排序且是穩定排序，同組同日就會保持相鄰。
+ */
+export function buildDuplicateCandidateDrilldown({
+  report,
+}: {
+  report: DataQualityReport;
+}): HealthDrilldownResult {
+  const rows = transformRecordsForExport(flattenDuplicateRecords(report));
+  const groups = report.duplicateGroups.length;
+  return {
+    title: '重複記帳候選',
+    subtitle: groups > 0
+      ? `${groups} 組 · 同日、同額、同分類、同帳戶、同專案 · 相鄰兩筆為一組`
+      : '沒有發現重複候選',
+    records: rows,
+  };
+}
+
+/** 未標專案支出：只在這裡列出，不影響上方 KPI（KPI 已按個人份額計算）。 */
+export function buildUntaggedDrilldown({
+  report,
+  records,
+  excludedAccounts,
+}: {
+  report: DataQualityReport;
+  records: RawRecord[];
+  excludedAccounts?: readonly string[];
+}): HealthDrilldownResult {
+  const money = (value: number) => `$${Math.round(value).toLocaleString()}`;
+  const rows = transformRecordsForExport(
+    flattenUntaggedRecords(records, { excludedAccounts }),
+  );
+  return result(
+    '未標專案的支出',
+    `${money(report.untagged.amountTwd)} · 佔支出 ${(report.untagged.share * 100).toFixed(0)}%`,
+    rows,
+  );
+}
+
+/** 單一未標分類的明細；資料只供檢視，修正請回 AndroMoney。 */
+export function buildUntaggedGroupDrilldown(group: UntaggedGroup): HealthDrilldownResult {
+  return result(
+    `${group.label}（未標專案）`,
+    `$${Math.round(group.amountTwd).toLocaleString()}`,
+    transformRecordsForExport(group.records),
+  );
+}
+
+

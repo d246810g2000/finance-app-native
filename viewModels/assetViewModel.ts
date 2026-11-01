@@ -1,6 +1,7 @@
 import type { RawRecord } from '../types';
 import { convertAmountToTwd } from '../services/core/parsing';
 import { classifyStatsKind, normalizeTransaction } from '../services/core/transactionNormalization';
+import { incomeRule, splitFactor } from '../services/incomeScope';
 import { buildRecordIndex, selectRecordsByPeriod, type RecordIndex } from '../services/core/recordIndex';
 
 export interface AssetPeriodHistory {
@@ -11,6 +12,11 @@ export interface AssetPeriodHistory {
   rate: number;
   net: number;
   endBalance: number;
+  /**
+   * 這一期的實際淨現金流（所得 − 支出，含家庭總額、不折半）。
+   * 排除期初餘額、代付與轉帳，所以可以直接加在實際總餘額上做預估。
+   */
+  cashNet: number;
   index: number;
 }
 
@@ -23,6 +29,8 @@ export interface HistoricalPeriodsInput {
   enabled: boolean;
   accountFilter?: string[] | null;
   endBalance?: number;
+  /** 共同專案折半設定；首頁 KPI 與這張趨勢圖必須同口徑。 */
+  splitProjects?: string[];
 }
 
 export function buildHistoricalPeriods(input: HistoricalPeriodsInput): AssetPeriodHistory[] {
@@ -39,6 +47,9 @@ export function buildHistoricalPeriods(input: HistoricalPeriodsInput): AssetPeri
     const periodEnd = new Date(input.endDate.getTime() - index * durationMs);
     let income = 0;
     let expense = 0;
+    let balanceNet = 0;
+    let cashIncome = 0;
+    let cashExpense = 0;
 
     const periodRecords = selectRecordsByPeriod(recordIndex, periodStart, periodEnd)
       .map(record => record.raw);
@@ -50,14 +61,32 @@ export function buildHistoricalPeriods(input: HistoricalPeriodsInput): AssetPeri
       const expenseAccount = transaction.expenseAccount || '';
       const incomeInScope = Boolean(incomeAccount && (!input.accountFilter || input.accountFilter.includes(incomeAccount)));
       const expenseInScope = Boolean(expenseAccount && (!input.accountFilter || input.accountFilter.includes(expenseAccount)));
+      const amountTwd = Math.round(convertAmountToTwd(record['金額'], record['幣別']));
+
+      // 帳戶餘額跟著實際金流跑：代付、轉帳只要有一邊在範圍內就會改變餘額。
+      if (incomeInScope) balanceNet += amountTwd;
+      if (expenseInScope) balanceNet -= amountTwd;
+
       const statsKind = classifyStatsKind(transaction, incomeInScope, expenseInScope);
       if (!statsKind) continue;
+      if (
+        statsKind === 'income'
+        && !incomeRule(transaction.category, transaction.subcategory ?? '').countsAsIncome
+      ) continue;
 
-      const attributedAmount = Math.round(
-        convertAmountToTwd(record['金額'], record['幣別']) * transaction.splitFactor,
+      const factor = splitFactor(
+        transaction.project ?? '',
+        input.splitProjects ?? [],
+        statsKind === 'income' ? incomeAccount : expenseAccount,
       );
-      if (statsKind === 'income') income += attributedAmount;
-      else expense += attributedAmount;
+      const attributedAmount = Math.round(amountTwd * factor);
+      if (statsKind === 'income') {
+        income += attributedAmount;
+        cashIncome += amountTwd;
+      } else {
+        expense += attributedAmount;
+        cashExpense += amountTwd;
+      }
     }
 
     const rate = income > 0 ? ((income - expense) / income) * 100 : 0;
@@ -83,9 +112,10 @@ export function buildHistoricalPeriods(input: HistoricalPeriodsInput): AssetPeri
       rate,
       net,
       endBalance: runningBalance,
+      cashNet: Math.round(cashIncome - cashExpense),
       index,
     });
-    runningBalance -= net;
+    runningBalance -= balanceNet;
   }
 
   return results;

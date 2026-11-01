@@ -36,9 +36,9 @@ describeFixture('AndroMoney.csv fixture（data/AndroMoney.csv）', () => {
   });
 
   it('解析出預期規模的資料列', () => {
-    // 6650 行檔案 = 1 meta + 1 header + 6648 data（含 SYSTEM）
+    // 目前匯出約 7,165 筆（含 SYSTEM）；資料會持續增加，只看合理下限與寬鬆上限。
     expect(rows.length).toBeGreaterThanOrEqual(6600);
-    expect(rows.length).toBeLessThanOrEqual(6700);
+    expect(rows.length).toBeLessThanOrEqual(8000);
   });
 
   it('表頭欄位對應正確且穩定 id 來自 uid', () => {

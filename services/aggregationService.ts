@@ -11,8 +11,29 @@ import {
   isValidDate,
   normalizeDate,
 } from './core/parsing';
+import { incomeRule, isReimbursementCategory, splitFactor } from './incomeScope';
 
 const getCategoryForAccount = getCategoryForAccountCore;
+
+/**
+ * 首頁收支 KPI 與健檢用同一套口徑：
+ * - 收入只算所得（代付回款、期初、轉帳不算）
+ * - 支出排除代付
+ * - 共同專案折半，投資股票依帳戶判斷
+ * 帳戶餘額不吃這套，永遠是實際金額。
+ */
+function countedIncome(row: RawRecord, amount: number, splitProjects: readonly string[], account: string): number {
+  const rule = incomeRule(row['分類'] || row['主類別'] || '', row['子分類'] || '');
+  if (!rule.countsAsIncome) return 0;
+  return amount * splitFactor(row['專案'] || '', splitProjects, account);
+}
+
+function countedExpense(row: RawRecord, amount: number, splitProjects: readonly string[], account: string): number {
+  const category = row['分類'] || row['主類別'] || '';
+  const sub = row['子分類'] || '';
+  if (category === 'SYSTEM' || isReimbursementCategory(category, sub)) return 0;
+  return amount * splitFactor(row['專案'] || '', splitProjects, account);
+}
 
 // 輔助函數：初始化帳戶數據 - 確保包含所有已定義的帳戶，不僅限於有交易的
 export const initializeAccountData = (rawRecords: RawRecord[], accountFilter: string[] | null = null, excludedAccounts: string[] = [], customMappings: CustomAccountMappings = {}): { accountRunningBalances: { [key: string]: number }, finalAccountsSummary: AccountsSummaryMap } => {
@@ -92,7 +113,7 @@ export const updateAccountBalancesAndSnapshots = (filteredRecords: RawRecord[], 
   });
 };
 
-export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Date, endDateOfPeriod: Date, durationInDays: number, accountFilter: string[] | null = null, excludedAccounts: string[] = []) => {
+export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Date, endDateOfPeriod: Date, durationInDays: number, accountFilter: string[] | null = null, excludedAccounts: string[] = [], splitProjects: readonly string[] = []) => {
   const { accountRunningBalances: initialAccountsState } = initializeAccountData(rawRecords, accountFilter, excludedAccounts);
 
   const sortedAllRecords = [...rawRecords]
@@ -151,26 +172,13 @@ export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Da
           currentOverallBalances[expenseAccountName] -= amount;
         }
 
-        // Stats filtering: Determine what counts as "Income" or "Expense" for the chart
-        let isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
-        let isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
-
-        // Reset income/expense determination if cross-account transfers
-        if (row['分類'] === '代付' || (row['分類'] === '其他' && row['子分類'] === '代付')) {
-          isIncome = false;
-          isExpense = false;
-        } else if (row['分類'] === '轉帳') {
-          // Exclude transfers, unless it is '小伊轉帳' coming in as income
-          if (!(row['子分類'] === '小伊轉帳' && isIncome)) {
-            isIncome = false;
-            isExpense = false;
-          }
-        }
+        const isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
+        const isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
 
         if (isIncome) {
-          dayIncome += amount;
+          dayIncome += countedIncome(row, amount, splitProjects, incomeAccountName);
         } else if (isExpense) {
-          dayExpense += amount;
+          dayExpense += countedExpense(row, amount, splitProjects, expenseAccountName);
         }
 
         recordIndex++;
@@ -252,7 +260,7 @@ export const generateTrendData = (rawRecords: RawRecord[], startDateOfPeriod: Da
   return { trendData, fullDailyBalanceSnapshots, minDateOverall, maxDateOverall: finalDateForSnapshots };
 };
 
-export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDate: Date | null, chartEndDate: Date | null, accountFilter: string[] | null = null, excludedAccounts: string[] = [], customMappings: CustomAccountMappings = {}) => {
+export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDate: Date | null, chartEndDate: Date | null, accountFilter: string[] | null = null, excludedAccounts: string[] = [], customMappings: CustomAccountMappings = {}, splitProjects: readonly string[] = []) => {
   if (!chartStartDate || !chartEndDate) {
     return { aggregatedSummary: {}, dailyTrend: [], periodSummary: { totalBalance: 0, totalIncome: 0, totalExpense: 0 }, previousPeriodSummary: { totalBalance: 0, totalIncome: 0, totalExpense: 0 } };
   }
@@ -273,7 +281,7 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
   });
 
   const durationInDays = Math.ceil(Math.abs(chartEndDate.getTime() - chartStartDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-  const { trendData: dailyTrend, fullDailyBalanceSnapshots } = generateTrendData(rawRecords, chartStartDate, chartEndDate, durationInDays, accountFilter, excludedAccounts);
+  const { trendData: dailyTrend, fullDailyBalanceSnapshots } = generateTrendData(rawRecords, chartStartDate, chartEndDate, durationInDays, accountFilter, excludedAccounts, splitProjects);
 
   let periodSummary = { totalBalance: 0, totalIncome: 0, totalExpense: 0 };
   const chartEndDateKey = getIsoDateKey(chartEndDate);
@@ -289,23 +297,13 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
     const isIncomeAccountInFilter = Boolean(incomeAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(incomeAccountName) && (!accountFilter || accountFilter.includes(incomeAccountName)));
     const isExpenseAccountInFilter = Boolean(expenseAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(expenseAccountName) && (!accountFilter || accountFilter.includes(expenseAccountName)));
 
-    let isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
-    let isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
-
-    if (row['分類'] === '代付' || (row['分類'] === '其他' && row['子分類'] === '代付')) {
-      isIncome = false;
-      isExpense = false;
-    } else if (row['分類'] === '轉帳') {
-      if (!(row['子分類'] === '小伊轉帳' && isIncome)) {
-        isIncome = false;
-        isExpense = false;
-      }
-    }
+    const isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
+    const isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
 
     if (isIncome) {
-      periodSummary.totalIncome += amount;
+      periodSummary.totalIncome += countedIncome(row, amount, splitProjects, incomeAccountName);
     } else if (isExpense) {
-      periodSummary.totalExpense += amount;
+      periodSummary.totalExpense += countedExpense(row, amount, splitProjects, expenseAccountName);
     }
   });
 
@@ -326,23 +324,13 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
     const isIncomeAccountInFilter = Boolean(incomeAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(incomeAccountName) && (!accountFilter || accountFilter.includes(incomeAccountName)));
     const isExpenseAccountInFilter = Boolean(expenseAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(expenseAccountName) && (!accountFilter || accountFilter.includes(expenseAccountName)));
 
-    let isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
-    let isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
-
-    if (row['分類'] === '代付' || (row['分類'] === '其他' && row['子分類'] === '代付')) {
-      isIncome = false;
-      isExpense = false;
-    } else if (row['分類'] === '轉帳') {
-      if (!(row['子分類'] === '小伊轉帳' && isIncome)) {
-        isIncome = false;
-        isExpense = false;
-      }
-    }
+    const isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
+    const isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
 
     if (isIncome) {
-      previousPeriodSummary.totalIncome += amount;
+      previousPeriodSummary.totalIncome += countedIncome(row, amount, splitProjects, incomeAccountName);
     } else if (isExpense) {
-      previousPeriodSummary.totalExpense += amount;
+      previousPeriodSummary.totalExpense += countedExpense(row, amount, splitProjects, expenseAccountName);
     }
   });
 

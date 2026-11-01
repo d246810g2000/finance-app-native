@@ -9,6 +9,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
 import BatchBudgetModal from '../budget/BatchBudgetModal';
 import { ProjectLifecycle } from '../../services/financeService';
+import { isTravelProjectName, sanitizeSplitProjects } from '../../services/projectDefinitions';
 
 /** 自動預設時間軸：排除日常專案，避免一進來被佔滿 */
 const AUTO_EXCLUDE_NAMES = new Set(['正常開銷', '共同開銷']);
@@ -83,13 +84,33 @@ export default function ProjectSettingsModal({
         return Array.from(projects).filter((p) => p !== undefined).sort();
     }, [allRawRecords]);
 
+    /** 分帳清單要含旅遊專案，讓使用者看得到「它是全額」；但不含空專案。 */
+    const splitCandidates = useMemo(() => {
+        const projects = new Set<string>(['正常開銷', '共同開銷']);
+        allRawRecords.forEach((r) => {
+            const proj = String(r['專案'] || '').trim();
+            if (proj) projects.add(proj);
+        });
+        return Array.from(projects).sort();
+    }, [allRawRecords]);
+
+    const travelProjects = useMemo(
+        () => splitCandidates.filter((name) => isTravelProjectName(name)),
+        [splitCandidates],
+    );
+
+    const splitProjectNames = useMemo(
+        () => Array.from(splitProjects).filter(Boolean).sort(),
+        [splitProjects],
+    );
+
     useEffect(() => {
         if (!visible) return;
         const auto = getAutoTimelineProjectNames(lifecycles);
         const saved = config.timelineProjects;
         setTimelineProjects(new Set(saved != null ? saved : auto));
         setIncludedProjects(new Set(config.includedProjects));
-        setSplitProjects(new Set(config.splitProjects));
+        setSplitProjects(new Set(sanitizeSplitProjects(config.splitProjects)));
         setProjectGroups(config.projectGroups || {});
         setExcludeTravel(globalExcludeTravel);
     }, [visible, config, lifecycles, globalExcludeTravel]);
@@ -113,6 +134,7 @@ export default function ProjectSettingsModal({
     };
 
     const toggleSplit = (proj: string) => {
+        if (isTravelProjectName(proj)) return;
         setSplitProjects((prev) => {
             const next = new Set(prev);
             if (next.has(proj)) next.delete(proj);
@@ -133,7 +155,7 @@ export default function ProjectSettingsModal({
         onSaveConfig({
             ...config,
             includedProjects: Array.from(includedProjects),
-            splitProjects: Array.from(splitProjects),
+            splitProjects: sanitizeSplitProjects(Array.from(splitProjects)),
             projectGroups,
             timelineProjects: Array.from(timelineProjects),
         });
@@ -205,6 +227,10 @@ export default function ProjectSettingsModal({
 
                             <View style={styles.section}>
                                 <Text style={styles.sectionTitle}>旅遊專案</Text>
+                                <Text style={styles.sectionDesc}>
+                                    旅遊專案（YYMMDD-）固定全額，不會折半；不同行程請用不同專案分開記錄。
+                                    {travelProjects.length > 0 ? `目前有 ${travelProjects.length} 個旅遊專案。` : ''}
+                                </Text>
                                 <View style={styles.card}>
                                     <View style={styles.row}>
                                         <View style={styles.rowTextCol}>
@@ -278,23 +304,53 @@ export default function ProjectSettingsModal({
                             </View>
 
                             <View style={styles.section}>
-                                <Text style={styles.sectionTitle}>分帳規則（最多 50% 一次）</Text>
+                                <Text style={styles.sectionTitle}>分帳規則</Text>
                                 <Text style={styles.sectionDesc}>
-                                    勾選的專案以 50% 計入共同份額，與是否納入月預算分開。共同開銷、住家支出、裝潢家具、房屋購置預設已分帳。
+                                    勾選的專案以 50% 計入個人份額，與是否納入月預算分開。旅遊固定全額；婚禮寶典目前全額，等個人／共同比例確定後再勾選。
                                 </Text>
+                                <View style={styles.splitSummary}>
+                                    <Text style={styles.splitSummaryTitle}>
+                                        目前折半 {splitProjectNames.length} 個專案
+                                    </Text>
+                                    <Text style={styles.splitSummaryMeta}>
+                                        {splitProjectNames.length > 0
+                                            ? splitProjectNames.join('、')
+                                            : '尚未勾選，所有專案都全額計入'}
+                                    </Text>
+                                </View>
                                 <View style={styles.card}>
-                                    {uniqueProjects.map((proj, index) => {
-                                        const isLast = index === uniqueProjects.length - 1;
+                                    {splitCandidates.map((proj, index) => {
+                                        const isLast = index === splitCandidates.length - 1;
+                                        const isTravel = isTravelProjectName(proj);
+                                        const isSplit = splitProjects.has(proj);
                                         return (
-                                            <View key={`split-${proj || 'empty'}`} style={[styles.row, !isLast && styles.rowBorder]}>
-                                                <Text style={styles.rowLabel}>{proj || '(無專案)'} · 自動分帳</Text>
+                                            <View key={`split-${proj}`} style={[styles.row, !isLast && styles.rowBorder]}>
+                                                <View style={styles.rowTextCol}>
+                                                    <View style={styles.rowLabelRow}>
+                                                        <Text style={styles.rowLabel}>{proj}</Text>
+                                                        {isTravel ? (
+                                                            <View style={styles.travelBadge}>
+                                                                <Text style={styles.travelBadgeText}>旅遊</Text>
+                                                            </View>
+                                                        ) : null}
+                                                    </View>
+                                                    <Text style={styles.rowMeta}>
+                                                        {isTravel
+                                                            ? '固定全額，不列入分帳'
+                                                            : isSplit ? '以 50% 計入個人份額' : '全額計入'}
+                                                    </Text>
+                                                </View>
+                                                <Text style={[styles.splitStatus, { color: isSplit ? colors.blue : colors.textMuted }]}>
+                                                    {isSplit ? '50%' : '全額'}
+                                                </Text>
                                                 <Switch
-                                                    value={splitProjects.has(proj)}
+                                                    value={isSplit}
                                                     onValueChange={() => toggleSplit(proj)}
+                                                    disabled={isTravel}
                                                     trackColor={{ false: colors.border, true: colors.blue }}
                                                     thumbColor={colors.textWhite}
                                                     ios_backgroundColor={colors.border}
-                                                    accessibilityLabel={`${proj || '無專案'} 自動分帳`}
+                                                    accessibilityLabel={`${proj} ${isTravel ? '旅遊固定全額' : isSplit ? '目前折半 50%' : '目前全額'}`}
                                                 />
                                             </View>
                                         );
@@ -336,7 +392,7 @@ export default function ProjectSettingsModal({
                 config={{
                     ...config,
                     includedProjects: Array.from(includedProjects),
-                    splitProjects: Array.from(splitProjects),
+                    splitProjects: sanitizeSplitProjects(Array.from(splitProjects)),
                     projectGroups,
                     timelineProjects: Array.from(timelineProjects),
                 }}
@@ -449,6 +505,48 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
             borderRadius: 8,
         },
         groupBadgeText: { fontSize: 13, fontWeight: '700' },
+        splitSummary: {
+            backgroundColor: colors.surfaceContainer,
+            borderRadius: 12,
+            borderWidth: 1,
+            borderColor: colors.divider,
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            marginBottom: 10,
+        },
+        splitSummaryTitle: {
+            fontSize: 14,
+            fontWeight: '700',
+            color: colors.textPrimary,
+        },
+        splitSummaryMeta: {
+            fontSize: 12,
+            color: colors.textMuted,
+            marginTop: 2,
+            lineHeight: 17,
+        },
+        rowLabelRow: {
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+        },
+        splitStatus: {
+            fontSize: 13,
+            fontWeight: '700',
+            minWidth: 34,
+            textAlign: 'right',
+        },
+        travelBadge: {
+            backgroundColor: colors.blueLight,
+            paddingHorizontal: 6,
+            paddingVertical: 1,
+            borderRadius: 6,
+        },
+        travelBadgeText: {
+            fontSize: 11,
+            fontWeight: '700',
+            color: colors.blue,
+        },
         emptyHint: {
             fontSize: 13,
             color: colors.textMuted,

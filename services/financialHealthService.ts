@@ -15,6 +15,7 @@ import {
   isInvestmentFeeExpense,
   type CashFlowSplit,
 } from './cashFlowClassification';
+import { incomeRule, splitFactor } from './incomeScope';
 
 // ─── Weights（寫死、可測）───
 /** 總分 100：偏警示力；口徑跟隨專案歸屬（全部／個人／共享） */
@@ -87,6 +88,7 @@ export type SavingsMonth = {
 
 export type SavingsAnalysis = {
   months: SavingsMonth[];
+  /** 期間合計的現金結餘率，不是每月比率的算術平均。 */
   averageRate: number | null;
   best: SavingsMonth | null;
   worst: SavingsMonth | null;
@@ -381,33 +383,25 @@ export function getIncomeExpenseRows(
   return applyHealthScope(rows, scope);
 }
 
-/** 分帳專案與投資股票的收支都先折半。投資股票仍依帳戶歸個人或共享。 */
-const STOCK_SPLIT_PROJECT = '投資股票';
-
-function splitProjectsForAmounts(splitProjects?: string[]): string[] {
-  const projects = [...(splitProjects ?? [])];
-  if (!projects.includes(STOCK_SPLIT_PROJECT)) projects.push(STOCK_SPLIT_PROJECT);
-  return projects;
-}
-
+/**
+ * 收支列：收入先剔除非所得（代付回款、期初、轉帳），再依 splitProjects 折半；
+ * 支出由 countExpenses 處理，規則同樣來自 incomeScope.splitFactor。
+ */
 function ledgerRows(records: RawRecord[], splitProjects?: string[]): TransformedRecord[] {
-  const amountSplits = splitProjectsForAmounts(splitProjects);
-  const splits = new Set(amountSplits);
+  const splits = splitProjects ?? [];
   const income = transformRecordsForExport(records)
     .filter((row) => row['記錄類型'] === '收入')
-    .map((row) => applyIncomeSplit(row, splits));
+    .filter((row) => incomeRule(row['主類別'] || '', row['子類別'] || '').countsAsIncome)
+    .map((row) => {
+      const factor = splitFactor(row['專案'] || '', splits, row['帳戶'] || '');
+      return factor === 1 ? row : { ...row, '金額': Math.abs(row['金額'] || 0) * factor };
+    });
   const expenses = countExpenses(records, {
-    splitProjects: amountSplits,
+    splitProjects: splits,
     includedProjects: [],
     projectGroups: {},
   }).map((expense) => expense.display);
   return [...income, ...expenses];
-}
-
-function applyIncomeSplit(row: TransformedRecord, splitProjects: Set<string>): TransformedRecord {
-  const project = row['專案'] || '';
-  if (!splitProjects.has(project)) return row;
-  return { ...row, '金額': Math.abs(row['金額'] || 0) * 0.5 };
 }
 
 function expenseAbs(r: TransformedRecord): number {
@@ -1183,10 +1177,14 @@ export function computeSavingsAnalysis(
   }
 
   const withRate = list.filter((m) => m.savingsRate !== null);
-  const averageRate =
-    withRate.length === 0
-      ? null
-      : withRate.reduce((s, m) => s + (m.savingsRate as number), 0) / withRate.length;
+  // 用「12 個月合計」而不是每月比率取平均：低收入的月份不會被放大成 -900%。
+  const totals = list.reduce(
+    (sum, m) => ({ income: sum.income + m.income, expense: sum.expense + m.expense }),
+    { income: 0, expense: 0 },
+  );
+  const averageRate = totals.income > 0
+    ? savingsRate(totals.income, totals.expense)
+    : null;
 
   let best: SavingsMonth | null = null;
   let worst: SavingsMonth | null = null;

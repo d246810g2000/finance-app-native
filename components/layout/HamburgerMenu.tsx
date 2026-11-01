@@ -252,6 +252,17 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                             <Text style={styles.sectionLabel}>工具</Text>
                             <View style={styles.menuCard}>
                                 <MenuRow
+                                    icon="sparkles-outline"
+                                    label="AI 財務助手"
+                                    subtitle="用白話解讀收支、預算與投資"
+                                    iconColor={colors.primary}
+                                    iconBg={colors.primaryContainer}
+                                    onPress={() => navigateTo('/assistant')}
+                                    colors={colors}
+                                    styles={styles}
+                                    showDivider
+                                />
+                                <MenuRow
                                     icon="search"
                                     label="搜尋交易"
                                     subtitle="關鍵字、類別、帳戶"

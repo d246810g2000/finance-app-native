@@ -503,7 +503,7 @@ describe('financialHealthService', () => {
       ownership: 'personal',
       splitProjects,
     });
-    expect(personal.kpi.income).toBe(82500);
+    expect(personal.kpi.income).toBe(85000);
     expect(personal.kpi.expense).toBe(0);
 
     const shared = computeHealthScore(records, july, config, [], {
@@ -514,7 +514,7 @@ describe('financialHealthService', () => {
     expect(shared.kpi.expense).toBe(41852);
 
     const all = computeHealthScore(records, july, config, [], { splitProjects });
-    expect(all.kpi.income).toBe(82500);
+    expect(all.kpi.income).toBe(85000);
     expect(all.kpi.expense).toBe(41852);
   });
 
@@ -530,8 +530,8 @@ describe('financialHealthService', () => {
       ownership: 'personal',
       splitProjects,
     });
-    expect(personal.kpi.income).toBe(1500);
-    expect(personal.kpi.expense).toBe(1250);
+    expect(personal.kpi.income).toBe(3000);
+    expect(personal.kpi.expense).toBe(1500);
 
     const shared = computeHealthScore(records, july, config, [], {
       ownership: 'shared',
@@ -541,19 +541,40 @@ describe('financialHealthService', () => {
     expect(shared.kpi.expense).toBe(0);
 
     const all = computeHealthScore(records, july, config, [], { splitProjects });
-    expect(all.kpi.income).toBe(41500);
-    expect(all.kpi.expense).toBe(1250);
+    expect(all.kpi.income).toBe(43000);
+    expect(all.kpi.expense).toBe(1500);
   });
 
-  it('halves 投資股票 income on both personal and shared accounts', () => {
+  it('halves 投資股票 income only when it lands in a shared account', () => {
     const records = [
       { ...income('2026/07/04', '3495'), '分類': '投資收入', '子分類': '股息', '專案': '投資股票', '收款(轉入)': 'Line bank' },
       { ...income('2026/07/04', '5707'), '分類': '投資收入', '子分類': '股息', '專案': '投資股票', '收款(轉入)': '共享樂天帳戶' },
     ];
     const personal = computeHealthScore(records, july, config, [], { ownership: 'personal' });
     const shared = computeHealthScore(records, july, config, [], { ownership: 'shared' });
-    expect(personal.kpi.income).toBe(1748);
+    expect(personal.kpi.income).toBe(3495);
     expect(shared.kpi.income).toBe(2854);
+  });
+
+  it('drops 代付 income and opening balances from both income and expense', () => {
+    const records = [
+      income('2026/07/01', '50000'),
+      { ...income('2026/07/02', '3000'), '分類': '代付', '子分類': '代付' },
+      { ...income('2026/07/03', '2000'), '分類': '其他', '子分類': '代付' },
+      { ...income('2026/07/04', '1200000'), '分類': '一般收入', '子分類': '初始設定' },
+      expense('2026/07/05', '其他', '3000', { '子分類': '代付' }),
+    ];
+    const result = computeHealthScore(records, july, config, []);
+    expect(result.kpi.income).toBe(50000);
+    expect(result.kpi.expense).toBe(0);
+  });
+
+  it('keeps 小伊轉帳 as income and halves it when 共同開銷 is a split project', () => {
+    const records = [
+      { ...income('2026/07/01', '80000'), '分類': '小伊轉帳', '子分類': '轉帳', '專案': '共同開銷', '收款(轉入)': '共享樂天帳戶' },
+    ];
+    expect(computeHealthScore(records, july, config, []).kpi.income).toBe(80000);
+    expect(computeHealthScore(records, july, config, [], { splitProjects: ['共同開銷'] }).kpi.income).toBe(40000);
   });
 
   it('personal scope excludes travel projects and untagged records', () => {
@@ -642,7 +663,7 @@ describe('financialHealthService', () => {
 
     const dashboard = buildHealthDashboard(records, july, config, [], scope);
     expect(dashboard.health.kpi.expense).toBe(50000);
-    expect(dashboard.health.kpi.income).toBe(4000);
+    expect(dashboard.health.kpi.income).toBe(8000);
 
     const rows = getIncomeExpenseRows(records, scope);
     expect(rows.map((row) => row['專案']).sort()).toEqual(['260701-日本', '投資股票', '裝潢家具']);

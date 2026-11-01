@@ -1,9 +1,13 @@
-import type { BudgetGlobalConfig, BudgetRule, RawRecord, TransformedRecord } from '../types';
+import type { BudgetGlobalConfig, BudgetRule, CustomAccountMappings, RawRecord, TransformedRecord } from '../types';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../constants';
 import {
   applyHealthScope,
   buildHealthDashboard,
   getIncomeExpenseRows,
+  monthEnd,
 } from '../services/financialHealthService';
+import { buildAdvanceSummary, type AdvanceSummary } from '../services/advanceService';
+import { computeNetWorthGrowth, type NetWorthGrowth } from '../services/netWorthService';
 
 export type HealthDashboard = ReturnType<typeof buildHealthDashboard>;
 
@@ -19,6 +23,15 @@ export interface HealthScreenInput extends HealthScopeInput {
   budgets: BudgetRule[];
   isFocused: boolean;
   previousDashboard?: ReturnType<typeof buildHealthDashboard> | null;
+  customMappings?: CustomAccountMappings;
+  /** 測試用；預設今天。 */
+  today?: Date;
+}
+
+function scopeAccounts(ownership: HealthScopeInput['ownership']): readonly string[] | null {
+  if (ownership === 'personal') return PERSONAL_ACCOUNTS;
+  if (ownership === 'shared') return SHARED_ACCOUNTS;
+  return null;
 }
 
 export function buildHealthScreenData(input: HealthScreenInput) {
@@ -52,5 +65,33 @@ export function buildHealthScreenData(input: HealthScreenInput) {
     : input.previousDashboard ??
       buildHealthDashboard([], input.targetMonth, input.budgetConfig, input.budgets, healthScope);
 
-  return { dashboard, healthScope, preparedRows, scopedRows, accountScopedRows };
+  const today = input.today ?? new Date();
+  const monthEndDate = monthEnd(input.targetMonth);
+  const through = monthEndDate.getTime() > today.getTime() ? today : monthEndDate;
+  const accountFilter = scopeAccounts(input.ownership);
+  const advance: AdvanceSummary = input.isFocused
+    ? buildAdvanceSummary(input.records, {
+        through,
+        accountFilter,
+        excludedAccounts: input.excludedAccounts,
+      })
+    : buildAdvanceSummary([]);
+  const netWorth: NetWorthGrowth | null = input.isFocused
+    ? computeNetWorthGrowth(input.records, input.targetMonth, {
+        accountFilter,
+        excludedAccounts: input.excludedAccounts,
+        customMappings: input.customMappings,
+        today,
+      })
+    : null;
+
+  return {
+    dashboard,
+    healthScope,
+    preparedRows,
+    scopedRows,
+    accountScopedRows,
+    advance,
+    netWorth,
+  };
 }

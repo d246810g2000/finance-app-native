@@ -111,6 +111,13 @@ export default function TabLayout() {
                 })}
             >
                 <Tabs.Screen
+                    name="assistant"
+                    options={{
+                        title: 'AI 財務助手',
+                        href: null,
+                    }}
+                />
+                <Tabs.Screen
                     name="upload"
                     options={{
                         title: '資料管理',

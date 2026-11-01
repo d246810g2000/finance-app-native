@@ -241,6 +241,27 @@ const SHARED_BENEFIT_PROJECTS = new Set([
   '婚禮寶典',
 ]);
 
+/** 旅遊專案命名：YYMMDD-行程。旅遊一律全額，不進 splitProjects。 */
+export const TRAVEL_PROJECT_PATTERN = /^\d{6}-/;
+
+export function isTravelProjectName(project: string | undefined): boolean {
+  return TRAVEL_PROJECT_PATTERN.test((project || '').trim());
+}
+
+/**
+ * 分帳清單的儲存前清洗：去掉空字串與旅遊專案。
+ * 旅遊是刻意分開記錄的全額支出，不能因舊設定殘留而被折半。
+ */
+export function sanitizeSplitProjects(projects: readonly string[] | undefined): string[] {
+  const names = new Set<string>();
+  (projects || []).forEach((raw) => {
+    const name = (raw || '').trim();
+    if (!name || isTravelProjectName(name)) return;
+    names.add(name);
+  });
+  return Array.from(names);
+}
+
 /**
  * 健檢的個人／共享看誰受益。
  * 未標專案回傳 null，只出現在「全部」。
@@ -249,7 +270,7 @@ export function projectBenefitSide(project: string | undefined): 'personal' | 's
   const name = (project || '').trim();
   if (!name) return null;
   if (PERSONAL_BENEFIT_PROJECTS.has(name)) return 'personal';
-  if (SHARED_BENEFIT_PROJECTS.has(name) || /^\d{6}-/.test(name)) return 'shared';
+  if (SHARED_BENEFIT_PROJECTS.has(name) || isTravelProjectName(name)) return 'shared';
   return null;
 }
 
