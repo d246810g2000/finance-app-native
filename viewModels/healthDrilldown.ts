@@ -16,6 +16,7 @@ import {
 import { parseFormattedDate } from '../utils/dateUtils';
 import { transformRecordsForExport } from '../services/financeService';
 import type { AdvanceSummary } from '../services/advanceService';
+import { formatRecurringCadence, type RecurringCharge } from '../services/recurringCharges';
 import {
   flattenDuplicateRecords,
   flattenUntaggedRecords,
@@ -283,6 +284,56 @@ export function buildMerchantMonthDrilldown({
     (r) => isExpense(r) && (r['商家'] || '').trim() === merchant,
   );
   return result(title || merchant, `${toMonthKey(targetMonth)} 同商家`, records);
+}
+
+function fallbackLabel(merchant: string, category: string, sub: string): string {
+  const synthetic = category && sub ? `${category}-${sub}` : '';
+  if (merchant && merchant !== synthetic) return merchant;
+  return sub || category || '週期扣款';
+}
+
+function latestByDate(records: TransformedRecord[]): TransformedRecord | undefined {
+  return [...records].sort((a, b) => recordDate(b).getTime() - recordDate(a).getTime())[0];
+}
+
+/** 一組固定扣款的歷次交易（不限本月）。 */
+export function buildRecurringDrilldown({
+  charge,
+  rows,
+}: {
+  charge: RecurringCharge;
+  rows: TransformedRecord[];
+}): HealthDrilldownResult {
+  const ids = new Set(charge.recordIds);
+  const matched = ids.size
+    ? rows.filter((row) => row.id != null && ids.has(String(row.id)))
+    : rows.filter((row) => isExpense(row) && fallbackLabel(row['商家'] || '', row['主類別'] || '', row['子類別'] || '') === charge.merchant);
+  const sourceLabel = charge.source === 'periodic' ? 'AndroMoney 週期' : '節奏偵測';
+  return result(
+    charge.merchant,
+    `${sourceLabel} · ${formatRecurringCadence(charge)} · ${charge.occurrences} 筆 · 下次 ${charge.nextDate}`,
+    matched,
+  );
+}
+
+/** 即將扣款：各序列最近一次支出，方便對回來源。 */
+export function buildUpcomingDrilldown({
+  charges,
+  rows,
+}: {
+  charges: RecurringCharge[];
+  rows: TransformedRecord[];
+}): HealthDrilldownResult {
+  const latest: TransformedRecord[] = [];
+  for (const charge of charges) {
+    const last = latestByDate(buildRecurringDrilldown({ charge, rows }).records);
+    if (last) latest.push(last);
+  }
+  return result(
+    '即將扣款',
+    charges.map((charge) => `${charge.nextDate} ${charge.merchant}`).join(' · ') || '45 天內沒有即將扣款',
+    latest,
+  );
 }
 
 /** 生活／投資拆分列 */

@@ -76,6 +76,49 @@ describe('stock note parsing', () => {
     expect(trades[0]).toMatchObject({ name: '鴻海', purchasePrice: 250, shares: 100 });
   });
 
+  it('parses ticker-style buy notes like 0050 84.2 500股', () => {
+    const { trades, issues } = deriveStockData([
+      buyRecord({ id: 'buy-0050', '金額': '42100', '備註': '0050 84.2 500股' }),
+    ]);
+
+    expect(issues).toHaveLength(0);
+    expect(trades[0]).toMatchObject({
+      name: '0050',
+      symbol: '0050',
+      purchasePrice: 84.2,
+      shares: 500,
+    });
+  });
+
+  it('parses names that end with digits like 元大台灣50', () => {
+    const { trades, issues } = deriveStockData([
+      buyRecord({ id: 'buy-0050-name', '金額': '42100', '備註': '元大台灣50 84.2 500股' }),
+    ]);
+
+    expect(issues).toHaveLength(0);
+    expect(trades[0]).toMatchObject({
+      name: '元大台灣50',
+      symbol: '0050',
+      purchasePrice: 84.2,
+      shares: 500,
+    });
+  });
+
+  it('parses ticker-style sell notes', () => {
+    const { trades, issues } = deriveStockData([
+      sellRecord({ id: 'sell-0050', '金額': '40000', '備註': '0050 80->84.2 500股' }),
+    ]);
+
+    expect(issues).toHaveLength(0);
+    expect(trades[0]).toMatchObject({
+      name: '0050',
+      symbol: '0050',
+      costPrice: 80,
+      salePrice: 84.2,
+      shares: 500,
+    });
+  });
+
   it('validates a sell transfer against cost price, not sale proceeds', () => {
     const { trades, issues } = deriveStockData([
       sellRecord({ '金額': '25500' }),

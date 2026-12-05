@@ -444,10 +444,12 @@ describe('financialHealthService', () => {
     const charges = detectRecurringCharges(records);
     expect(charges.some((c) => c.merchant.includes('Netflix'))).toBe(true);
     const netflix = charges.find((c) => c.merchant.includes('Netflix'))!;
+    expect(netflix.source).toBe('inferred');
     expect(netflix.intervalDays).toBeGreaterThanOrEqual(28);
     expect(netflix.intervalDays).toBeLessThanOrEqual(35);
     const upcoming = getUpcomingPayments(charges, new Date(2026, 6, 11));
     expect(upcoming.length).toBeGreaterThan(0);
+    expect(upcoming[0].chargeId).toBe(netflix.id);
   });
 
   it('computeBehaviorStats aggregates weekday and month thirds', () => {

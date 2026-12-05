@@ -16,6 +16,14 @@ import {
   type CashFlowSplit,
 } from './cashFlowClassification';
 import { incomeRule, splitFactor } from './incomeScope';
+import {
+  detectRecurringChargesFromRows,
+  getUpcomingPayments,
+  type RecurringCharge,
+  type UpcomingPayment,
+} from './recurringCharges';
+
+export type { RecurringCharge, UpcomingPayment };
 
 // ─── Weights（寫死、可測）───
 /** 總分 100：偏警示力；口徑跟隨專案歸屬（全部／個人／共享） */
@@ -106,20 +114,6 @@ export type HealthInsight = {
   detail: string;
 };
 
-export type RecurringCharge = {
-  merchant: string;
-  amount: number;
-  intervalDays: number;
-  occurrences: number;
-  lastDate: string;
-  nextDate: string;
-};
-
-export type UpcomingPayment = {
-  date: string;
-  merchant: string;
-  amount: number;
-};
 
 export type BehaviorStats = {
   byWeekday: { label: string; amount: number }[];
@@ -1453,124 +1447,16 @@ export function evaluateHealthRules(
 
 // ─── Phase 5: Recurring / upcoming ───
 
-function daysBetween(a: Date, b: Date): number {
-  return Math.round((b.getTime() - a.getTime()) / (24 * 60 * 60 * 1000));
-}
-
-function addDays(d: Date, n: number): Date {
-  const x = new Date(d);
-  x.setDate(x.getDate() + n);
-  return x;
-}
-
 function formatYmd(d: Date): string {
   return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
 }
 
 export function detectRecurringCharges(records: RawRecord[], scope?: HealthScopeOptions): RecurringCharge[] {
   const rows = getIncomeExpenseRows(records, scope).filter(isExpense);
-  type Hit = { date: Date; amount: number };
-  const buckets: Record<string, Hit[]> = {};
-
-  const newestDate = rows.reduce<Date | null>((latest, row) => {
-    const date = recordDate(row);
-    if (isNaN(date.getTime())) return latest;
-    return !latest || date > latest ? date : latest;
-  }, null);
-  const cutoff = newestDate
-    ? new Date(newestDate.getFullYear(), newestDate.getMonth() - 23, 1)
-    : null;
-
-  for (const r of rows) {
-    const merchant = (r['商家'] || '').trim();
-    if (!merchant || merchant.length < 2) continue;
-    const d = recordDate(r);
-    if (isNaN(d.getTime())) continue;
-    if (cutoff && d < cutoff) continue;
-    const amt = expenseAbs(r);
-    if (amt < 50) continue;
-    // round to nearest 10 for clustering
-    const rounded = Math.round(amt / 10) * 10;
-    const key = `${merchant}::${rounded}`;
-    if (!buckets[key]) buckets[key] = [];
-    buckets[key].push({ date: d, amount: amt });
-  }
-
-  const results: RecurringCharge[] = [];
-
-  for (const [key, hits] of Object.entries(buckets)) {
-    if (hits.length < 3) continue;
-    hits.sort((a, b) => a.date.getTime() - b.date.getTime());
-    // dedupe same day
-    const unique: Hit[] = [];
-    for (const h of hits) {
-      const last = unique[unique.length - 1];
-      if (last && daysBetween(last.date, h.date) === 0) continue;
-      unique.push(h);
-    }
-    if (unique.length < 3) continue;
-
-    const intervals: number[] = [];
-    for (let i = 1; i < unique.length; i++) {
-      intervals.push(daysBetween(unique[i - 1].date, unique[i].date));
-    }
-    const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
-    // monthly-ish: 25–40 days, or weekly 6–9
-    const isMonthly = avgInterval >= 25 && avgInterval <= 40;
-    const isWeekly = avgInterval >= 6 && avgInterval <= 9;
-    if (!isMonthly && !isWeekly) continue;
-
-    // intervals should be fairly stable
-    const stable = intervals.every((iv) => Math.abs(iv - avgInterval) <= (isWeekly ? 3 : 8));
-    if (!stable) continue;
-
-    const [merchant, roundedStr] = key.split('::');
-    const last = unique[unique.length - 1];
-    const intervalDays = Math.round(avgInterval);
-    const next = addDays(last.date, intervalDays);
-    const avgAmt = Math.round(unique.reduce((s, h) => s + h.amount, 0) / unique.length);
-
-    results.push({
-      merchant,
-      amount: avgAmt || parseInt(roundedStr, 10),
-      intervalDays,
-      occurrences: unique.length,
-      lastDate: formatYmd(last.date),
-      nextDate: formatYmd(next),
-    });
-  }
-
-  return results.sort((a, b) => b.amount - a.amount);
+  return detectRecurringChargesFromRows(records, rows);
 }
 
-export function getUpcomingPayments(
-  charges: RecurringCharge[],
-  fromDate: Date = new Date(),
-  withinDays = 45
-): UpcomingPayment[] {
-  const end = addDays(fromDate, withinDays);
-  const from = new Date(fromDate);
-  from.setHours(0, 0, 0, 0);
-
-  return charges
-    .map((c) => {
-      let next = parseFormattedDate(c.nextDate);
-      // roll forward if next is in the past
-      while (!isNaN(next.getTime()) && next < from) {
-        next = addDays(next, c.intervalDays);
-      }
-      return {
-        date: formatYmd(next),
-        merchant: c.merchant,
-        amount: c.amount,
-      };
-    })
-    .filter((p) => {
-      const d = parseFormattedDate(p.date);
-      return !isNaN(d.getTime()) && d >= from && d <= end;
-    })
-    .sort((a, b) => parseFormattedDate(a.date).getTime() - parseFormattedDate(b.date).getTime());
-}
+export { getUpcomingPayments };
 
 // ─── Phase 6: Behavior ───
 

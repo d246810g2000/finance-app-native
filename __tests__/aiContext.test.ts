@@ -361,6 +361,7 @@ describe('buildAssistantContext', () => {
         occurrences: 3,
         lastDate: '2026/01/01',
         nextDate: '2026/02/01',
+        source: index % 2 === 0 ? 'periodic' as const : 'inferred' as const,
       })),
       budget: {
         ...baseContext.budget!,

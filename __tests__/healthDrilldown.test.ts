@@ -2,8 +2,10 @@ import {
   buildCategoryDrilldown,
   buildInsightDrilldown,
   buildKpiDrilldown,
+  buildRecurringDrilldown,
   buildScoreDrilldown,
 } from '../viewModels/healthDrilldown';
+import type { RecurringCharge } from '../services/recurringCharges';
 import type { BudgetGlobalConfig, TransformedRecord } from '../types';
 import type { HealthInsight } from '../services/financialHealthService';
 
@@ -90,5 +92,26 @@ describe('healthDrilldown', () => {
     const result = buildCategoryDrilldown({ category: '餐飲食品', rows, targetMonth: july });
     expect(result.records).toHaveLength(1);
     expect(result.title).toContain('餐飲食品');
+  });
+
+  it('opens all-time series for a recurring charge, not just the month', () => {
+    const june = row({ id: 'r1', 商家: 'Netflix', 日期: '2026/06/10', 金額: -390, 主類別: '訂閱' });
+    const julyRow = row({ id: 'r2', 商家: 'Netflix', 日期: '2026/07/10', 金額: -390, 主類別: '訂閱' });
+    const charge: RecurringCharge = {
+      id: 'inferred:Netflix::390',
+      merchant: 'Netflix',
+      amount: 390,
+      intervalDays: 30,
+      occurrences: 2,
+      lastDate: '2026/07/10',
+      nextDate: '2026/08/10',
+      source: 'inferred',
+      category: '訂閱',
+      recordIds: ['r1', 'r2'],
+    };
+    const result = buildRecurringDrilldown({ charge, rows: [...rows, june, julyRow] });
+    expect(result.records.map((item) => item.id).sort()).toEqual(['r1', 'r2']);
+    expect(result.subtitle).toContain('節奏偵測');
+    expect(result.subtitle).toContain('每月');
   });
 });

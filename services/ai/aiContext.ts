@@ -179,6 +179,7 @@ export interface AssistantContext {
         occurrences: number;
         lastDate: string;
         nextDate: string;
+        source: 'periodic' | 'inferred';
     }>;
     budget: {
         month: string;
@@ -561,6 +562,7 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
                 occurrences: charge.occurrences,
                 lastDate: charge.lastDate,
                 nextDate: charge.nextDate,
+                source: charge.source,
             }));
     } catch {
         recurringCandidates = [];
@@ -638,8 +640,8 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
         'budget.items 的 remaining 與 totalDailyRemaining 也已算好，直接引用。',
         'fixedExpense＋variableExpense＝expense；investmentExpense 是「理財投資」分類的子集，可能與 variableExpense 重疊。',
         'portfolio 只有持股成本，沒有即時報價，因此不能推論市值或未實現損益。',
-        'recurringCandidates 只是規則偵測的候選，可能是訂閱、分期或常去店家，不是確認清單。',
-        'recurringCandidates.nextDate 是由最近一次扣款加平均間隔推算，不是保證日期。',
+        'recurringCandidates 裡 source=periodic 是 AndroMoney 週期欄位，比節奏偵測可靠；source=inferred 只是候選，可能是訂閱、分期或常去店家。',
+        'recurringCandidates.nextDate 是由最近一次扣款加間隔推算，不是保證日期。',
         '目前月份（isPartial=true）尚未結束，不能直接和完整月份比較。',
     ];
     if (futureDatedCount > 0) {

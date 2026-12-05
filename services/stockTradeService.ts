@@ -105,10 +105,21 @@ export const STOCK_NAME_ALIASES: Record<string, string> = {
   群創: '3481',
   景碩: '3189',
   尖點: '8021',
+  元大台灣50: '0050',
+  台灣50: '0050',
   國泰20年美債: '00687B',
   國泰美債: '00687B',
   美債: '00687B',
 };
+
+/** TWSE/TPEx ticker written directly in the note (e.g. 0050, 00687B). */
+const TICKER_PATTERN = /^[0-9]{4,6}[A-Za-z]?$/i;
+
+function isValidStockName(name: string): boolean {
+  if (!name) return false;
+  if (TICKER_PATTERN.test(name)) return true;
+  return /[\u4e00-\u9fffA-Za-z]/.test(name);
+}
 
 /** Resolve a note stock name to a ticker: aliases first, then FinMind name map. */
 export function resolveStockSymbol(
@@ -117,6 +128,7 @@ export function resolveStockSymbol(
 ): string | undefined {
   const trimmed = stripInvisibleChars(name);
   if (!trimmed) return undefined;
+  if (TICKER_PATTERN.test(trimmed)) return trimmed.toUpperCase();
   return STOCK_NAME_ALIASES[trimmed] || infoByName?.[trimmed] || undefined;
 }
 
@@ -142,9 +154,10 @@ export function withResolvedDividendSymbols(
   }));
 }
 
-const BUY_FORMAT = '鴻海 250 100股';
-const SELL_FORMAT = '鴻海 240->255 100股';
+const BUY_FORMAT = '鴻海 250 100股（或 0050 84.2 500股）';
+const SELL_FORMAT = '鴻海 240->255 100股（或 0050 80->84.2 500股）';
 const DIVIDEND_FORMAT = '名稱 股息 每股股利 股數股';
+const SELL_PRICE_PATTERN = /([0-9]+(?:\.[0-9]+)?)\s*(?:->|→|=>)\s*([0-9]+(?:\.[0-9]+)?)/i;
 
 function dividendExpectedFormat(note: string): string {
   const firstLine = normalizeStockNoteLines(note)[0] || '';
@@ -259,13 +272,22 @@ function stripTradePrefix(line: string): string {
   return line.replace(/^(買入|賣出|買|賣)\s*[:：]?\s*/, '');
 }
 
+/**
+ * Name may be a ticker (0050) or include trailing digits (元大台灣50).
+ * Strip qty / sell arrow / trailing buy price first, then treat the rest as the name.
+ */
 function parseName(line: string): string {
-  const beforeNumber = stripTradePrefix(line).match(/^[^\d+>\-→]+/)?.[0] || '';
-  return stripInvisibleChars(beforeNumber.replace(/[：:，,、|]/g, ''));
+  const rest = stripTradePrefix(line)
+    .replace(QUANTITY_PATTERN, ' ')
+    .replace(SELL_PRICE_PATTERN, ' ')
+    .replace(/賣出/g, ' ')
+    // Buy price is the last number token; names like 元大台灣50 keep their digits.
+    .replace(/\s+[0-9]+(?:\.[0-9]+)?\s*$/, ' ');
+  return stripInvisibleChars(rest.replace(/[：:，,、|]/g, ''));
 }
 
 function parseSellPrices(line: string): { costPrice?: number; salePrice?: number } {
-  const match = line.match(/([0-9]+(?:\.[0-9]+)?)\s*(?:->|→|=>)\s*([0-9]+(?:\.[0-9]+)?)/i);
+  const match = line.match(SELL_PRICE_PATTERN);
   if (!match) return {};
 
   const costPrice = Number(match[1]);
@@ -279,9 +301,10 @@ function parseBuyPrice(line: string): { purchasePrice?: number } {
     .replace(QUANTITY_PATTERN, '')
     .replace(/賣出/g, '');
   const numbers = withoutQuantity.match(/[0-9]+(?:\.[0-9]+)?/g) || [];
-  if (numbers.length !== 1) return {};
+  // Last number is the price so names like 元大台灣50 / tickers like 0050 still work.
+  if (numbers.length === 0) return {};
 
-  const purchasePrice = Number(numbers[0]);
+  const purchasePrice = Number(numbers[numbers.length - 1]);
   return Number.isFinite(purchasePrice) ? { purchasePrice } : {};
 }
 
@@ -368,12 +391,12 @@ function parseRecordLines(
     const name = parseName(line);
     const prices: ParsedPrices = side === 'sell' ? parseSellPrices(line) : parseBuyPrice(line);
 
-    if (!name || !/[\u4e00-\u9fffA-Za-z]/.test(name)) reasons.add('missing_name');
+    if (!isValidStockName(name)) reasons.add('missing_name');
     if (!quantity.shares) reasons.add('missing_shares');
     if (side === 'buy' && !prices.purchasePrice) reasons.add('missing_buy_price');
     if (side === 'sell' && (!prices.costPrice || !prices.salePrice)) reasons.add('missing_sell_prices');
 
-    if (!name || !quantity.shares) return;
+    if (!isValidStockName(name) || !quantity.shares) return;
     if (side === 'buy' && !prices.purchasePrice) return;
     if (side === 'sell' && (!prices.costPrice || !prices.salePrice)) return;
 
@@ -456,8 +479,9 @@ function parseDividendPerShare(line: string): number | undefined {
     .replace(QUANTITY_PATTERN, ' ')
     .replace(/元/g, ' ');
   const numbers = stripped.match(/[0-9]+(?:\.[0-9]+)?/g) || [];
-  if (numbers.length !== 1) return undefined;
-  const dps = Number(numbers[0]);
+  if (numbers.length === 0) return undefined;
+  // Last number is DPS so names like 元大台灣50 still parse.
+  const dps = Number(numbers[numbers.length - 1]);
   return Number.isFinite(dps) ? dps : undefined;
 }
 
@@ -500,11 +524,11 @@ function parseDividendRecord(
     const quantity = parseQuantity(line);
     const dividendPerShare = parseDividendPerShare(line);
 
-    if (!name || !/[\u4e00-\u9fffA-Za-z]/.test(name)) reasons.add('missing_name');
+    if (!isValidStockName(name)) reasons.add('missing_name');
     if (!quantity.shares) reasons.add('missing_shares');
     if (dividendPerShare === undefined) reasons.add('missing_dividend_per_share');
 
-    if (!name || !quantity.shares || dividendPerShare === undefined) return;
+    if (!isValidStockName(name) || !quantity.shares || dividendPerShare === undefined) return;
 
     parsed.push({
       name,

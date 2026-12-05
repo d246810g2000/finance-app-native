@@ -19,7 +19,9 @@ import {
     HEALTH_SCORE_WEIGHTS,
     shiftMonth,
     type HealthInsight,
+    type RecurringCharge,
 } from '../../services/financialHealthService';
+import { formatRecurringCadence } from '../../services/recurringCharges';
 import { buildHealthScreenData, type HealthDashboard } from '../../viewModels/healthViewModel';
 import {
     buildAdvanceDrilldown,
@@ -28,6 +30,7 @@ import {
     buildDuplicateCandidateDrilldown,
     buildInsightDrilldown,
     buildKpiDrilldown,
+    buildRecurringDrilldown,
     buildScoreDrilldown,
     buildUntaggedDrilldown,
     buildUntaggedGroupDrilldown,
@@ -35,6 +38,7 @@ import {
 } from '../../viewModels/healthDrilldown';
 import { buildDataQualityReport, groupUntaggedRecords } from '../../services/dataQualityService';
 import UntaggedReviewSheet from '../../components/health/UntaggedReviewSheet';
+import PickListSheet from '../../components/health/PickListSheet';
 import { buildInvestmentValuation, formatValuationDate } from '../../services/investmentValuationService';
 import { loadStockInfoCache, type StockInfoCache } from '../../services/stockInfoService';
 import { loadStockPriceCache, type StockPriceCache } from '../../services/stockPriceService';
@@ -77,6 +81,20 @@ function deltaLabel(value: number | null): string {
 function monthShort(monthKey: string): string {
     return monthKey.slice(5);
 }
+
+function shortDate(ymd: string): string {
+    const parts = ymd.split('/');
+    if (parts.length !== 3) return ymd;
+    return `${Number(parts[1])}/${Number(parts[2])}`;
+}
+
+const INSIGHT_BADGE: Record<HealthInsight['severity'], string> = {
+    danger: '警示',
+    warning: '注意',
+    info: '提醒',
+};
+
+const RECURRING_PREVIEW = 4;
 
 export default function HealthScreen() {
     const { width } = useWindowDimensions();
@@ -157,6 +175,7 @@ export default function HealthScreen() {
     );
 
     const [untaggedVisible, setUntaggedVisible] = useState(false);
+    const [pickSheet, setPickSheet] = useState<'reminders' | 'recurring' | null>(null);
     const untaggedGroups = useMemo(
         () => (untaggedVisible ? groupUntaggedRecords(records, { excludedAccounts }) : []),
         [untaggedVisible, records, excludedAccounts],
@@ -187,6 +206,7 @@ export default function HealthScreen() {
 
     useEffect(() => {
         setDrilldown(null);
+        setPickSheet(null);
     }, [ownership, targetMonth]);
 
     const openScoreDrilldown = useCallback((scoreKey: keyof typeof dashboard.health.breakdown) => {
@@ -229,6 +249,43 @@ export default function HealthScreen() {
         openDrilldown(buildAdvanceDrilldown({ summary: advance }));
     }, [advance, openDrilldown]);
 
+    const openRecurringDrilldown = useCallback((charge: RecurringCharge) => {
+        openDrilldown(buildRecurringDrilldown({ charge, rows: scopedRows }));
+    }, [openDrilldown, scopedRows]);
+
+    const openReminders = useCallback(() => {
+        const insights = dashboard.insights;
+        const upcoming = dashboard.upcoming;
+        if (insights.length === 1 && upcoming.length === 0) {
+            openInsightDrilldown(insights[0]);
+            return;
+        }
+        if (insights.length === 0 && upcoming.length === 1) {
+            const charge = dashboard.recurring.find((item) => item.id === upcoming[0].chargeId);
+            if (charge) {
+                openRecurringDrilldown(charge);
+                return;
+            }
+        }
+        setPickSheet('reminders');
+    }, [dashboard.insights, dashboard.upcoming, dashboard.recurring, openInsightDrilldown, openRecurringDrilldown]);
+
+    const onPickSelect = useCallback((id: string) => {
+        setPickSheet(null);
+        if (id.startsWith('insight:')) {
+            const insight = dashboard.insights.find((item) => item.id === id.slice('insight:'.length));
+            if (insight) openInsightDrilldown(insight);
+            return;
+        }
+        if (id.startsWith('upcoming:')) {
+            const charge = dashboard.recurring.find((item) => item.id === id.slice('upcoming:'.length));
+            if (charge) openRecurringDrilldown(charge);
+            return;
+        }
+        const charge = dashboard.recurring.find((item) => item.id === id);
+        if (charge) openRecurringDrilldown(charge);
+    }, [dashboard.insights, dashboard.recurring, openInsightDrilldown, openRecurringDrilldown]);
+
     // 資料品質是全部期間，不加「個人／共享」前綴，避免誤解成當月數字。
     const openDuplicateDrilldown = useCallback(() => {
         setDrilldown(buildDuplicateCandidateDrilldown({ report: dataQuality }));
@@ -250,8 +307,51 @@ export default function HealthScreen() {
     }, [colors]);
 
     const chartsReady = useIdleReady(isFocused && !dashboard.health.insufficientData);
-    const leadInsight = dashboard.insights.find((item) => item.severity === 'danger') ?? dashboard.insights[0];
     const topCategory = dashboard.structure[0];
+    const canOpenReminders = dashboard.insights.length + dashboard.upcoming.length > 0;
+    const recurringPreview = dashboard.recurring.slice(0, RECURRING_PREVIEW);
+    const reminderHint = dashboard.insights.length > 0 && dashboard.upcoming.length > 0
+        ? `即將 ${dashboard.upcoming.length}`
+        : undefined;
+    const reminderValue = dashboard.insights.length > 0
+        ? `${dashboard.insights.length} 則`
+        : dashboard.upcoming.length > 0
+            ? `${dashboard.upcoming.length} 筆即將`
+            : '沒有';
+    const reminderSections = [
+        {
+            key: 'insights',
+            label: dashboard.insights.length ? '規則提醒' : undefined,
+            items: dashboard.insights.map((insight) => ({
+                id: `insight:${insight.id}`,
+                title: insight.title,
+                subtitle: insight.detail,
+                badge: INSIGHT_BADGE[insight.severity],
+            })),
+        },
+        {
+            key: 'upcoming',
+            label: dashboard.upcoming.length ? '即將扣款（45 天內）' : undefined,
+            items: dashboard.upcoming.map((payment) => ({
+                id: `upcoming:${payment.chargeId}`,
+                title: payment.merchant,
+                subtitle: `${payment.date} · ${payment.source === 'periodic' ? '週期' : '偵測'}`,
+                trailing: money(payment.amount),
+                trailingColor: colors.red,
+            })),
+        },
+    ];
+    const recurringSections = [{
+        key: 'recurring',
+        items: dashboard.recurring.map((charge) => ({
+            id: charge.id,
+            title: charge.merchant,
+            subtitle: `${formatRecurringCadence(charge)} · ${charge.occurrences} 次 · 下次 ${shortDate(charge.nextDate)}`,
+            trailing: money(charge.amount),
+            trailingColor: colors.red,
+            badge: charge.source === 'periodic' ? '週期' : '偵測',
+        })),
+    }];
 
     return (
         <View style={styles.root}>
@@ -416,14 +516,71 @@ export default function HealthScreen() {
                             <GlanceTile
                                 icon="notifications-outline"
                                 label="提醒"
-                                value={dashboard.insights.length > 0 ? `${dashboard.insights.length} 則` : '沒有'}
-                                hint={dashboard.upcoming.length > 0 ? `即將 ${dashboard.upcoming.length}` : undefined}
-                                valueColor={dashboard.insights.length > 0 ? colors.red : colors.textMuted}
-                                onPress={leadInsight ? () => openInsightDrilldown(leadInsight) : undefined}
+                                value={reminderValue}
+                                hint={reminderHint}
+                                valueColor={dashboard.insights.length > 0
+                                    ? colors.red
+                                    : dashboard.upcoming.length > 0
+                                        ? colors.yellow
+                                        : colors.textMuted}
+                                onPress={canOpenReminders ? openReminders : undefined}
                                 colors={colors}
                                 styles={styles}
                             />
                         </View>
+
+                        {dashboard.recurring.length > 0 ? (
+                            <View style={styles.summaryCard}>
+                                <View style={styles.sparkHeader}>
+                                    <Text style={styles.sparkTitle}>固定扣款</Text>
+                                    <Text style={styles.sparkHint}>
+                                        {dashboard.recurring.filter((item) => item.source === 'periodic').length} 筆週期
+                                        {dashboard.recurring.some((item) => item.source === 'inferred')
+                                            ? ` · ${dashboard.recurring.filter((item) => item.source === 'inferred').length} 筆偵測`
+                                            : ''}
+                                    </Text>
+                                </View>
+                                {recurringPreview.map((charge, index) => (
+                                    <AppPressable
+                                        key={charge.id}
+                                        onPress={() => openRecurringDrilldown(charge)}
+                                        style={[styles.recurringRow, index > 0 ? styles.divider : null]}
+                                        pressedStyle={styles.pressed}
+                                        haptic="light"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`${charge.merchant} ${money(charge.amount)}，查看歷次扣款`}
+                                    >
+                                        <View style={styles.recurringTop}>
+                                            <Text style={styles.recurringName} numberOfLines={1}>{charge.merchant}</Text>
+                                            <Text style={styles.recurringAmount}>{money(charge.amount)}</Text>
+                                        </View>
+                                        <Text style={styles.recurringMeta} numberOfLines={1}>
+                                            {charge.source === 'periodic' ? '週期' : '偵測'}
+                                            {' · '}
+                                            {formatRecurringCadence(charge)}
+                                            {' · '}
+                                            {charge.occurrences} 次
+                                            {' · 下次 '}
+                                            {shortDate(charge.nextDate)}
+                                        </Text>
+                                    </AppPressable>
+                                ))}
+                                {dashboard.recurring.length > RECURRING_PREVIEW ? (
+                                    <AppPressable
+                                        onPress={() => setPickSheet('recurring')}
+                                        style={styles.listExpandButton}
+                                        pressedStyle={styles.pressed}
+                                        haptic="light"
+                                        accessibilityRole="button"
+                                        accessibilityLabel={`查看全部 ${dashboard.recurring.length} 筆固定扣款`}
+                                    >
+                                        <Text style={styles.expandButtonText}>
+                                            查看全部 {dashboard.recurring.length} 筆
+                                        </Text>
+                                    </AppPressable>
+                                ) : null}
+                            </View>
+                        ) : null}
 
                         {advance.paidCount > 0 || netWorth ? (
                             <View style={styles.qualityGrid}>
@@ -557,6 +714,18 @@ export default function HealthScreen() {
                     onClose={closeDrilldown}
                 />
             ) : null}
+
+            <PickListSheet
+                visible={pickSheet != null}
+                title={pickSheet === 'recurring' ? '固定扣款' : '提醒'}
+                subtitle={pickSheet === 'recurring'
+                    ? '點一列看歷次扣款。週期來自 AndroMoney，偵測只是候選'
+                    : '點一則看相關交易'}
+                sections={pickSheet === 'recurring' ? recurringSections : reminderSections}
+                emptyText={pickSheet === 'recurring' ? '沒有固定扣款' : '沒有提醒'}
+                onClose={() => setPickSheet(null)}
+                onSelect={onPickSelect}
+            />
 
             <UntaggedReviewSheet
                 visible={untaggedVisible}
@@ -903,6 +1072,11 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     sparkHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 },
     sparkTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
     sparkHint: { fontSize: 11, color: colors.textMuted },
+    recurringRow: { paddingVertical: 10 },
+    recurringTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+    recurringName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '600', color: colors.textPrimary },
+    recurringAmount: { fontSize: 14, fontWeight: '700', color: colors.red, fontVariant: ['tabular-nums'] },
+    recurringMeta: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
     sparkPlaceholder: { height: 88 },
     breakdownList: {
         marginTop: 4,
