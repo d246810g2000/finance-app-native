@@ -28,6 +28,9 @@ import SegmentedControl from '../../components/ui/SegmentedControl';
 import { TransformedRecord } from '../../types';
 
 type TabKey = 'merchant' | 'product';
+const merchantKeyExtractor = (item: MerchantAggregate) => item.name;
+const productKeyExtractor = (item: ProductAggregate) => item.name;
+
 type SortKey = 'expense_desc' | 'expense_asc' | 'count_desc' | 'count_asc' | 'avg_desc' | 'avg_asc' | 'name_asc' | 'name_desc';
 
 const MerchantRow = memo(function MerchantRow({
@@ -237,7 +240,7 @@ export default function MerchantScreen() {
                     ref={listRef}
                     data={merchants}
                     renderItem={renderMerchant}
-                    keyExtractor={(item: MerchantAggregate) => item.name}
+                    keyExtractor={merchantKeyExtractor}
                     ListHeaderComponent={listHeader}
                     ListEmptyComponent={
                         <EmptyState icon="storefront-outline" title="該期間無商家資料" description="請確認已匯入含發票備註的紀錄" />
@@ -249,7 +252,7 @@ export default function MerchantScreen() {
                     ref={listRef}
                     data={products}
                     renderItem={renderProduct}
-                    keyExtractor={(item: ProductAggregate) => item.name}
+                    keyExtractor={productKeyExtractor}
                     ListHeaderComponent={listHeader}
                     ListEmptyComponent={
                         <EmptyState icon="cube-outline" title="該期間無品項資料" description="電子發票備註才會解析出品項" />

@@ -26,6 +26,8 @@ import { TRAVEL_PROJECT_REGEX, ProjectData } from '../../services/shared';
 import { Ionicons } from '@expo/vector-icons';
 import ModalBackdrop from '../../components/ui/ModalBackdrop';
 
+const projectKeyExtractor = (item: ProjectData) => item.name;
+
 type SortKey = 'expense_desc' | 'expense_asc' | 'count_desc' | 'count_asc' | 'avg_desc' | 'avg_asc' | 'name_asc' | 'name_desc';
 
 /** 日常專案不進長期時間軸（自動門檻邏輯在 ProjectSettingsModal） */
@@ -409,7 +411,7 @@ export default function ProjectScreen() {
                 ref={listRef}
                 data={projectsData}
                 renderItem={renderItem}
-                keyExtractor={(item: ProjectData) => item.name}
+                keyExtractor={projectKeyExtractor}
                 ListHeaderComponent={listHeader}
                 ListEmptyComponent={
                     <EmptyState

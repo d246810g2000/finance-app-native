@@ -9,7 +9,7 @@ import ModalBackdrop from '../ui/ModalBackdrop';
 import SheetHeader from '../ui/SheetHeader';
 import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
-import { useFinance } from '../../context/FinanceContext';
+import { useFinanceRecords } from '../../context/FinanceContext';
 import NotificationService from '../../services/NotificationService';
 
 interface SettingsModalProps {
@@ -69,7 +69,7 @@ export default function SettingsModal({ visible, onClose }: SettingsModalProps) 
     const insets = useSafeAreaInsets();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const swipe = useBottomSheetSwipe(onClose, visible, { disableSheetSwipe: true });
-    const { records } = useFinance();
+    const { records } = useFinanceRecords();
     const [notificationEnabled, setNotificationEnabled] = useState(false);
 
     useEffect(() => {

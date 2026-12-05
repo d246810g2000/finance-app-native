@@ -31,6 +31,8 @@ type ListRow =
 
 type RecordStyles = ReturnType<typeof createStyles>;
 
+const listRowKeyExtractor = (row: ListRow) => row.key;
+
 const getTypeColors = (colors: AppColors): Record<string, string> => ({
     '支出': colors.red, '收入': colors.green, '轉帳': colors.blue,
     '轉出': colors.red, '轉入': colors.green,
@@ -484,7 +486,7 @@ export default function CalendarScreen() {
                 style={styles.list}
                 data={listData}
                 renderItem={renderFlashItem}
-                keyExtractor={(row) => row.key}
+                keyExtractor={listRowKeyExtractor}
                 getItemType={(row) => row.kind}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
                 contentContainerStyle={styles.listContent}

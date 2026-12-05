@@ -18,6 +18,10 @@ import { aggregateTravelProjects, rankTravelSpendByYear, TravelProject } from '.
 import DateRangeSelector from '../../components/DateRangeSelector';
 import { endOfYear, parseFormattedDate, startOfYear } from '../../utils/dateUtils';
 
+const travelProjectKeyExtractor = (item: TravelProject) => item.name;
+
+const TRAVEL_LIST_CONTENT = { paddingHorizontal: 16, paddingBottom: 24 } as const;
+
 type SortKey = 'date_desc' | 'date_asc' | 'expense_desc' | 'expense_asc' | 'duration_desc' | 'duration_asc' | 'dailyAvg_desc' | 'dailyAvg_asc';
 type TravelStyles = ReturnType<typeof createStyles>;
 
@@ -230,7 +234,7 @@ export default function TravelScreen() {
                 ref={listRef}
                 data={travelProjects}
                 renderItem={renderProjectCard}
-                keyExtractor={(item: TravelProject) => item.name}
+                keyExtractor={travelProjectKeyExtractor}
                 ListHeaderComponent={listHeader}
                 ListEmptyComponent={
                     <EmptyState
@@ -239,7 +243,7 @@ export default function TravelScreen() {
                         description="旅遊專案格式: YYMMDD-名稱"
                     />
                 }
-                contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+                contentContainerStyle={TRAVEL_LIST_CONTENT}
             />
         </View>
     );

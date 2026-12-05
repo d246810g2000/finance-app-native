@@ -38,6 +38,11 @@ import {
   getStatementGroupNames,
 } from '../../services/creditCardSettingsService';
 import ReconcileSwipeRow from './ReconcileSwipeRow';
+
+const reconKeyExtractor = (record: RawRecord, index: number) =>
+  record.id != null && String(record.id).length > 0
+    ? String(record.id)
+    : `recon-${record['日期']}-${record['金額']}-${index}`;
 import ReconFooterBar from './ReconFooterBar';
 import CreditCardSettingsSheet from './CreditCardSettingsSheet';
 
@@ -459,11 +464,7 @@ export default function ReconciliationModal({
             <FlashList
               data={displayRecords}
               renderItem={renderItem}
-              keyExtractor={(record, index) =>
-                record.id != null && String(record.id).length > 0
-                  ? String(record.id)
-                  : `recon-${record['日期']}-${record['金額']}-${index}`
-              }
+              keyExtractor={reconKeyExtractor}
               contentContainerStyle={LIST_CONTENT_STYLE}
               onScroll={swipe.handleScroll}
               scrollEventThrottle={swipe.scrollEventThrottle}
