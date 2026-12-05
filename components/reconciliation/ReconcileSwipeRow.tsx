@@ -6,6 +6,7 @@ import {
 import ReanimatedSwipeable, { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Ionicons } from '@expo/vector-icons';
 import { hapticLight, hapticMedium } from '../../utils/haptics';
+import { formatNumber } from '../../utils/format';
 import Reanimated, {
   SharedValue,
   useAnimatedStyle,
@@ -229,7 +230,7 @@ function ReconcileSwipeRow({
         style={({ pressed }) => [pressed && styles.rowPressed]}
         accessibilityRole="button"
         accessibilityState={{ checked: reconciled }}
-        accessibilityLabel={`${reconciled ? '已對帳' : '未對帳'}，${category}${subcategory}，${merchant || '無商家'}，金額 ${Math.abs(spend).toLocaleString()}`}
+        accessibilityLabel={`${reconciled ? '已對帳' : '未對帳'}，${category}${subcategory}，${merchant || '無商家'}，金額 ${formatNumber(Math.abs(spend))}`}
         accessibilityHint={reconciled ? '點擊或左滑取消對帳' : '點擊或右滑確認對帳'}
         accessibilityActions={accessibilityActions}
         onAccessibilityAction={onAccessibilityAction}
@@ -265,7 +266,7 @@ function ReconcileSwipeRow({
           </View>
           <View style={styles.amountWrap}>
             <Reanimated.Text style={[styles.amount, amountColorStyle]} selectable>
-              {isCharge ? '' : '-'}{Math.abs(spend).toLocaleString()}
+              {isCharge ? '' : '-'}{formatNumber(Math.abs(spend))}
             </Reanimated.Text>
             <Reanimated.View
               pointerEvents="none"

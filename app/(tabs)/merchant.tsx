@@ -14,6 +14,7 @@ import {
 } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { AppColors } from '../../theme';
+import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import DateRangeSelector from '../../components/DateRangeSelector';
 import DetailModal from '../../components/DetailModal';
@@ -40,10 +41,10 @@ const MerchantRow = memo(function MerchantRow({
         <AccentListCard
             onPress={() => onPress(item)}
             title={item.shortName}
-            amount={`$${item.total.toLocaleString()}`}
+            amount={`$${formatNumber(item.total)}`}
             meta={[
                 { icon: 'documents-outline', text: `${item.count} 筆` },
-                { icon: 'analytics-outline', text: `均 $${item.avg.toLocaleString()}` },
+                { icon: 'analytics-outline', text: `均 $${formatNumber(item.avg)}` },
             ]}
             accessibilityLabel={`商家 ${item.shortName}，${item.total} 元`}
         />
@@ -61,10 +62,10 @@ const ProductRow = memo(function ProductRow({
         <AccentListCard
             onPress={() => onPress(item)}
             title={item.name}
-            amount={`$${item.total.toLocaleString()}`}
+            amount={`$${formatNumber(item.total)}`}
             meta={[
                 { icon: 'documents-outline', text: `${item.count} 次` },
-                { icon: 'analytics-outline', text: `均 $${item.avg.toLocaleString()}` },
+                { icon: 'analytics-outline', text: `均 $${formatNumber(item.avg)}` },
             ]}
             accessibilityLabel={`品項 ${item.name}，${item.total} 元`}
         />
@@ -85,6 +86,12 @@ export default function MerchantScreen() {
         const d = new Date(); d.setHours(23, 59, 59, 999); return d;
     });
     const [sortKey, setSortKey] = useState<SortKey>('expense_desc');
+    const handleSortChange = useCallback(
+        (key: string, direction: 'asc' | 'desc') => {
+            setSortKey(`${key}_${direction}` as SortKey);
+        },
+        [],
+    );
     const [detailModal, setDetailModal] = useState<{ visible: boolean; title: string; data: TransformedRecord[] }>({
         visible: false, title: '', data: [],
     });
@@ -194,7 +201,7 @@ export default function MerchantScreen() {
             <CompactSummaryBar
                 items={[
                     { label: tab === 'merchant' ? '商家數' : '品項數', value: `${tab === 'merchant' ? merchants.length : products.length}` },
-                    { label: '總額', value: `$${totalExpense.toLocaleString()}` },
+                    { label: '總額', value: `$${formatNumber(totalExpense)}` },
                 ]}
             />
             <SectionHeader title={tab === 'merchant' ? '消費商家' : '熱門品項'} style={styles.sectionHeader} />
@@ -208,7 +215,7 @@ export default function MerchantScreen() {
                     ]}
                     activeKey={sortKey.replace(/_(asc|desc)$/, '')}
                     direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
-                    onChange={(key, direction) => setSortKey(`${key}_${direction}` as SortKey)}
+                    onChange={handleSortChange}
                 />
             </View>
         </View>
@@ -236,8 +243,6 @@ export default function MerchantScreen() {
                         <EmptyState icon="storefront-outline" title="該期間無商家資料" description="請確認已匯入含發票備註的紀錄" />
                     }
                     contentContainerStyle={styles.listContent}
-                    // @ts-ignore
-                    estimatedItemSize={80}
                 />
             ) : (
                 <FlashList
@@ -250,8 +255,6 @@ export default function MerchantScreen() {
                         <EmptyState icon="cube-outline" title="該期間無品項資料" description="電子發票備註才會解析出品項" />
                     }
                     contentContainerStyle={styles.listContent}
-                    // @ts-ignore
-                    estimatedItemSize={80}
                 />
             )}
 

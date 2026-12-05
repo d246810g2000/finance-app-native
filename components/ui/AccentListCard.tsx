@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useState } from 'react';
+import React, { memo, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, StyleProp, ViewStyle, type ColorValue } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming } from 'react-native-reanimated';
@@ -45,7 +45,7 @@ export default memo(function AccentListCard({
     children,
 }: AccentListCardProps) {
     const { colors, typography } = useAppTheme();
-    const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+    const styles = getStyles(colors, typography);
     const strip = accentColor ?? colors.primary;
     const amtColor = amountColor ?? strip;
     const scale = useSharedValue(1);
@@ -139,3 +139,21 @@ const createStyles = (colors: AppColors, typography: Typography) =>
         metaItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
         metaText: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
     });
+
+/**
+ * 列表列共用同一組樣式。
+ * 每張卡片各自 `StyleSheet.create` 會在長列表捲動時產生大量一次性物件，
+ * 這裡以主題物件為 key 快取，主題切換時才重建。
+ */
+let cachedStyles: ReturnType<typeof createStyles> | null = null;
+let cachedColors: AppColors | null = null;
+let cachedTypography: Typography | null = null;
+
+function getStyles(colors: AppColors, typography: Typography) {
+    if (!cachedStyles || cachedColors !== colors || cachedTypography !== typography) {
+        cachedStyles = createStyles(colors, typography);
+        cachedColors = colors;
+        cachedTypography = typography;
+    }
+    return cachedStyles;
+}

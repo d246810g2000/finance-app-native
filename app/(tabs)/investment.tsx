@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import {
   ActivityIndicator,
   Pressable,
@@ -110,7 +111,7 @@ function formatSyncLabel(syncedAt: string | number): string {
 
 function formatMoney(value: number, signed = false): string {
   const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.round(Math.abs(value)).toLocaleString()}`;
+  return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 function formatShortDateRange(start: Date, end: Date): string {
@@ -572,7 +573,7 @@ export default function InvestmentScreen() {
     : `總市值 ${formatMoney(insights.totalMarketValue)} · ${portfolio.positions.length} 檔`;
   const detailTrailing = detailPanel === 'holdings'
     ? (selectedHolding
-      ? `${selectedHolding.shares.toLocaleString()} 股`
+      ? `${formatDecimal(selectedHolding.shares)} 股`
       : `${pnl.rows.length} 檔`)
     : detailPanel === 'realized'
       ? `${rangeRealizedTrades.length} 筆`

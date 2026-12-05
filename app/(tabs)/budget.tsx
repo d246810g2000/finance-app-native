@@ -8,6 +8,7 @@ import { useFinanceUI } from '../../context/FinanceUIContext';
 import { calculateBudgetStatus } from '../../services/budgetService';
 import { BudgetRule, TransformedRecord, BudgetStatus } from '../../types';
 import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
+import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import { BudgetProgressCard, OtherExpensesCard } from '../../components/budget/BudgetProgressCard';
 import HealthCheckCard from '../../components/budget/HealthCheckCard';
@@ -55,6 +56,12 @@ export default function BudgetScreen() {
     // Sort State
     type BudgetSortKey = 'spent_desc' | 'spent_asc' | 'limit_desc' | 'limit_asc' | 'pct_desc' | 'pct_asc' | 'remaining_desc' | 'remaining_asc' | 'name_asc' | 'name_desc';
     const [sortKey, setSortKey] = useState<BudgetSortKey>('pct_desc');
+    const handleSortChange = useCallback(
+        (key: string, direction: 'asc' | 'desc') => {
+            setSortKey(`${key}_${direction}` as BudgetSortKey);
+        },
+        [],
+    );
 
     const [editingId, setEditingId] = useState<string | null>(null);
     const [formCategory, setFormCategory] = useState('');
@@ -212,7 +219,7 @@ export default function BudgetScreen() {
         const transformedData = matched.map(presentCountedExpense);
         const total = Math.round(matched.reduce((sum, expense) => sum + expense.amount, 0));
         setDetailModalTitle(`${isOther ? '其他 (未歸類)' : categoryName} 支出明細`);
-        setDetailModalSubtitle(`${transformedData.length} 筆 · $${total.toLocaleString()}`);
+        setDetailModalSubtitle(`${transformedData.length} 筆 · $${formatNumber(total)}`);
         setDetailModalData(transformedData);
         setIsDetailModalOpen(true);
     }, [budgets, records, targetMonth, config]);
@@ -224,7 +231,7 @@ export default function BudgetScreen() {
         const transformedData = matched.map(presentCountedExpense);
         const total = Math.round(matched.reduce((sum, expense) => sum + expense.amount, 0));
         setDetailModalTitle(`${projectName} 固定支出明細`);
-        setDetailModalSubtitle(`${transformedData.length} 筆 · $${total.toLocaleString()}`);
+        setDetailModalSubtitle(`${transformedData.length} 筆 · $${formatNumber(total)}`);
         setDetailModalData(transformedData);
         setIsDetailModalOpen(true);
     }, [records, targetMonth, config]);
@@ -313,7 +320,7 @@ export default function BudgetScreen() {
                             <Text style={styles.metricLabel}>固定支出</Text>
                         </View>
                         <Text style={[styles.metricValue, { color: fixedColor }]}>
-                            ${budgetCalc.totalFixedSpent.toLocaleString()}
+                            ${formatNumber(budgetCalc.totalFixedSpent)}
                         </Text>
                     </View>
                     <View style={styles.metricDividerV} />
@@ -323,7 +330,7 @@ export default function BudgetScreen() {
                             <Text style={styles.metricLabel}>日常已支出</Text>
                         </View>
                         <Text style={[styles.metricValue, { color: budgetCalc.totalDailySpent > disposableDailyBudget ? colors.red : dailyColor }]}>
-                            ${budgetCalc.totalDailySpent.toLocaleString()}
+                            ${formatNumber(budgetCalc.totalDailySpent)}
                         </Text>
                     </View>
                     <View style={styles.metricDividerV} />
@@ -335,7 +342,7 @@ export default function BudgetScreen() {
                         <Text style={[styles.metricValue, {
                             color: dailyRemaining >= 0 ? colors.green : colors.red,
                         }]}>
-                            ${Math.abs(dailyRemaining).toLocaleString()}
+                            ${formatNumber(Math.abs(dailyRemaining))}
                         </Text>
                     </View>
                 </View>
@@ -351,7 +358,7 @@ export default function BudgetScreen() {
                             <Text style={styles.groupTitle}>固定支出</Text>
                         </View>
                         <Text style={styles.groupSubtitle}>
-                            合計 <Text style={{ color: fixedColor, fontWeight: '800' }}>${budgetCalc.totalFixedSpent.toLocaleString()}</Text>
+                            合計 <Text style={{ color: fixedColor, fontWeight: '800' }}>${formatNumber(budgetCalc.totalFixedSpent)}</Text>
                         </Text>
                     </View>
                     {budgetCalc.fixedProjectStatuses.map(ps => (
@@ -365,7 +372,7 @@ export default function BudgetScreen() {
                             <View style={styles.fixedProjectContent}>
                                 <Text style={styles.fixedProjectName}>{ps.project || '(無專案)'}</Text>
                                 <Text style={[styles.fixedProjectAmount, { color: fixedColor }]}>
-                                    ${ps.spent.toLocaleString()}
+                                    ${formatNumber(ps.spent)}
                                 </Text>
                             </View>
                         </AppPressable>
@@ -383,7 +390,7 @@ export default function BudgetScreen() {
                     <Text style={styles.groupSubtitle}>
                         {dailyRemaining >= 0 ? '剩餘 ' : '超支 '}
                         <Text style={{ color: dailyRemaining >= 0 ? colors.green : colors.red, fontWeight: '800' }}>
-                            ${Math.abs(dailyRemaining).toLocaleString()}
+                            ${formatNumber(Math.abs(dailyRemaining))}
                         </Text>
                     </Text>
                 </View>
@@ -400,7 +407,7 @@ export default function BudgetScreen() {
                         ]}
                         activeKey={sortKey.replace(/_(asc|desc)$/, '')}
                         direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
-                        onChange={(key, direction) => setSortKey(`${key}_${direction}` as BudgetSortKey)}
+                        onChange={handleSortChange}
                     />
                 </View>
             </View>
@@ -458,8 +465,8 @@ export default function BudgetScreen() {
                             const badge = isNew ? '全新類別' : isRed ? '嚴重超支' : '輕微超支';
 
                             const description = isNew
-                                ? `本月新增支出 $${spike.currentSpent.toLocaleString()}，過去 3 期無此項支出。`
-                                : `本月 $${spike.currentSpent.toLocaleString()}，為歷史平均 $${spike.avgSpent.toLocaleString()} 的 ${Math.round(spike.ratio * 100)}%，超額 $${spike.difference.toLocaleString()}。`;
+                                ? `本月新增支出 $${formatNumber(spike.currentSpent)}，過去 3 期無此項支出。`
+                                : `本月 $${formatNumber(spike.currentSpent)}，為歷史平均 $${formatNumber(spike.avgSpent)} 的 ${Math.round(spike.ratio * 100)}%，超額 $${formatNumber(spike.difference)}。`;
 
                             return (
                                 <View key={spike.category}>
@@ -484,24 +491,33 @@ export default function BudgetScreen() {
         </View>
     ), [showEmptyState, styles, spikes, colors.red, colors.green]);
 
+    const handleBudgetCardClick = useCallback(
+        (rule: BudgetRule) => handleCardClick(rule.category),
+        [handleCardClick],
+    );
+    const handleOtherCardClick = useCallback(
+        () => handleCardClick('OTHER', true),
+        [handleCardClick],
+    );
+
     const renderItem = useCallback(({ item }: { item: DailyRow }) => {
         if (item.kind === 'status') {
             return (
                 <BudgetProgressCard
                     status={item.status}
-                    onEdit={() => openModal(item.status.rule)}
-                    onDelete={() => handleDeleteBudget(item.status.rule.id)}
-                    onClick={() => handleCardClick(item.status.rule.category)}
+                    onEdit={openModal}
+                    onDelete={handleDeleteBudget}
+                    onClick={handleBudgetCardClick}
                 />
             );
         }
         return (
             <OtherExpensesCard
                 amount={item.amount}
-                onClick={() => handleCardClick('OTHER', true)}
+                onClick={handleOtherCardClick}
             />
         );
-    }, [openModal, handleDeleteBudget, handleCardClick]);
+    }, [handleBudgetCardClick, handleDeleteBudget, handleOtherCardClick, openModal]);
 
     const keyExtractor = useCallback((item: DailyRow) => {
         if (item.kind === 'status') return item.status.rule.id;
@@ -514,7 +530,7 @@ export default function BudgetScreen() {
             <PageChrome>
                 <UnifiedDateNavigator
                     dateLabel={`${targetMonth.getFullYear()}年 ${targetMonth.getMonth() + 1}月`}
-                    subLabel={`總預算 $${totalBudget.toLocaleString()}`}
+                    subLabel={`總預算 $${formatNumber(totalBudget)}`}
                     onPrev={() => handleMonthChange(-1)}
                     onNext={() => handleMonthChange(1)}
                     onCenterPress={() => setShowMonthPicker(true)}
@@ -525,13 +541,12 @@ export default function BudgetScreen() {
                 data={dailyRows}
                 renderItem={renderItem}
                 keyExtractor={keyExtractor}
+                getItemType={(row) => row.kind}
                 ListHeaderComponent={listHeader}
                 ListFooterComponent={listFooter}
-                style={{ flex: 1 }}
+                style={styles.list}
                 contentContainerStyle={styles.scrollContent}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-                // @ts-expect-error FlashList v2 estimatedItemSize
-                estimatedItemSize={100}
             />
 
             {/* Modals */}
@@ -573,6 +588,7 @@ export default function BudgetScreen() {
 
 const createStyles = (colors: AppColors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.surface },
+    list: { flex: 1 },
     scrollContent: { paddingVertical: 12, paddingHorizontal: 16, paddingBottom: 40, gap: 4 },
 
     // ── Unified Summary Card ──

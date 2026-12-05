@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     ActivityIndicator,
     KeyboardAvoidingView,
@@ -37,6 +37,7 @@ import {
     ASSISTANT_SUGGESTED_QUESTIONS,
     askAssistant,
 } from '../../services/ai/assistantService';
+import { formatInteger } from '../../utils/format';
 
 type ChatEntry = {
     id: string;
@@ -67,8 +68,34 @@ function modelLabel(modelId: string): string {
 
 function periodLabel(context: AssistantContext): string {
     if (!context.period.window) return '尚無資料';
-    return `${context.period.window}・${context.period.recordCount.toLocaleString()} 筆`;
+    return `${context.period.window}・${formatInteger(context.period.recordCount)} 筆`;
 }
+
+type AssistantStyles = ReturnType<typeof createStyles>;
+
+/**
+ * 對話氣泡。輸入框每次按鍵都會重繪整個畫面，
+ * 若直接 inline map 出氣泡，所有歷史訊息都會跟著重新 render 一次，
+ * 因此在 module scope 抽成 memo 元件。
+ */
+const ChatBubble = memo(function ChatBubble({
+    role,
+    content,
+    styles,
+}: {
+    role: 'user' | 'assistant';
+    content: string;
+    styles: AssistantStyles;
+}) {
+    const isUser = role === 'user';
+    return (
+        <View style={[styles.bubble, isUser ? styles.userBubble : styles.assistantBubble]}>
+            <Text selectable style={isUser ? styles.userText : styles.assistantText}>
+                {content}
+            </Text>
+        </View>
+    );
+});
 
 export default function AssistantScreen() {
     const router = useRouter();
@@ -351,20 +378,12 @@ export default function AssistantScreen() {
                         showsVerticalScrollIndicator={false}
                     >
                         {messages.map(message => (
-                            <View
+                            <ChatBubble
                                 key={message.id}
-                                style={[
-                                    styles.bubble,
-                                    message.role === 'user' ? styles.userBubble : styles.assistantBubble,
-                                ]}
-                            >
-                                <Text
-                                    selectable
-                                    style={message.role === 'user' ? styles.userText : styles.assistantText}
-                                >
-                                    {message.content}
-                                </Text>
-                            </View>
+                                role={message.role}
+                                content={message.content}
+                                styles={styles}
+                            />
                         ))}
 
                         {isSending ? (

@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useCallback, useRef, memo } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, Alert, ActivityIndicator, Modal, Dimensions } from 'react-native';
+import { formatInteger } from '../../utils/format';
+import { View, Text, Pressable, ScrollView, StyleSheet, Alert, ActivityIndicator, Modal, useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -31,7 +32,7 @@ interface TravelDetailScreenProps {
     project: TravelProject;
 }
 
-const formatNT = (amount: number) => `NT$${Math.round(amount).toLocaleString()}`;
+const formatNT = (amount: number) => `NT$${formatInteger(amount)}`;
 
 const formatDisplayRange = (start: string, end: string) => {
     const toDash = (s: string) => s.replace(/\//g, '-');
@@ -70,11 +71,12 @@ export default function TravelDetailScreen({ project }: TravelDetailScreenProps)
     const insets = useSafeAreaInsets();
     const { colors, typography } = useAppTheme();
     const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+    const { width: windowWidth } = useWindowDimensions();
     const styleCardWidth = useMemo(() => {
         const sheetPad = 20;
         const gap = 12;
-        return Math.floor((Dimensions.get('window').width - sheetPad * 2 - gap) / 2);
-    }, []);
+        return Math.floor((windowWidth - sheetPad * 2 - gap) / 2);
+    }, [windowWidth]);
     const [view, setView] = useState<DetailView>({ mode: 'overview' });
 
     const tripName = project.name.replace(/^\d{6}-/, '');
@@ -730,6 +732,8 @@ function AllListContent({
         return items;
     }, [groups]);
 
+    const keyExtractor = useCallback((item: AllListFlatItem) => item.key, []);
+
     const renderItem = useCallback(({ item }: { item: AllListFlatItem }) => {
         if (item.kind === 'header') {
             return (
@@ -759,10 +763,9 @@ function AllListContent({
             <FlashList
                 data={flatData}
                 renderItem={renderItem}
-                keyExtractor={(item) => item.key}
+                keyExtractor={keyExtractor}
+                getItemType={(item) => item.kind}
                 contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: bottomInset + 28 }}
-                // @ts-expect-error FlashList v2 estimatedItemSize
-                estimatedItemSize={64}
             />
         </View>
     );

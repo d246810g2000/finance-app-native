@@ -10,6 +10,7 @@ import { TransformedRecord } from '../../types';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { zeroPadDate, parseFormattedDate, getStartOfWeek, getEndOfWeek } from '../../utils/dateUtils';
+import { formatNumber } from '../../utils/format';
 import MonthlyCalendar from '../../components/MonthlyCalendar';
 import DetailModal from '../../components/DetailModal';
 import EmptyState from '../../components/ui/EmptyState';
@@ -61,7 +62,7 @@ const RecordListItem = memo(({ item, colors, typeColors, styles, onPress }: {
                         <Text style={[styles.categoryBadgeText, { color: colors.blue }]}>轉帳</Text>
                     </View>
                 )}
-                amount={`$${item['金額'].toLocaleString()}`}
+                amount={`$${formatNumber(item['金額'])}`}
                 amountColor={colors.blue}
                 meta={meta}
             />
@@ -83,7 +84,7 @@ const RecordListItem = memo(({ item, colors, typeColors, styles, onPress }: {
                     <Text style={styles.categoryBadgeText}>{item['主類別']}</Text>
                 </View>
             )}
-            amount={item['金額'].toLocaleString()}
+            amount={formatNumber(item['金額'])}
             amountColor={item['金額'] >= 0 ? colors.green : colors.red}
             meta={meta}
             metaTrailing={item['描述'] ? <Text style={styles.metaDesc} numberOfLines={1}>{item['描述']}</Text> : undefined}
@@ -152,7 +153,7 @@ export default function CalendarScreen() {
                 />
             ),
         });
-    }, [navigation, viewMode, showModePicker, searchFilters, colors.textPrimary, setSearchFilters, setSearchModalVisible, setMenuVisible]);
+    }, [navigation, viewMode, showModePicker, searchFilters, styles, setSearchFilters, setSearchModalVisible, setMenuVisible]);
 
     // Transform is O(n) in context; skip rebinding while the tab is backgrounded.
     const allData = useFocusedMemo(isFocused, () => transformedRecords, [transformedRecords]);
@@ -412,7 +413,7 @@ export default function CalendarScreen() {
                 {!searchFilters ? (
                     <UnifiedDateNavigator
                         dateLabel={dateLabel}
-                        subLabel={`TW$ ${stats.balance.toLocaleString()}`}
+                        subLabel={`TW$ ${formatNumber(stats.balance)}`}
                         onPrev={() => handleNav(-1)}
                         onNext={() => handleNav(1)}
                         onCenterPress={() => setShowCalendarModal(true)}
@@ -487,8 +488,6 @@ export default function CalendarScreen() {
                 getItemType={(row) => row.kind}
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
                 contentContainerStyle={styles.listContent}
-                // @ts-ignore FlashList v2 estimatedItemSize
-                estimatedItemSize={88}
                 ListEmptyComponent={
                     <EmptyState
                         icon="receipt-outline"

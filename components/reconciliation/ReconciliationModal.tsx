@@ -467,8 +467,6 @@ export default function ReconciliationModal({
               contentContainerStyle={LIST_CONTENT_STYLE}
               onScroll={swipe.handleScroll}
               scrollEventThrottle={swipe.scrollEventThrottle}
-              // @ts-expect-error FlashList v2 estimatedItemSize
-              estimatedItemSize={72}
               extraData={displayRecords}
               ListEmptyComponent={
                 <View style={styles.empty}>

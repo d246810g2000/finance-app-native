@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect, memo } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { LineChart } from 'react-native-gifted-charts';
@@ -9,6 +9,7 @@ import { useFinanceUI } from '../../context/FinanceUIContext';
 import { filterAndSortRecords, transformRecordsForExport, computeProjectLifecycles, ProjectLifecycle } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { AppColors, RADIUS } from '../../theme';
+import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import DateRangeSelector from '../../components/DateRangeSelector';
 import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
@@ -28,7 +29,6 @@ import ModalBackdrop from '../../components/ui/ModalBackdrop';
 type SortKey = 'expense_desc' | 'expense_asc' | 'count_desc' | 'count_asc' | 'avg_desc' | 'avg_asc' | 'name_asc' | 'name_desc';
 
 /** 日常專案不進長期時間軸（自動門檻邏輯在 ProjectSettingsModal） */
-const SHEET_CHART_WIDTH = Dimensions.get('window').width - 56;
 
 const ProjectRow = memo(function ProjectRow({
     item,
@@ -41,7 +41,7 @@ const ProjectRow = memo(function ProjectRow({
 }) {
     const meta: { icon?: React.ComponentProps<typeof Ionicons>['name']; text: string }[] = [
         { icon: 'documents-outline', text: `${item.recordCount} 筆` },
-        { icon: 'analytics-outline', text: `平均 $${item.avgPerRecord.toLocaleString()}` },
+        { icon: 'analytics-outline', text: `平均 $${formatNumber(item.avgPerRecord)}` },
     ];
     if (isLongTerm) {
         meta.push({ icon: 'time-outline', text: '長期' });
@@ -50,7 +50,7 @@ const ProjectRow = memo(function ProjectRow({
         <AccentListCard
             onPress={() => onPress(item.name)}
             title={item.name}
-            amount={`$${item.totalExpense.toLocaleString()}`}
+            amount={`$${formatNumber(item.totalExpense)}`}
             meta={meta}
             accessibilityLabel={`專案 ${item.name}，區間花費 ${item.totalExpense} 元`}
         />
@@ -77,6 +77,8 @@ function clampToToday(end: Date): Date {
 }
 
 export default function ProjectScreen() {
+    const { width: windowWidth } = useWindowDimensions();
+    const sheetChartWidth = windowWidth - 56;
     const navigation = useNavigation();
     const { colors, isDark } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -100,6 +102,12 @@ export default function ProjectScreen() {
     const [lifecycleModal, setLifecycleModal] = useState<ProjectLifecycle | null>(null);
     const [settingsVisible, setSettingsVisible] = useState(false);
     const [sortKey, setSortKey] = useState<SortKey>('expense_desc');
+    const handleSortChange = useCallback(
+        (key: string, direction: 'asc' | 'desc') => {
+            setSortKey(`${key}_${direction}` as SortKey);
+        },
+        [],
+    );
     const listRef = useRef<any>(null);
 
     React.useLayoutEffect(() => {
@@ -327,12 +335,12 @@ export default function ProjectScreen() {
             <View style={styles.listHeaderWrapper}>
                 <CompactSummaryBar
                     items={[
-                        { label: '總花費', value: `$${totalExpenseAll.toLocaleString()}` },
+                        { label: '總花費', value: `$${formatNumber(totalExpenseAll)}` },
                         {
                             label: '平均',
                             value: `$${
                                 projectsData.length > 0
-                                    ? Math.round(totalExpenseAll / projectsData.length).toLocaleString()
+                                    ? formatNumber(totalExpenseAll / projectsData.length)
                                     : '0'
                             }`,
                         },
@@ -357,7 +365,7 @@ export default function ProjectScreen() {
                                         {l.name}
                                     </Text>
                                     <Text style={styles.lifeAmount}>
-                                        ${l.totalExpense.toLocaleString()}
+                                        ${formatNumber(l.totalExpense)}
                                     </Text>
                                     <Text style={styles.lifeMeta}>{l.monthSpan} 個月</Text>
                                 </Pressable>
@@ -378,7 +386,7 @@ export default function ProjectScreen() {
                         ]}
                         activeKey={sortKey.replace(/_(asc|desc)$/, '')}
                         direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
-                        onChange={(key, direction) => setSortKey(`${key}_${direction}` as SortKey)}
+                        onChange={handleSortChange}
                     />
                 </View>
             </View>
@@ -411,8 +419,6 @@ export default function ProjectScreen() {
                     />
                 }
                 contentContainerStyle={styles.listContent}
-                // @ts-ignore
-                estimatedItemSize={84}
                 extraData={largeProjectNames}
             />
 
@@ -440,7 +446,7 @@ export default function ProjectScreen() {
                                 {lifecycleModal.monthSpan} 個月 · {lifecycleModal.recordCount} 筆
                             </Text>
                             <Text style={styles.lifeSheetAmount}>
-                                累計 ${lifecycleModal.totalExpense.toLocaleString()}
+                                累計 ${formatNumber(lifecycleModal.totalExpense)}
                             </Text>
 
                             {monthChartData.length > 1 ? (
@@ -463,7 +469,7 @@ export default function ProjectScreen() {
                                         noOfSections={3}
                                         spacing={Math.max(
                                             36,
-                                            Math.min(56, (SHEET_CHART_WIDTH - 40) / Math.max(monthChartData.length - 1, 1))
+                                            Math.min(56, (sheetChartWidth - 40) / Math.max(monthChartData.length - 1, 1))
                                         )}
                                         initialSpacing={16}
                                         endSpacing={28}
@@ -473,7 +479,7 @@ export default function ProjectScreen() {
                                         xAxisThickness={0}
                                         yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
                                         xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                                        width={SHEET_CHART_WIDTH}
+                                        width={sheetChartWidth}
                                         height={132}
                                         formatYLabel={(v) => formatAmountShort(Number(v))}
                                     />
@@ -506,7 +512,7 @@ export default function ProjectScreen() {
                                                     {monthLabel}
                                                 </Text>
                                                 <Text style={styles.monthAmt}>
-                                                    ${m.amount.toLocaleString()}
+                                                    ${formatNumber(m.amount)}
                                                 </Text>
                                                 <Text style={styles.monthPct}>{pct}%</Text>
                                                 <Ionicons

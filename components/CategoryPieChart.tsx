@@ -1,5 +1,6 @@
 import React, { useMemo, useState, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, Dimensions } from 'react-native';
+import { formatNumber } from '../utils/format';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { PieChart } from 'react-native-gifted-charts';
 import { AccountsSummaryMap } from '../types';
@@ -7,7 +8,6 @@ import { AppColors, SHADOWS, CATEGORY_COLORS } from '../theme';
 import { useAppTheme } from '../context/ThemeContext';
 import SegmentedControl from './ui/SegmentedControl';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
 
 interface CategoryPieChartProps {
     accountsSummary: AccountsSummaryMap;
@@ -89,7 +89,7 @@ export default function CategoryPieChart({ accountsSummary, accountCategories }:
                                     </View>
                                     <View style={styles.legendRight}>
                                         <Text style={[styles.legendAmount, { color: chartType === 'asset' ? colors.primary : colors.red }]}>
-                                            ${item.value.toLocaleString()}
+                                            ${formatNumber(item.value)}
                                         </Text>
                                         <Text style={styles.legendPct}>{pct}%</Text>
                                     </View>
@@ -99,7 +99,7 @@ export default function CategoryPieChart({ accountsSummary, accountCategories }:
                         <View style={styles.legendTotal}>
                             <Text style={styles.legendTotalLabel}>總額</Text>
                             <Text style={[styles.legendTotalValue, { color: chartType === 'asset' ? colors.primary : colors.red }]}>
-                                ${totalValue.toLocaleString()}
+                                ${formatNumber(totalValue)}
                             </Text>
                         </View>
                     </View>

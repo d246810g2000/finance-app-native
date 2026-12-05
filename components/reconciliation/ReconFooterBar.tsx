@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { ReconMetrics } from '../../services/reconciliationService';
+import { formatNumber } from '../../utils/format';
 
 interface ReconFooterBarProps {
   metrics: ReconMetrics;
@@ -28,7 +29,7 @@ export default function ReconFooterBar({
 
   const reconciledAmount = displayReconciledAmount ?? metrics.reconciledAmount;
   const balanceText =
-    `${currentBalance < 0 ? '-' : ''}${Math.abs(currentBalance).toLocaleString()}`;
+    `${currentBalance < 0 ? '-' : ''}${formatNumber(Math.abs(currentBalance))}`;
   const showFilteredHint =
     typeof filteredCount === 'number' && filteredCount !== metrics.totalCount;
 
@@ -36,7 +37,7 @@ export default function ReconFooterBar({
     <View
       style={styles.wrap}
       accessibilityRole="summary"
-      accessibilityLabel={`帳單 ${metrics.totalCount} 筆，對帳金額 ${reconciledAmount.toLocaleString()}，當前餘額 ${balanceText}${metrics.isComplete ? '，本期已對帳完成' : ''}`}
+      accessibilityLabel={`帳單 ${metrics.totalCount} 筆，對帳金額 ${formatNumber(reconciledAmount)}，當前餘額 ${balanceText}${metrics.isComplete ? '，本期已對帳完成' : ''}`}
     >
       {metrics.isComplete ? (
         <View style={styles.complete} accessibilityLiveRegion="polite">
@@ -46,7 +47,7 @@ export default function ReconFooterBar({
       ) : metrics.hasMismatch && hasStarted ? (
         <View style={styles.warn} accessibilityLiveRegion="polite">
           <Text style={styles.warnText}>
-            尚餘 {metrics.unreconciledCount} 筆未對帳（差額 {Math.abs(metrics.totalAmount - metrics.reconciledAmount).toLocaleString()}）
+            尚餘 {metrics.unreconciledCount} 筆未對帳（差額 {formatNumber(Math.abs(metrics.totalAmount - metrics.reconciledAmount))}）
           </Text>
         </View>
       ) : null}
@@ -62,7 +63,7 @@ export default function ReconFooterBar({
         <View style={styles.metric}>
           <Text style={styles.label}>對帳金額</Text>
           <Text style={[styles.value, { color: colors.primary }]} selectable>
-            TW$ {reconciledAmount.toLocaleString()}
+            TW$ {formatNumber(reconciledAmount)}
           </Text>
         </View>
         <View style={styles.divider} />

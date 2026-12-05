@@ -1,4 +1,5 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
+import { formatInteger } from '../../utils/format';
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -59,14 +60,14 @@ function resolveColor(key: CashflowSankeyColorKey, colors: AppColors, isDark: bo
 }
 
 function money(value: number): string {
-  return `$${Math.round(value).toLocaleString()}`;
+  return `$${formatInteger(value)}`;
 }
 
 function compact(value: number): string {
   const abs = Math.abs(value);
   if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}m`;
   if (abs >= 10_000) return `${Math.round(abs / 1000)}k`;
-  return Math.round(abs).toLocaleString();
+  return formatInteger(abs);
 }
 
 function linkPath(

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import { Text, View } from 'react-native';
 import { useAppTheme } from '../../context/ThemeContext';
 import { StockRealizedTrade } from '../../services/portfolioService';
@@ -72,10 +73,10 @@ function RealizedTableRow({
           primary={isDividend
             ? `$${dps}`
             : `$${trade.costPrice.toFixed(2)}→$${trade.salePrice.toFixed(2)}`}
-          secondary={isDividend ? `每股 × ${trade.shares.toLocaleString()}` : undefined}
+          secondary={isDividend ? `每股 × ${formatDecimal(trade.shares)}` : undefined}
           wide
         />
-        <TableDataCell styles={styles} primary={trade.shares.toLocaleString()} />
+        <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />
         <TableDataCell
           styles={styles}
           primary={trade.account}
@@ -104,10 +105,10 @@ function RealizedTableRow({
         primary={isDividend
           ? `$${dps}`
           : `$${trade.costPrice.toFixed(2)}→$${trade.salePrice.toFixed(2)}`}
-        secondary={isDividend ? `每股 × ${trade.shares.toLocaleString()}` : undefined}
+        secondary={isDividend ? `每股 × ${formatDecimal(trade.shares)}` : undefined}
         wide
       />
-      <TableDataCell styles={styles} primary={trade.shares.toLocaleString()} />
+      <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />
       <TableDataCell
         styles={styles}
         primary={trade.account}

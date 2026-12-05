@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback } from 'react';
-import { View, Text, Pressable, StyleSheet, Dimensions } from 'react-native';
+import { formatInteger } from '../utils/format';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { RawRecord } from '../types';
 import { transformRecordsForExport, filterAndSortRecords } from '../services/financeService';
 import { TransformedRecord } from '../types';
@@ -9,8 +10,6 @@ import { hapticSelection } from '../utils/haptics';
 import { convertAmountToTwd } from '../services/core/parsing';
 import { parseFormattedDate } from '../utils/dateUtils';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
-const CELL_SIZE = Math.floor((SCREEN_WIDTH - 32 - 6) / 7); // 16px padding each side, 6 gaps
 
 interface MonthlyCalendarProps {
     records: RawRecord[];
@@ -172,7 +171,7 @@ export default function MonthlyCalendar({ records, accountFilter, currentMonthSt
                             </View>
                             {expense > 0 ? (
                                 <Text style={styles.expenseText} numberOfLines={1} selectable>
-                                    ${Math.round(expense).toLocaleString()}
+                                    ${formatInteger(expense)}
                                 </Text>
                             ) : null}
                         </Pressable>

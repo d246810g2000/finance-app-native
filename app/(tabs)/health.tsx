@@ -11,6 +11,7 @@ import { LineChartBicolor } from 'react-native-gifted-charts';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useAppTheme } from '../../context/ThemeContext';
+import { formatInteger } from '../../utils/format';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { useIdleReady } from '../../hooks/useIdleReady';
 import AppPressable from '../../components/ui/AppPressable';
@@ -64,7 +65,7 @@ const SCORE_PARTS = [
 
 function money(value: number): string {
     const sign = value < 0 ? '-' : '';
-    return `${sign}$${Math.abs(Math.round(value)).toLocaleString()}`;
+    return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 function pct(value: number | null, digits = 1): string {
@@ -588,12 +589,12 @@ export default function HealthScreen() {
                                     <QualityTile
                                         icon="swap-horizontal-outline"
                                         label="代墊未回收"
-                                        value={`$${Math.abs(advance.outstanding).toLocaleString()}`}
+                                        value={`$${formatInteger(Math.abs(advance.outstanding))}`}
                                         valueColor={advance.outstanding > 0 ? colors.yellow : colors.textMuted}
                                         hint={
                                             advance.outstanding >= 0
-                                                ? `已墊 $${advance.paidTotal.toLocaleString()} · 收回 $${advance.recoveredTotal.toLocaleString()}${advance.oldestOutstandingDays !== null ? ` · 最久 ${advance.oldestOutstandingDays} 天` : ''}`
-                                                : `收回比墊出多 $${Math.abs(advance.outstanding).toLocaleString()}`
+                                                ? `已墊 $${formatInteger(advance.paidTotal)} · 收回 $${formatInteger(advance.recoveredTotal)}${advance.oldestOutstandingDays !== null ? ` · 最久 ${advance.oldestOutstandingDays} 天` : ''}`
+                                                : `收回比墊出多 $${formatInteger(Math.abs(advance.outstanding))}`
                                         }
                                         onPress={openAdvanceDrilldown}
                                         colors={colors}
@@ -653,7 +654,7 @@ export default function HealthScreen() {
                                     value={`${dataQuality.untagged.count} 筆`}
                                     valueColor={dataQuality.untagged.count > 0 ? colors.yellow : colors.green}
                                     hint={dataQuality.untagged.count > 0
-                                        ? `$${Math.round(dataQuality.untagged.amountTwd).toLocaleString()} · 佔支出 ${pct(dataQuality.untagged.share * 100, 0)} · 點開看是哪幾類`
+                                        ? `$${formatInteger(dataQuality.untagged.amountTwd)} · 佔支出 ${pct(dataQuality.untagged.share * 100, 0)} · 點開看是哪幾類`
                                         : '支出都已標專案'}
                                     onPress={dataQuality.untagged.count > 0 ? () => setUntaggedVisible(true) : undefined}
                                     colors={colors}

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import { Text, View } from 'react-native';
 import { useAppTheme } from '../../context/ThemeContext';
 import { StockTrade, StockOwnership } from '../../services/stockTradeService';
@@ -66,7 +67,7 @@ function TradeTableRow({
     return (
       <View style={styles.tableRow}>
         <TableDataCell styles={styles} primary={priceText} />
-        <TableDataCell styles={styles} primary={trade.shares.toLocaleString()} />
+        <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />
         <TableDataCell
           styles={styles}
           primary={formatTableMoney(trade.amount, !isBuy)}
@@ -95,7 +96,7 @@ function TradeTableRow({
         primary={formatTableMoney(trade.amount, !isBuy)}
         primaryColor={colors.onSurface}
       />
-      <TableDataCell styles={styles} primary={trade.shares.toLocaleString()} />
+      <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />
       <TableDataCell styles={styles} primary={priceText} wide />
       <TableDataCell styles={styles} primary={OWNERSHIP_LABELS[trade.ownership]} />
     </View>

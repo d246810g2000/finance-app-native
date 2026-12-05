@@ -6,6 +6,7 @@ import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import AppPressable from '../ui/AppPressable';
+import { formatNumber } from '../../utils/format';
 
 interface BudgetProgressCardProps {
     status: BudgetStatus;
@@ -79,7 +80,7 @@ export const BudgetProgressCard = memo(function BudgetProgressCard({ status, onE
                         </Text>
                     </View>
                     <Text style={[styles.remainingValue, remaining < 0 && styles.negative]} selectable>
-                        ${Math.abs(remaining).toLocaleString()}
+                        ${formatNumber(Math.abs(remaining))}
                     </Text>
                 </View>
 
@@ -94,11 +95,11 @@ export const BudgetProgressCard = memo(function BudgetProgressCard({ status, onE
 
                 <View style={styles.bottomRow}>
                     <Text style={styles.metaText} selectable>
-                        ${spent.toLocaleString()} / ${rule.monthlyLimit.toLocaleString()}
+                        ${formatNumber(spent)} / ${formatNumber(rule.monthlyLimit)}
                     </Text>
                     {dailySafeSpend !== undefined && remaining > 0 && (
                         <Text style={[styles.metaText, { color: palette.badgeText }]} selectable>
-                            日均 ${dailySafeSpend.toLocaleString()}
+                            日均 ${formatNumber(dailySafeSpend)}
                         </Text>
                     )}
                 </View>
@@ -118,7 +119,7 @@ export const OtherExpensesCard = memo(function OtherExpensesCard({ amount, onCli
             pressedStyle={styles.cardPressed}
             haptic="selection"
             accessibilityRole="button"
-            accessibilityLabel={`其他未歸類支出 ${amount.toLocaleString()} 元`}
+            accessibilityLabel={`其他未歸類支出 ${formatNumber(amount)} 元`}
         >
             <View style={[styles.accentStrip, styles.otherStrip]} />
             <View style={styles.cardContent}>
@@ -127,7 +128,7 @@ export const OtherExpensesCard = memo(function OtherExpensesCard({ amount, onCli
                     <Text style={styles.otherBadge}>未設定</Text>
                 </View>
                 <View style={styles.bottomRow}>
-                    <Text style={styles.metaText}>${amount.toLocaleString()}</Text>
+                    <Text style={styles.metaText}>${formatNumber(amount)}</Text>
                 </View>
             </View>
         </AppPressable>

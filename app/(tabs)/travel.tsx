@@ -6,6 +6,7 @@ import { useIsFocused } from 'expo-router/react-navigation';
 import { useFinanceRecords } from '../../context/FinanceContext';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { AppColors, CATEGORY_COLORS, RADIUS } from '../../theme';
+import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
@@ -35,10 +36,10 @@ const TravelProjectCard = memo(function TravelProjectCard({
         <AccentListCard
             onPress={() => onPress(item)}
             title={displayName}
-            amount={`$${item.totalExpense.toLocaleString()}`}
+            amount={`$${formatNumber(item.totalExpense)}`}
             meta={[
                 { icon: 'calendar-outline', text: `${item.durationDays} 天` },
-                { icon: 'cafe-outline', text: `日均 $${item.dailyAvg.toLocaleString()}` },
+                { icon: 'cafe-outline', text: `日均 $${formatNumber(item.dailyAvg)}` },
                 { icon: 'documents-outline', text: `${item.records.length} 筆` },
             ]}
             accessibilityLabel={`旅遊 ${displayName}，總花費 ${item.totalExpense} 元`}
@@ -63,7 +64,7 @@ const TravelProjectCard = memo(function TravelProjectCard({
                     <View key={cat.category} style={styles.topCatItem}>
                         <View style={[styles.topCatDot, { backgroundColor: CATEGORY_COLORS[idx % CATEGORY_COLORS.length] }]} />
                         <Text style={styles.topCatName}>{cat.category}</Text>
-                        <Text style={styles.topCatAmount} selectable>${cat.amount.toLocaleString()}</Text>
+                        <Text style={styles.topCatAmount} selectable>${formatNumber(cat.amount)}</Text>
                     </View>
                 ))}
             </View>
@@ -78,6 +79,12 @@ export default function TravelScreen() {
     const router = useRouter();
     const isFocused = useIsFocused();
     const [sortKey, setSortKey] = useState<SortKey>('date_desc');
+    const handleSortChange = useCallback(
+        (key: string, direction: 'asc' | 'desc') => {
+            setSortKey(`${key}_${direction}` as SortKey);
+        },
+        [],
+    );
     const [yearFilter, setYearFilter] = useState<number | null>(null);
 
     const [startDate, setStartDate] = useState(() => startOfYear());
@@ -157,8 +164,8 @@ export default function TravelScreen() {
         <View style={styles.listHeaderWrapper}>
             <CompactSummaryBar
                 items={[
-                    { label: '總旅費', value: `$${totalTravelExpense.toLocaleString()}` },
-                    { label: '平均', value: `$${travelProjects.length > 0 ? Math.round(totalTravelExpense / travelProjects.length).toLocaleString() : '0'}` },
+                    { label: '總旅費', value: `$${formatNumber(totalTravelExpense)}` },
+                    { label: '平均', value: `$${travelProjects.length > 0 ? formatNumber(totalTravelExpense / travelProjects.length) : '0'}` },
                 ]}
             />
 
@@ -172,7 +179,7 @@ export default function TravelScreen() {
                         >
                             <Text style={styles.yearLabel}>全部</Text>
                             <Text style={styles.yearAmount}>
-                                ${yearRanks.reduce((s, y) => s + y.totalExpense, 0).toLocaleString()}
+                                ${formatNumber(yearRanks.reduce((sum, y) => sum + y.totalExpense, 0))}
                             </Text>
                             <Text style={styles.yearMeta}>{allProjects.length} 趟</Text>
                         </Pressable>
@@ -183,7 +190,7 @@ export default function TravelScreen() {
                                 onPress={() => setYearFilter(y.year === yearFilter ? null : y.year)}
                             >
                                 <Text style={styles.yearLabel}>{y.year}</Text>
-                                <Text style={styles.yearAmount}>${y.totalExpense.toLocaleString()}</Text>
+                                <Text style={styles.yearAmount}>${formatNumber(y.totalExpense)}</Text>
                                 <Text style={styles.yearMeta}>{y.tripCount} 趟</Text>
                             </Pressable>
                         ))}
@@ -202,7 +209,7 @@ export default function TravelScreen() {
                     ]}
                     activeKey={sortKey.replace(/_(asc|desc)$/, '')}
                     direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
-                    onChange={(key, direction) => setSortKey(`${key}_${direction}` as SortKey)}
+                    onChange={handleSortChange}
                 />
             </View>
         </View>
@@ -233,8 +240,6 @@ export default function TravelScreen() {
                     />
                 }
                 contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
-                // @ts-ignore
-                estimatedItemSize={210}
             />
         </View>
     );

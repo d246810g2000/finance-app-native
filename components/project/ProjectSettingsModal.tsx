@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { formatNumber } from '../../utils/format';
 import { View, Text, StyleSheet, Modal, Pressable, ScrollView, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -207,7 +208,7 @@ export default function ProjectSettingsModal({
                                                     <View style={styles.rowTextCol}>
                                                         <Text style={styles.rowLabel}>{l.name}</Text>
                                                         <Text style={styles.rowMeta}>
-                                                            {l.monthSpan} 個月 · ${l.totalExpense.toLocaleString()}
+                                                            {l.monthSpan} 個月 · ${formatNumber(l.totalExpense)}
                                                         </Text>
                                                     </View>
                                                     <Switch

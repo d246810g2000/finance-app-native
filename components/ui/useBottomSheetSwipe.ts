@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef } from 'react';
-import { Dimensions } from 'react-native';
+import { useWindowDimensions } from 'react-native';
 import { Gesture } from 'react-native-gesture-handler';
 import {
     runOnJS,
@@ -10,7 +10,6 @@ import {
     type SharedValue,
 } from 'react-native-reanimated';
 
-const SCREEN_HEIGHT = Dimensions.get('window').height;
 const DISMISS_DISTANCE = 96;
 const DISMISS_VELOCITY = 850;
 
@@ -22,19 +21,20 @@ interface BottomSheetSwipeOptions {
 function useDismissActions(
     translateY: SharedValue<number>,
     onCloseRef: React.MutableRefObject<() => void>,
+    screenHeightRef: React.MutableRefObject<number>,
 ) {
     const close = useCallback(() => {
         onCloseRef.current();
     }, [onCloseRef]);
 
     const dismissSheet = useCallback(() => {
-        translateY.value = withTiming(SCREEN_HEIGHT, { duration: 220 }, (finished) => {
+        translateY.value = withTiming(screenHeightRef.current, { duration: 220 }, (finished) => {
             if (finished) {
                 // 維持在螢幕外關閉，避免重置 translateY 造成彈窗閃回原位
                 runOnJS(close)();
             }
         });
-    }, [close, translateY]);
+    }, [close, screenHeightRef, translateY]);
 
     const snapBack = useCallback(() => {
         translateY.value = withSpring(0, { damping: 20, stiffness: 220 });
@@ -60,14 +60,18 @@ export function useBottomSheetSwipe(
     const onCloseRef = useRef(onClose);
     onCloseRef.current = onClose;
 
+    const { height: windowHeight } = useWindowDimensions();
+    const screenHeightRef = useRef(windowHeight);
+    screenHeightRef.current = windowHeight;
+
     const disableSheetSwipe = !!options.disableSheetSwipe;
-    const { dismissSheet, snapBack } = useDismissActions(translateY, onCloseRef);
+    const { dismissSheet, snapBack } = useDismissActions(translateY, onCloseRef, screenHeightRef);
 
     useEffect(() => {
         if (visible) {
             isAtTop.value = true;
             // 自訂進場：從底部滑入，避免與 Modal animationType 衝突
-            translateY.value = SCREEN_HEIGHT;
+            translateY.value = screenHeightRef.current;
             translateY.value = withTiming(0, { duration: 280 });
         }
     }, [visible, isAtTop, translateY]);
@@ -123,8 +127,13 @@ export function useBottomSheetSwipe(
         transform: [{ translateY: translateY.value }],
     }));
 
+    // 只記錄「是否在頂部」的布林狀態：捲動時不每 frame 寫入 shared value，
+    // 只有跨越門檻時才同步一次（仍走 JS→UI，但頻率從 ~60/s 降到近 0）。
     const handleScroll = useCallback((event: { nativeEvent: { contentOffset: { y: number } } }) => {
-        isAtTop.value = event.nativeEvent.contentOffset.y <= 2;
+        const nextIsAtTop = event.nativeEvent.contentOffset.y <= 2;
+        if (isAtTop.value !== nextIsAtTop) {
+            isAtTop.value = nextIsAtTop;
+        }
     }, [isAtTop]);
 
     return {

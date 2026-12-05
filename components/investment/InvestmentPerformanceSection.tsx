@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -23,7 +24,7 @@ function formatDate(value: string): string {
 
 function formatMoney(value: number, signed = false): string {
   const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.round(Math.abs(value)).toLocaleString()}`;
+  return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 function formatPercent(value: number, signed = false): string {
@@ -70,8 +71,8 @@ const PerformanceRow = React.memo(function PerformanceRow({
         </Text>
         <Text style={styles.meta} numberOfLines={1}>
           {available
-            ? `${row.shares.toLocaleString()} 股 · $${row.baselinePrice?.toFixed(2)} → $${row.currentPrice?.toFixed(2)}`
-            : `${row.shares.toLocaleString()} 股 · 缺歷史收盤價`}
+            ? `${formatDecimal(row.shares)} 股 · $${row.baselinePrice?.toFixed(2)} → $${row.currentPrice?.toFixed(2)}`
+            : `${formatDecimal(row.shares)} 股 · 缺歷史收盤價`}
         </Text>
         {available && row.baselineDate && row.currentDate ? (
           <Text style={styles.dateRange} numberOfLines={1}>

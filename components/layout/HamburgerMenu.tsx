@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView, Dimensions, type ColorValue } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, ScrollView, useWindowDimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -13,8 +13,7 @@ import CreditCardManagementModal from '../reconciliation/CreditCardManagementMod
 import AccountMappingModal from '../account/AccountMappingModal';
 import { MOTION_DURATION } from '../ui/motion';
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-const MENU_WIDTH = Math.min(SCREEN_WIDTH * 0.8, 320);
+const MENU_MAX_WIDTH = 320;
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -73,10 +72,12 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
     const actualVisible = visible !== undefined ? visible : propVisible;
     const actualOnClose = onClose || (() => setMenuVisible(false));
 
-    const styles = useMemo(() => createStyles(colors), [colors]);
+    const { width: windowWidth } = useWindowDimensions();
+    const menuWidth = Math.min(windowWidth * 0.8, MENU_MAX_WIDTH);
+    const styles = useMemo(() => createStyles(colors, menuWidth), [colors, menuWidth]);
     const edgeH = Math.max(insets.left, SCREEN_EDGE_MIN);
 
-    const slideX = useSharedValue(-MENU_WIDTH);
+    const slideX = useSharedValue(-menuWidth);
     const backdropOpacity = useSharedValue(0);
     const shouldOpenSettingsAfterClose = useRef(false);
     const shouldOpenCreditCardsAfterClose = useRef(false);
@@ -149,7 +150,7 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
         } else {
             if (!hasOpenedOnce) return;
             setIsAnimating(true);
-            slideX.value = withTiming(-MENU_WIDTH, { duration: MOTION_DURATION.fast }, (finished) => {
+            slideX.value = withTiming(-menuWidth, { duration: MOTION_DURATION.fast }, (finished) => {
                 if (finished) runOnJS(handleAnimationEnd)();
             });
             backdropOpacity.value = withTiming(0, { duration: MOTION_DURATION.fast });
@@ -399,7 +400,7 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
     );
 }
 
-const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
+const createStyles = (colors: ReturnType<typeof useAppTheme>['colors'], menuWidth: number) =>
     StyleSheet.create({
         overlay: {
             flex: 1,
@@ -413,12 +414,12 @@ const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) =>
             left: 0,
             top: 0,
             bottom: 0,
-            width: MENU_WIDTH,
+            width: menuWidth,
             elevation: 8,
         },
         drawerBody: {
             flex: 1,
-            width: MENU_WIDTH,
+            width: menuWidth,
             backgroundColor: colors.surface,
         },
         menuScroll: {

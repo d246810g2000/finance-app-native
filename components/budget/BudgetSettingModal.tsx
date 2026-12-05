@@ -1,5 +1,6 @@
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { formatNumber } from '../../utils/format';
 import { View, Text, StyleSheet, Modal, Pressable, TextInput, Alert, ScrollView } from 'react-native';
 import { RawRecord } from '../../types';
 import { getCategoryAverage } from '../../services/financeService';
@@ -123,7 +124,7 @@ const BudgetSettingModal: React.FC<BudgetSettingModalProps> = ({
                                 accessibilityLabel="套用智慧建議金額"
                             >
                                 <Text style={styles.suggestionText}>
-                                    智慧建議 (3個月平均): <Text style={{ fontWeight: 'bold', fontVariant: ['tabular-nums'] }}>${suggestion.toLocaleString()}</Text> - 點此套用
+                                    智慧建議 (3個月平均): <Text style={{ fontWeight: 'bold', fontVariant: ['tabular-nums'] }}>${formatNumber(suggestion)}</Text> - 點此套用
                                 </Text>
                             </Pressable>
                         )}

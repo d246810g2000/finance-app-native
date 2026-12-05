@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { formatInteger } from '../../utils/format';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -59,7 +60,7 @@ export default function UntaggedReviewSheet({
                         <View style={styles.summary}>
                             <Text style={styles.summaryValue}>{totalCount} 筆</Text>
                             <Text style={styles.summaryMeta}>
-                                ${Math.round(totalAmountTwd).toLocaleString()} · 佔支出 {(share * 100).toFixed(0)}%
+                                ${formatInteger(totalAmountTwd)} · 佔支出 {(share * 100).toFixed(0)}%
                             </Text>
                         </View>
 
@@ -75,7 +76,7 @@ export default function UntaggedReviewSheet({
                                 <View style={styles.groupText}>
                                     <Text style={styles.groupLabel} numberOfLines={1}>{group.label}</Text>
                                     <Text style={styles.groupMeta}>
-                                        {group.count} 筆 · ${Math.round(group.amountTwd).toLocaleString()}
+                                        {group.count} 筆 · ${formatInteger(group.amountTwd)}
                                     </Text>
                                 </View>
                                 <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />

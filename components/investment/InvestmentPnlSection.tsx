@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PieChart } from 'react-native-gifted-charts';
@@ -23,7 +24,7 @@ type SortDirection = 'asc' | 'desc';
 
 function formatMoney(value: number, signed = false): string {
   const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.round(Math.abs(value)).toLocaleString()}`;
+  return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 function formatPercent(value: number, signed = false): string {
@@ -49,7 +50,7 @@ function sortValue(row: InvestmentPnlRow, key: SortKey): number | string {
 function formatQuotePrice(value?: number): string {
   if (value === undefined) return '—';
   const absolute = Math.abs(value);
-  if (absolute >= 1000) return Math.round(value).toLocaleString();
+  if (absolute >= 1000) return formatInteger(value);
   if (absolute >= 100) return value.toFixed(1);
   if (absolute >= 10) return value.toFixed(2);
   return value.toFixed(3);
@@ -171,7 +172,7 @@ const PnlTableRow = React.memo(function PnlTableRow({
       </View>
       <View style={styles.tableCell}>
         <View style={styles.tableCellInner}>
-          <Text style={styles.tableValue} numberOfLines={1}>{row.shares.toLocaleString()}</Text>
+          <Text style={styles.tableValue} numberOfLines={1}>{formatDecimal(row.shares)}</Text>
         </View>
       </View>
       <View style={styles.tableCell}>

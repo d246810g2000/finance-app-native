@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { formatInteger } from '../../utils/format';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -15,7 +16,7 @@ const DEFAULT_MY_BID = 1_000;
 
 function formatMoney(value: number, signed = false): string {
   const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.round(Math.abs(value)).toLocaleString()}`;
+  return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 export default function HuiQianSection({ records = [] }: { records?: RawRecord[] }) {
@@ -146,7 +147,7 @@ export default function HuiQianSection({ records = [] }: { records?: RawRecord[]
             onPress={() => { bidEdited.current = true; setBidText(String(value)); }}
             style={[styles.quickBid, bid === value && styles.quickBidActive]}
           >
-            {value.toLocaleString()}
+            {formatInteger(value)}
           </Text>
         ))}
         <Text onPress={() => { bidEdited.current = false; unknownBidEdited.current = false; setBidText(String(DEFAULT_MY_BID)); setUnknownBidText(String(defaultAssumedBid)); }} style={styles.resetButton}>重設</Text>

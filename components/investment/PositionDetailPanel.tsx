@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import { StyleSheet, Text, View } from 'react-native';
 import { StockPosition, StockRealizedTrade } from '../../services/portfolioService';
 import { StockOwnership, StockTrade } from '../../services/stockTradeService';
@@ -55,7 +56,7 @@ export function buildPositionDetailFromHolding(
 
 function formatMoney(value: number, signed = false): string {
   const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.round(Math.abs(value)).toLocaleString()}`;
+  return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 function formatPercent(value: number, signed = false): string {
@@ -109,7 +110,7 @@ export default function PositionDetailPanel({
         <View style={styles.metricsGrid}>
           <View style={styles.metricCell}>
             <Text style={styles.metricLabel}>股數</Text>
-            <Text style={styles.metricValue}>{position.shares.toLocaleString()}</Text>
+            <Text style={styles.metricValue}>{formatDecimal(position.shares)}</Text>
           </View>
           <View style={styles.metricCell}>
             <Text style={styles.metricLabel}>均價</Text>

@@ -17,6 +17,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFinanceRecords, useFinanceSettings } from '../context/FinanceContext';
 import { useFinanceUI } from '../context/FinanceUIContext';
 import { parseFormattedDate, zeroPadDate } from '../utils/dateUtils';
+import { formatNumber } from '../utils/format';
 import { EXCHANGE_RATES } from '../constants';
 import { getSettingsForCard } from '../services/creditCardSettingsService';
 import type { AccountInvestmentSummary } from '../viewModels/accountInvestmentViewModel';
@@ -96,7 +97,7 @@ const AccountRecordRow = memo(function AccountRecordRow({
         <Pressable
             onPress={() => onPress(item)}
             accessibilityRole="button"
-            accessibilityLabel={`${categoryDisplay}，金額 ${amount.toLocaleString()}`}
+            accessibilityLabel={`${categoryDisplay}，金額 ${formatNumber(amount)}`}
         >
             <View style={styles.recordRow}>
                 <View style={[styles.iconContainer, { backgroundColor: isIncome ? colors.greenLight : colors.yellowLight }]}>
@@ -109,9 +110,9 @@ const AccountRecordRow = memo(function AccountRecordRow({
                 <View style={styles.recordRight}>
                     <View style={styles.amountBalanceRow}>
                         <Text style={[styles.recordAmount, { color: isIncome ? colors.green : colors.red }]} selectable>
-                            {isIncome ? 'TW$ ' : 'TW$ -'}{amount.toLocaleString()}
+                            {isIncome ? 'TW$ ' : 'TW$ -'}{formatNumber(amount)}
                         </Text>
-                        <Text style={styles.recordBalance}> » {item.runningBalance.toLocaleString()}</Text>
+                        <Text style={styles.recordBalance}> » {formatNumber(item.runningBalance)}</Text>
                     </View>
                     {targetAccountText ? (
                         <Text style={[styles.recordTarget, { color: colors.textSecondary }]} numberOfLines={1}>
@@ -322,8 +323,8 @@ export default function AccountDetailModal({
                                             {investmentSummary
                                                 ? investmentSummary.marketValue === undefined
                                                     ? '待估值'
-                                                    : `TW$ ${investmentSummary.marketValue.toLocaleString()}`
-                                                : `TW$ ${totalBalance.toLocaleString()}`}
+                                                    : `TW$ ${formatNumber(investmentSummary.marketValue)}`
+                                                : `TW$ ${formatNumber(totalBalance)}`}
                                         </Text>
                                     </View>
                                 </View>
@@ -351,7 +352,7 @@ export default function AccountDetailModal({
                                             <View style={styles.investmentMetric}>
                                                 <Text style={styles.investmentMetricLabel}>持倉成本</Text>
                                                 <Text style={styles.investmentMetricValue} selectable>
-                                                    ${investmentSummary.holdingCost.toLocaleString()}
+                                                    ${formatNumber(investmentSummary.holdingCost)}
                                                 </Text>
                                             </View>
                                             <View style={styles.investmentMetric}>
@@ -359,7 +360,7 @@ export default function AccountDetailModal({
                                                 <Text style={styles.investmentMetricValue} selectable>
                                                     {investmentSummary.marketValue === undefined
                                                         ? '待估值'
-                                                        : `$${investmentSummary.marketValue.toLocaleString()}`}
+                                                        : `$${formatNumber(investmentSummary.marketValue)}`}
                                                 </Text>
                                             </View>
                                         </View>
@@ -372,7 +373,7 @@ export default function AccountDetailModal({
                                             }]} selectable>
                                                 {investmentSummary.unrealizedPnl === undefined
                                                     ? '—'
-                                                    : `${investmentSummary.unrealizedPnl >= 0 ? '+' : '-'}$${Math.abs(investmentSummary.unrealizedPnl).toLocaleString()}`}
+                                                    : `${investmentSummary.unrealizedPnl >= 0 ? '+' : '-'}$${formatNumber(Math.abs(investmentSummary.unrealizedPnl))}`}
                                                 {investmentSummary.unrealizedPnlPercent !== undefined
                                                     ? `  ${investmentSummary.unrealizedPnlPercent >= 0 ? '+' : ''}${investmentSummary.unrealizedPnlPercent.toFixed(2)}%`
                                                     : ''}
@@ -459,8 +460,6 @@ export default function AccountDetailModal({
                             contentContainerStyle={LIST_CONTENT_STYLE}
                             onScroll={swipe.handleScroll}
                             scrollEventThrottle={swipe.scrollEventThrottle}
-                            // @ts-expect-error FlashList v2 estimatedItemSize
-                            estimatedItemSize={72}
                             ItemSeparatorComponent={renderSeparator}
                             ListEmptyComponent={
                                 <View style={styles.emptyView}>
@@ -484,7 +483,7 @@ export default function AccountDetailModal({
                                             </View>
                                             <Text style={styles.detailTitle}>{tr?.['商家'] || tr?.['名稱'] || (tr?.['主類別'] === '轉帳' ? '' : '未命名')}</Text>
                                             <Text style={[styles.detailAmount, tr && tr['金額'] >= 0 ? { color: colors.green } : { color: colors.red }]}>
-                                                {tr?.['金額']?.toLocaleString()}
+                                                {tr ? formatNumber(tr['金額']) : ''}
                                             </Text>
                                         </View>
                                         <ScrollView style={styles.detailBody} contentContainerStyle={{ paddingBottom: 20 }}>

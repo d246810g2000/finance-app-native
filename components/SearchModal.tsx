@@ -1,6 +1,6 @@
 
-import React, { useState, useMemo, useRef, useEffect } from 'react';
-import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Pressable, Dimensions } from 'react-native';
+import React, { useState, useMemo, useEffect } from 'react';
+import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Pressable, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS } from 'react-native-reanimated';
@@ -9,6 +9,7 @@ import { useFinanceRecords, buildSearchMetadata, type SearchFilters } from '../c
 import { useFinanceUI } from '../context/FinanceUIContext';
 import { AppColors, RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../theme';
 import HeaderMenuButton from './layout/HeaderMenuButton';
+import { DrumDatePicker } from './search/DrumDatePicker';
 import { MOTION_DURATION } from './ui/motion';
 
 interface SearchModalProps {
@@ -17,83 +18,11 @@ interface SearchModalProps {
     onApply: (filters: SearchFilters) => void;
 }
 
-const { width: SCREEN_WIDTH } = Dimensions.get('window');
-
-// Custom Wheel/Drum Picker Component
-function DrumDatePicker({ initialDate, onConfirm, onCancel, colors, styles }: any) {
-    const years = useMemo(() => {
-        const currentYear = new Date().getFullYear();
-        return Array.from({ length: 11 }, (_, i) => currentYear - 5 + i);
-    }, []);
-    const months = Array.from({ length: 12 }, (_, i) => i + 1);
-    const [selectedYear, setSelectedYear] = useState(initialDate.getFullYear());
-    const [selectedMonth, setSelectedMonth] = useState(initialDate.getMonth() + 1);
-    const [selectedDay, setSelectedDay] = useState(initialDate.getDate());
-
-    const daysInMonth = useMemo(() => new Date(selectedYear, selectedMonth, 0).getDate(), [selectedYear, selectedMonth]);
-    const days = Array.from({ length: daysInMonth }, (_, i) => i + 1);
-
-    const ITEM_HEIGHT = 44;
-
-    const Wheel = ({ data, selectedValue, onValueChange }: any) => {
-        const scrollRef = useRef<ScrollView>(null);
-
-        useEffect(() => {
-            const index = data.indexOf(selectedValue);
-            if (index !== -1) {
-                setTimeout(() => scrollRef.current?.scrollTo({ y: index * ITEM_HEIGHT, animated: false }), 50);
-            }
-        }, []);
-
-        return (
-            <View style={{ flex: 1, height: ITEM_HEIGHT * 3, overflow: 'hidden' }}>
-                <View style={[styles.wheelSelectionLine, { top: ITEM_HEIGHT, backgroundColor: colors.divider }]} />
-                <View style={[styles.wheelSelectionLine, { top: ITEM_HEIGHT * 2, backgroundColor: colors.divider }]} />
-                <ScrollView
-                    ref={scrollRef}
-                    showsVerticalScrollIndicator={false}
-                    snapToInterval={ITEM_HEIGHT}
-                    decelerationRate="fast"
-                    onMomentumScrollEnd={(e) => {
-                        const index = Math.round(e.nativeEvent.contentOffset.y / ITEM_HEIGHT);
-                        if (data[index] !== undefined) onValueChange(data[index]);
-                    }}
-                    contentContainerStyle={{ paddingVertical: ITEM_HEIGHT }}
-                >
-                    {data.map((item: any) => (
-                        <View key={item} style={{ height: ITEM_HEIGHT, justifyContent: 'center', alignItems: 'center' }}>
-                            <Text style={[styles.wheelText, selectedValue === item && styles.wheelTextActive, { color: selectedValue === item ? colors.textPrimary : colors.textMuted }]}>
-                                {item}
-                            </Text>
-                        </View>
-                    ))}
-                </ScrollView>
-            </View>
-        );
-    };
-
-    return (
-        <View style={styles.drumContainer}>
-            <View style={styles.drumPickerRow}>
-                <Wheel data={years} selectedValue={selectedYear} onValueChange={setSelectedYear} />
-                <Wheel data={months} selectedValue={selectedMonth} onValueChange={setSelectedMonth} />
-                <Wheel data={days} selectedValue={selectedDay} onValueChange={setSelectedDay} />
-            </View>
-            <View style={styles.drumFooter}>
-                <Pressable onPress={onCancel} style={({ pressed }) => [styles.drumButton, pressed && { opacity: 0.7 }]}>
-                    <Text style={styles.drumCancelText}>取消</Text>
-                </Pressable>
-                <Pressable onPress={() => onConfirm(new Date(selectedYear, selectedMonth - 1, selectedDay))} style={({ pressed }) => [styles.drumButton, pressed && { opacity: 0.7 }]}>
-                    <Text style={styles.drumConfirmText}>確定</Text>
-                </Pressable>
-            </View>
-        </View>
-    );
-}
 
 export default function SearchModal({ visible, onClose, onApply }: SearchModalProps) {
     const { colors, typography } = useAppTheme();
     const insets = useSafeAreaInsets();
+    const { width: screenWidth } = useWindowDimensions();
     const { records } = useFinanceRecords();
     const { searchFilters } = useFinanceUI();
     const metadata = useMemo(
@@ -103,7 +32,7 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
     const edgeH = Math.max(insets.left, insets.right, SCREEN_EDGE_MIN);
     const styles = useMemo(() => createStyles(colors, typography, edgeH), [colors, typography, edgeH]);
 
-    const slideX = useSharedValue(-SCREEN_WIDTH);
+    const slideX = useSharedValue(-screenWidth);
     const backdropOpacity = useSharedValue(0);
     const [isRendering, setIsRendering] = useState(false);
 
@@ -122,12 +51,12 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
             backdropOpacity.value = withTiming(1, { duration: MOTION_DURATION.normal });
             // No JS callback needed on open; keep isRendering true while visible.
         } else {
-            slideX.value = withTiming(-SCREEN_WIDTH, { duration: MOTION_DURATION.fast }, (finished) => {
+            slideX.value = withTiming(-screenWidth, { duration: MOTION_DURATION.fast }, (finished) => {
                 if (finished) runOnJS(setIsRendering)(false);
             });
             backdropOpacity.value = withTiming(0, { duration: MOTION_DURATION.normal });
         }
-    }, [visible]);
+    }, [visible, screenWidth]);
 
     const handleClose = () => {
         onClose();
@@ -374,8 +303,6 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
                                             setPickerType(null);
                                         }}
                                         onCancel={() => setPickerType(null)}
-                                        colors={colors}
-                                        styles={styles}
                                     />
                                 ) : (
                                     <ScrollView style={styles.pickerList}>
@@ -582,16 +509,6 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
         borderBottomColor: colors.outlineVariant,
     },
     pickerItemText: { fontSize: 16, color: colors.textPrimary, includeFontPadding: false },
-
-    drumContainer: { backgroundColor: colors.surfaceContainer, padding: 16 },
-    drumPickerRow: { flexDirection: 'row', alignItems: 'center', height: 132 },
-    wheelSelectionLine: { position: 'absolute', left: 0, right: 0, height: 1 },
-    wheelText: { fontSize: 18, fontWeight: '400' },
-    wheelTextActive: { fontSize: 22, fontWeight: '700' },
-    drumFooter: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 20, gap: 20 },
-    drumButton: { padding: 8, minHeight: 40, justifyContent: 'center' },
-    drumCancelText: { color: colors.textMuted, fontSize: 16 },
-    drumConfirmText: { color: colors.green, fontSize: 16, fontWeight: '700' },
 
     footer: {
         flexDirection: 'row',

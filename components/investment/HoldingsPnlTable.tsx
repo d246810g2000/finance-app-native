@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import { Text, View } from 'react-native';
 import { useAppTheme } from '../../context/ThemeContext';
 import { AppColors } from '../../theme';
@@ -66,7 +67,7 @@ function HoldingsPnlRowCells({
         primaryColor={valueColor}
         secondaryColor={row.unrealizedPnlPercent === undefined ? colors.textMuted : tablePnlColor(row.unrealizedPnlPercent, colors)}
       />
-      <TableDataCell styles={styles} primary={row.shares.toLocaleString()} />
+      <TableDataCell styles={styles} primary={formatDecimal(row.shares)} />
       <TableDataCell
         styles={styles}
         primary={formatTableMoney(row.averageCost)}

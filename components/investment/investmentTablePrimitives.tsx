@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatInteger } from '../../utils/format';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors } from '../../theme';
@@ -14,7 +15,7 @@ export type SortDirection = 'asc' | 'desc';
 
 export function formatTableMoney(value: number, signed = false): string {
   const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.round(Math.abs(value)).toLocaleString()}`;
+  return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 export function formatTablePercent(value: number, signed = false): string {
@@ -32,7 +33,7 @@ export function formatTableDate(value: string): string {
 export function formatQuotePrice(value?: number): string {
   if (value === undefined) return '—';
   const absolute = Math.abs(value);
-  if (absolute >= 1000) return Math.round(value).toLocaleString();
+  if (absolute >= 1000) return formatInteger(value);
   if (absolute >= 100) return value.toFixed(1);
   if (absolute >= 10) return value.toFixed(2);
   return value.toFixed(3);

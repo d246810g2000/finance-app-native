@@ -8,6 +8,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColors, CATEGORY_COLORS, RADIUS, withContinuousRadius } from '../theme';
 import { useAppTheme } from '../context/ThemeContext';
+import { formatInteger, formatNumber } from '../utils/format';
 import { Ionicons } from '@expo/vector-icons';
 import ModalBackdrop from './ui/ModalBackdrop';
 import SegmentedControl from './ui/SegmentedControl';
@@ -104,7 +105,7 @@ function StatsView({ records, onScroll, colors, statsStyles }: { records: Transf
                 </View>
                 <View style={[statsStyles.statCard, { backgroundColor: colors.redLight }]}>
                     <Text style={statsStyles.statLabel}>平均支出</Text>
-                    <Text style={[statsStyles.statValue, { color: colors.red }]}>${Math.round(stats.avgExp).toLocaleString()}</Text>
+                    <Text style={[statsStyles.statValue, { color: colors.red }]}>${formatInteger(stats.avgExp)}</Text>
                     <Text style={statsStyles.statSub}>每筆</Text>
                 </View>
             </View>
@@ -118,7 +119,7 @@ function StatsView({ records, onScroll, colors, statsStyles }: { records: Transf
                     </View>
                     <View style={statsStyles.maxBody}>
                         <Text style={statsStyles.maxName} numberOfLines={1}>{getRecordName(stats.maxExpRecord)}</Text>
-                        <Text style={statsStyles.maxAmount}>${stats.maxExp.toLocaleString()}</Text>
+                        <Text style={statsStyles.maxAmount}>${formatNumber(stats.maxExp)}</Text>
                     </View>
                     <Text style={statsStyles.maxDate}>{stats.maxExpRecord['日期']}</Text>
                 </View>
@@ -147,7 +148,7 @@ function StatsView({ records, onScroll, colors, statsStyles }: { records: Transf
                                     <Text style={statsStyles.catName}>{cat.name}</Text>
                                 </View>
                                 <View style={statsStyles.catRight}>
-                                    <Text style={statsStyles.catAmount}>${cat.value.toLocaleString()}</Text>
+                                    <Text style={statsStyles.catAmount}>${formatNumber(cat.value)}</Text>
                                     <Text style={statsStyles.catPct}>{pct.toFixed(1)}%</Text>
                                 </View>
                             </View>
@@ -171,7 +172,7 @@ function StatsView({ records, onScroll, colors, statsStyles }: { records: Transf
                                 <View style={statsStyles.merchantBarContainer}>
                                     <View style={[statsStyles.merchantBar, { width: `${barWidth}%` as any }]} />
                                 </View>
-                                <Text style={statsStyles.merchantAmount}>${m.value.toLocaleString()}</Text>
+                                <Text style={statsStyles.merchantAmount}>${formatNumber(m.value)}</Text>
                             </View>
                         );
                     })}
@@ -203,7 +204,7 @@ const DetailRow = memo(function DetailRow({
                 style={[styles.rowAmount, item['金額'] >= 0 ? styles.amountGreen : styles.amountRed]}
                 selectable
             >
-                {item['金額'] >= 0 ? '+' : '-'}${Math.abs(item['金額']).toLocaleString()}
+                {item['金額'] >= 0 ? '+' : '-'}${formatNumber(Math.abs(item['金額']))}
             </Text>
         </View>
     );
@@ -218,6 +219,10 @@ export default function DetailModal({ visible, title, records, onClose, subtitle
     const [viewMode, setViewMode] = useState<ViewMode>('list');
     const [sortKey, setSortKey] = useState<SortKey>('日期');
     const [sortDir, setSortDir] = useState<SortDir>('desc');
+    const handleSortChange = useCallback((key: SortKey, direction: SortDir) => {
+        setSortKey(key);
+        setSortDir(direction);
+    }, []);
 
     // FlashList 需要完整垂直滾動；僅允許從標題列下滑關閉
     const swipe = useBottomSheetSwipe(onClose, visible, { disableSheetSwipe: true });
@@ -278,14 +283,14 @@ export default function DetailModal({ visible, title, records, onClose, subtitle
                                 <Ionicons name="arrow-up-circle-outline" size={16} color={colors.green} />
                                 <Text style={[styles.summaryLabel, { color: colors.green }]}>收入</Text>
                             </View>
-                            <Text style={[styles.summaryValue, { color: colors.green }]}>${totalIncome.toLocaleString()}</Text>
+                            <Text style={[styles.summaryValue, { color: colors.green }]}>${formatNumber(totalIncome)}</Text>
                         </View>
                         <View style={[styles.summaryItem, { backgroundColor: colors.redLight, borderColor: colors.redLight }]}>
                             <View style={styles.summaryBadgeHeader}>
                                 <Ionicons name="arrow-down-circle-outline" size={16} color={colors.red} />
                                 <Text style={[styles.summaryLabel, { color: colors.red }]}>支出</Text>
                             </View>
-                            <Text style={[styles.summaryValue, { color: colors.red }]}>${totalExpense.toLocaleString()}</Text>
+                            <Text style={[styles.summaryValue, { color: colors.red }]}>${formatNumber(totalExpense)}</Text>
                         </View>
                     </View>
 
@@ -316,7 +321,7 @@ export default function DetailModal({ visible, title, records, onClose, subtitle
                                     ]}
                                     activeKey={sortKey}
                                     direction={sortDir}
-                                    onChange={(key, direction) => { setSortKey(key); setSortDir(direction); }}
+                                    onChange={handleSortChange}
                                 />
                             </View>
 
@@ -329,8 +334,6 @@ export default function DetailModal({ visible, title, records, onClose, subtitle
                                     contentContainerStyle={DETAIL_LIST_CONTENT}
                                     onScroll={swipe.handleScroll}
                                     scrollEventThrottle={swipe.scrollEventThrottle}
-                                    // @ts-expect-error FlashList v2 estimatedItemSize
-                                    estimatedItemSize={56}
                                     ListEmptyComponent={
                                         <View style={styles.emptyView}>
                                             <Text style={styles.emptyText}>無交易記錄</Text>

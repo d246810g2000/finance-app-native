@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo } from 'react';
+import { formatInteger } from '../utils/format';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Switch, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFinance } from '../context/FinanceContext';
@@ -264,7 +265,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                                 ? (syncDelete
                                     ? '依 uid 更新／新增，並刪除 CSV 中不存在的本機紀錄。'
                                     : '依 CSV 的 uid／Id 更新或新增；本機多出的紀錄會保留。')
-                                : `會清空並取代目前 ${records.length.toLocaleString()} 筆資料。`}
+                                : `會清空並取代目前 ${formatInteger(records.length)} 筆資料。`}
                         </Text>
                         {importMode === 'merge' ? (
                             <View style={styles.syncRow}>
@@ -330,7 +331,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                             <Ionicons name="checkmark-circle-outline" size={22} color={colors.green} />
                             <Text style={styles.reportTitle}>匯入完成</Text>
                         </View>
-                        <Text style={styles.reportLine}>總列數 {importReport.totalRows.toLocaleString()}　·　可分析 {importReport.importableRows.toLocaleString()}</Text>
+                        <Text style={styles.reportLine}>總列數 {formatInteger(importReport.totalRows)}　·　可分析 {formatInteger(importReport.importableRows)}</Text>
                         <Text style={styles.reportLine}>略過 SYSTEM {importReport.systemSkipped} 筆</Text>
                         <Text style={styles.reportLine}>
                             商家：欄位 {importReport.merchantFromField}　·　備註抽取 {importReport.merchantFromNotes}　·　後備 {importReport.merchantFallback}
@@ -380,7 +381,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                             <View style={styles.existingDataRow}>
                                 <Ionicons name="stats-chart-outline" size={18} color={colors.primary} />
                                 <Text style={styles.existingDataText}>
-                                    本機 {records.length.toLocaleString()} 筆紀錄
+                                    本機 {formatInteger(records.length)} 筆紀錄
                                 </Text>
                             </View>
                             <Pressable

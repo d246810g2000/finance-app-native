@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import { View, Text, ScrollView, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -16,6 +16,7 @@ export interface SortOption<T extends string> {
 }
 
 const SortChip = memo(function SortChip({
+    optionKey,
     label,
     isActive,
     isAsc,
@@ -23,12 +24,13 @@ const SortChip = memo(function SortChip({
     colors,
     onPress,
 }: {
+    optionKey: string;
     label: string;
     isActive: boolean;
     isAsc: boolean;
     styles: ReturnType<typeof createStyles>;
     colors: AppColors;
-    onPress: () => void;
+    onPress: (key: string) => void;
 }) {
     const scale = useSharedValue(1);
 
@@ -38,7 +40,7 @@ const SortChip = memo(function SortChip({
 
     return (
         <AppPressable
-            onPress={onPress}
+            onPress={() => onPress(optionKey)}
             hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
             pressScale={1}
             haptic="selection"
@@ -88,13 +90,14 @@ export default function SortChips<T extends string>({
     const { colors, typography } = useAppTheme();
     const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
 
-    const handlePress = (key: T) => {
-        if (key === activeKey) {
-            onChange(key, direction === 'asc' ? 'desc' : 'asc');
+    const handlePress = useCallback((key: string) => {
+        const nextKey = key as T;
+        if (nextKey === activeKey) {
+            onChange(nextKey, direction === 'asc' ? 'desc' : 'asc');
         } else {
-            onChange(key, 'desc');
+            onChange(nextKey, 'desc');
         }
-    };
+    }, [activeKey, direction, onChange]);
 
     const content = (
         <ScrollView
@@ -105,12 +108,13 @@ export default function SortChips<T extends string>({
             {options.map((opt) => (
                 <SortChip
                     key={opt.key}
+                    optionKey={opt.key}
                     label={opt.label}
                     isActive={opt.key === activeKey}
                     isAsc={direction === 'asc'}
                     styles={styles}
                     colors={colors}
-                    onPress={() => handlePress(opt.key)}
+                    onPress={handlePress}
                 />
             ))}
         </ScrollView>

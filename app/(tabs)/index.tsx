@@ -1,6 +1,6 @@
 
 import React, { useMemo, useState, useCallback, useEffect, memo } from 'react';
-import { View, Text, ScrollView, Dimensions, Pressable, StyleSheet, Modal, TouchableWithoutFeedback } from 'react-native';
+import { View, Text, ScrollView, Pressable, StyleSheet, Modal, TouchableWithoutFeedback, useWindowDimensions } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { BarChart, LineChartBicolor } from 'react-native-gifted-charts';
 import Animated, { FadeInDown, FadeInLeft } from 'react-native-reanimated';
@@ -13,6 +13,7 @@ import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import DateRangeSelector from '../../components/DateRangeSelector';
 import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
+import { formatInteger, formatNumber } from '../../utils/format';
 import DetailModal from '../../components/DetailModal';
 import AccountDetailModal from '../../components/AccountDetailModal';
 import SegmentedControl from '../../components/ui/SegmentedControl';
@@ -32,7 +33,6 @@ import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWra
 import { useRouter } from 'expo-router';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 
-const SCREEN_WIDTH = Dimensions.get('window').width;
 
 type AccountViewType = 'all' | 'personal' | 'shared';
 
@@ -56,7 +56,7 @@ const SummaryCard = memo(function SummaryCard({ title, value, previousValue, isP
         if (isPositive) changeColor = colors.green;
         else if (isNegative) changeColor = colors.red;
     }
-    const displayValue = isPercentage ? `${value.toFixed(1)}%` : `$${Math.round(value).toLocaleString()}`;
+    const displayValue = isPercentage ? `${value.toFixed(1)}%` : `$${formatInteger(value)}`;
     const arrow = isPositive ? '↑' : isNegative ? '↓' : '−';
     const iconMap: Record<string, React.ComponentProps<typeof Ionicons>['name']> = {
         '資產': 'wallet-outline', '收入': 'arrow-up-circle-outline', '支出': 'arrow-down-circle-outline',
@@ -302,14 +302,14 @@ const AccountRow = memo(function AccountRow({
             onPress={() => onPress(account.name)}
             style={({ pressed }) => [styles.accountRow, pressed && styles.accountRowPressed]}
             accessibilityRole="button"
-            accessibilityLabel={`${account.name}，餘額 ${Math.abs(account.balance).toLocaleString()} 元`}
+            accessibilityLabel={`${account.name}，餘額 ${formatNumber(Math.abs(account.balance))} 元`}
         >
             <View style={styles.accountNameWrap}>
                 <Text style={styles.accountName} numberOfLines={1}>{account.name}</Text>
             </View>
             <View style={styles.accountAmountWrap}>
                 <Text style={[styles.accountAmount, { color: account.balance >= 0 ? colors.green : colors.red }]}> 
-                    {account.balance < 0 ? '-' : ''}{Math.abs(account.balance).toLocaleString()}
+                    {account.balance < 0 ? '-' : ''}{formatNumber(Math.abs(account.balance))}
                 </Text>
             </View>
         </Pressable>
@@ -317,6 +317,7 @@ const AccountRow = memo(function AccountRow({
 });
 
 const AccountSubGroupCard = memo(function AccountSubGroupCard({
+    subId,
     sub,
     accentColor,
     isExpanded,
@@ -325,6 +326,7 @@ const AccountSubGroupCard = memo(function AccountSubGroupCard({
     onToggle,
     onAccountPress,
 }: {
+    subId: string;
     sub: AccountSubGroupData;
     accentColor: string;
     isExpanded: boolean;
@@ -333,7 +335,6 @@ const AccountSubGroupCard = memo(function AccountSubGroupCard({
     onToggle: (subId: string) => void;
     onAccountPress: (name: string) => void;
 }) {
-    const subId = sub.name;
     return (
         <View style={[styles.subGroupCard, SHADOWS.sm]}>
             <View style={[styles.accentStrip, { backgroundColor: accentColor }]} />
@@ -342,7 +343,7 @@ const AccountSubGroupCard = memo(function AccountSubGroupCard({
                 android_ripple={{ color: colors.statePressed, borderless: false }}
                 style={({ pressed }) => [pressed && styles.subGroupHeaderPressed]}
                 accessibilityRole="button"
-                accessibilityLabel={`${sub.name}，合計 ${Math.abs(sub.totalBalance).toLocaleString()} 元，${isExpanded ? '收起' : '展開'}帳戶`}
+                accessibilityLabel={`${subId}，合計 ${formatNumber(Math.abs(sub.totalBalance))} 元，${isExpanded ? '收起' : '展開'}帳戶`}
                 accessibilityState={{ expanded: isExpanded }}
             >
                 <View style={styles.subGroupHeader}>
@@ -352,7 +353,7 @@ const AccountSubGroupCard = memo(function AccountSubGroupCard({
                         </View>
                         <View style={styles.subGroupNameWrap}>
                             <Text style={[styles.subGroupName, { color: accentColor }]} numberOfLines={1}>
-                                {sub.name}
+                                {subId}
                             </Text>
                             {!isExpanded && (
                                 <Text style={styles.subGroupPreview} numberOfLines={1}>
@@ -363,7 +364,7 @@ const AccountSubGroupCard = memo(function AccountSubGroupCard({
                     </View>
                     <View style={styles.amountAlignRight}>
                         <Text style={[styles.subGroupAmount, { color: accentColor }]}>
-                            {sub.totalBalance >= 0 ? '' : '⊖ '}{Math.abs(sub.totalBalance).toLocaleString()}
+                            {sub.totalBalance >= 0 ? '' : '⊖ '}{formatNumber(Math.abs(sub.totalBalance))}
                         </Text>
                     </View>
                 </View>
@@ -425,7 +426,7 @@ const AccountGroupCard = memo(function AccountGroupCard({
                     android_ripple={{ color: colors.statePressed, borderless: false, radius: 200 }}
                     style={({ pressed }) => [pressed && styles.groupCardPressed]}
                     accessibilityRole="button"
-                    accessibilityLabel={`${group.category}，合計 ${Math.abs(group.totalBalance).toLocaleString()} 元，${group.isCollapsed ? '展開' : '收起'}分類`}
+                    accessibilityLabel={`${group.category}，合計 ${formatNumber(Math.abs(group.totalBalance))} 元，${group.isCollapsed ? '展開' : '收起'}分類`}
                     accessibilityState={{ expanded: !group.isCollapsed }}
                 >
                     <View style={styles.groupCardInner}>
@@ -458,7 +459,7 @@ const AccountGroupCard = memo(function AccountGroupCard({
                         </View>
                         <View style={styles.amountAlignRight}>
                             <Text style={styles.groupAmount}>
-                                {group.totalBalance >= 0 ? '' : '⊖ '}{Math.abs(group.totalBalance).toLocaleString()}
+                                {group.totalBalance >= 0 ? '' : '⊖ '}{formatNumber(Math.abs(group.totalBalance))}
                             </Text>
                         </View>
                     </View>
@@ -473,7 +474,8 @@ const AccountGroupCard = memo(function AccountGroupCard({
                         return (
                             <AccountSubGroupCard
                                 key={subId}
-                                sub={{ ...sub, name: subId }}
+                                subId={subId}
+                                sub={sub}
                                 accentColor={accentColor}
                                 isExpanded={isSubExpanded}
                                 colors={colors}
@@ -490,6 +492,7 @@ const AccountGroupCard = memo(function AccountGroupCard({
 });
 
 export default function DashboardScreen() {
+    const { width: windowWidth } = useWindowDimensions();
     const { records, recordIndex } = useFinanceRecords();
     const { budgetConfig } = useFinanceSettings();
     const { colors, typography, assetClassColors } = useAppTheme();
@@ -701,7 +704,7 @@ export default function DashboardScreen() {
                     startDate={startDate}
                     endDate={endDate}
                     onDateChange={handleDateChange}
-                    subLabel={`淨存額 $${(periodSummary.totalIncome - periodSummary.totalExpense).toLocaleString()}`}
+                    subLabel={`淨存額 $${formatNumber(periodSummary.totalIncome - periodSummary.totalExpense)}`}
                 />
             </PageChrome>
 
@@ -855,27 +858,27 @@ export default function DashboardScreen() {
                                     <Text style={[typography.bodySm, styles.projectionDesc, { color: colors.textSecondary }]}>
                                         起點是目前總餘額，成長用近 12 期<Text style={{ fontWeight: '700' }}>實際淨流</Text>
                                         {' '}
-                                        <Text style={{ fontWeight: '700', color: wealthProjection.monthlyCash >= 0 ? colors.green : colors.red }}>${Math.round(wealthProjection.monthlyCash).toLocaleString()}</Text>
+                                        <Text style={{ fontWeight: '700', color: wealthProjection.monthlyCash >= 0 ? colors.green : colors.red }}>${formatInteger(wealthProjection.monthlyCash)}</Text>
                                         ／月 推算（含家庭總額）：
                                     </Text>
 
                                     <View style={[styles.projectionGrid, SHADOWS.sm]}>
                                         <View style={styles.projectionCol}>
                                             <Text style={styles.projectionLabel}>半年後</Text>
-                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + wealthProjection.monthlyCash * 6).toLocaleString()}</Text>
+                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${formatInteger(periodSummary.totalBalance + wealthProjection.monthlyCash * 6)}</Text>
                                         </View>
                                         <View style={styles.projectionCol}>
                                             <Text style={styles.projectionLabel}>一年後</Text>
-                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + wealthProjection.monthlyCash * 12).toLocaleString()}</Text>
+                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${formatInteger(periodSummary.totalBalance + wealthProjection.monthlyCash * 12)}</Text>
                                         </View>
                                         <View style={styles.projectionColLast}>
                                             <Text style={styles.projectionLabel}>五年後</Text>
-                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${Math.round(periodSummary.totalBalance + wealthProjection.monthlyCash * 60).toLocaleString()}</Text>
+                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${formatInteger(periodSummary.totalBalance + wealthProjection.monthlyCash * 60)}</Text>
                                         </View>
                                     </View>
 
                                     <Text style={[typography.bodySm, styles.projectionFoot, { color: colors.textMuted }]}>
-                                        個人份額口徑：${Math.round(wealthProjection.monthlyShare).toLocaleString()}／月（共同專案與投資已折半，僅供對照）
+                                        個人份額口徑：${formatInteger(wealthProjection.monthlyShare)}／月（共同專案與投資已折半，僅供對照）
                                     </Text>
                                 </View>
                             ) : null}
@@ -945,7 +948,7 @@ export default function DashboardScreen() {
                                                 rulesColor={colors.divider}
                                                 yAxisThickness={0}
                                                 xAxisThickness={0}
-                                                width={SCREEN_WIDTH - 60}
+                                                width={windowWidth - 60}
                                                 height={160}
                                                 yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
                                                 xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 10 }}
@@ -960,23 +963,23 @@ export default function DashboardScreen() {
                                     <View style={styles.periodCardHeader}>
                                         <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>{data.monthLabel}</Text>
                                         <Text style={{ ...typography.h3, color: colors.textPrimary }}>
-                                            ${Math.round(data.endBalance).toLocaleString()}
+                                            ${formatInteger(data.endBalance)}
                                         </Text>
                                     </View>
 
                                     <View style={styles.statRow}>
                                         <Text style={styles.statLabel}>總收入</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${Math.round(data.income).toLocaleString()}</Text>
+                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.income)}</Text>
                                     </View>
                                     <View style={styles.statRow}>
                                         <Text style={styles.statLabel}>總支出</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${Math.round(data.expense).toLocaleString()}</Text>
+                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.expense)}</Text>
                                     </View>
                                     <View style={styles.statDivider} />
                                     <View style={[styles.statRow, { marginBottom: 0 }]}>
                                         <Text style={styles.statLabel}>淨變化</Text>
                                         <Text style={{ color: data.net >= 0 ? colors.green : colors.red, fontWeight: '700' }}>
-                                            {data.net >= 0 ? '+' : '-'}${Math.abs(Math.round(data.net)).toLocaleString()}
+                                            {data.net >= 0 ? '+' : '-'}${formatInteger(Math.abs(data.net))}
                                         </Text>
                                     </View>
                                 </View>
@@ -1048,7 +1051,7 @@ export default function DashboardScreen() {
                                                 rulesColor={colors.divider}
                                                 yAxisThickness={0}
                                                 xAxisThickness={0}
-                                                width={SCREEN_WIDTH - 60}
+                                                width={windowWidth - 60}
                                                 height={160}
                                                 yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
                                             />
@@ -1071,17 +1074,17 @@ export default function DashboardScreen() {
 
                                     <View style={styles.statRow}>
                                         <Text style={styles.statLabel}>總收入</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${Math.round(data.income).toLocaleString()}</Text>
+                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.income)}</Text>
                                     </View>
                                     <View style={styles.statRow}>
                                         <Text style={styles.statLabel}>總支出</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${Math.round(data.expense).toLocaleString()}</Text>
+                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.expense)}</Text>
                                     </View>
                                     <View style={styles.statDivider} />
                                     <View style={[styles.statRow, { marginBottom: 0 }]}>
                                         <Text style={styles.statLabel}>淨存額</Text>
                                         <Text style={{ color: data.net >= 0 ? colors.green : colors.red, fontWeight: '700' }}>
-                                            {data.net >= 0 ? '+' : '-'}${Math.abs(Math.round(data.net)).toLocaleString()}
+                                            {data.net >= 0 ? '+' : '-'}${formatInteger(Math.abs(data.net))}
                                         </Text>
                                     </View>
                                 </View>

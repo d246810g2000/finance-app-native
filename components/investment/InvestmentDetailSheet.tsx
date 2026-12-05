@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo } from 'react';
+import React, { memo, useCallback, useMemo } from 'react';
 import {
   Modal,
   Pressable,
@@ -12,6 +12,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
+import { formatDecimal, formatInteger } from '../../utils/format';
 import ModalBackdrop from '../ui/ModalBackdrop';
 import SheetHeader from '../ui/SheetHeader';
 import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
@@ -54,7 +55,7 @@ function formatDate(value: string): string {
 
 function formatMoney(value: number, signed = false): string {
   const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${Math.round(Math.abs(value)).toLocaleString()}`;
+  return `${sign}$${formatInteger(Math.abs(value))}`;
 }
 
 function formatPercent(value: number, signed = false): string {
@@ -66,7 +67,7 @@ function pnlColor(value: number, colors: AppColors): string {
   return value >= 0 ? colors.red : colors.green;
 }
 
-function MoverListItem({
+const MoverListItem = memo(function MoverListItem({
   item,
   colors,
   styles,
@@ -83,7 +84,7 @@ function MoverListItem({
           {item.symbol ? ` ${item.symbol}` : ''}
         </Text>
         <Text style={styles.rowMeta}>
-          {item.previousClose.toFixed(2)} → {item.currentClose.toFixed(2)} · {item.shares.toLocaleString()} 股
+          {item.previousClose.toFixed(2)} → {item.currentClose.toFixed(2)} · {formatDecimal(item.shares)} 股
         </Text>
       </View>
       <Text style={[styles.rowValue, { color: pnlColor(item.change, colors) }]} selectable>
@@ -93,9 +94,9 @@ function MoverListItem({
       </Text>
     </View>
   );
-}
+});
 
-function PositionListItem({
+const PositionListItem = memo(function PositionListItem({
   item,
   colors,
   styles,
@@ -112,16 +113,15 @@ function PositionListItem({
           {item.symbol ? ` ${item.symbol}` : ''}
         </Text>
         <Text style={styles.rowMeta}>
-          {item.shares.toLocaleString()} 股 · 成本 ${item.averageCost.toFixed(2)} · {item.account}
+          {formatDecimal(item.shares)} 股 · 成本 ${item.averageCost.toFixed(2)} · {item.account}
         </Text>
       </View>
       <Text style={[styles.rowValue, { color: colors.yellow }]}>缺收盤價</Text>
     </View>
   );
-}
+});
 
-
-function TradeListItem({
+const TradeListItem = memo(function TradeListItem({
   item,
   colors,
   styles,
@@ -146,7 +146,7 @@ function TradeListItem({
           {formatDate(item.date)}
         </Text>
         <Text style={styles.rowMeta}>
-          {item.shares.toLocaleString()} 股 · {priceLabel} · {item.ownership === 'shared' ? '共享' : '個人'}
+          {formatDecimal(item.shares)} 股 · {priceLabel} · {item.ownership === 'shared' ? '共享' : '個人'}
         </Text>
       </View>
       <Text style={[styles.rowValue, { color: isBuy ? colors.red : colors.green }]}>
@@ -154,7 +154,7 @@ function TradeListItem({
       </Text>
     </View>
   );
-}
+});
 
 export default function InvestmentDetailSheet({
   visible,
@@ -172,7 +172,7 @@ export default function InvestmentDetailSheet({
       const price = content.position.latestPrice !== undefined
         ? formatQuotePrice(content.position.latestPrice)
         : '缺收盤價';
-      return `${price} · ${content.position.shares.toLocaleString()} 股`;
+      return `${price} · ${formatDecimal(content.position.shares)} 股`;
     }
     if (content.kind === 'monthTrades') {
       return `${content.trades.length} 筆交易`;
@@ -249,10 +249,9 @@ export default function InvestmentDetailSheet({
                 data={listData}
                 renderItem={renderItem}
                 keyExtractor={keyExtractor}
+                getItemType={() => content.kind}
                 onScroll={swipe.handleScroll}
                 scrollEventThrottle={swipe.scrollEventThrottle}
-                // @ts-expect-error FlashList v2 estimatedItemSize
-                estimatedItemSize={68}
                 contentContainerStyle={styles.listContent}
                 ListEmptyComponent={(
                   <Text style={styles.emptyText}>沒有可顯示的項目</Text>
