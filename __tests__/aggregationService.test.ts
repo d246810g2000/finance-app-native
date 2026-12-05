@@ -121,4 +121,16 @@ describe('aggregationService', () => {
     expect(result.periodSummary).toEqual({ totalBalance: 0, totalIncome: 0, totalExpense: 0 });
     expect(result.dailyTrend).toEqual([]);
   });
+
+  it('keeps 資產 totalBalance when period end is after the last snapshot day', () => {
+    // 本月尚未結束時，區間末日（月底）會晚於 today / 最後一筆交易日；
+    // 帳戶明細用累計餘額，資產卡若只查當日快照就會變成 0。
+    const records = [income('20260115', '50000')];
+    const start = new Date(2026, 0, 1);
+    const end = new Date(2099, 11, 31);
+    const result = processAndAggregateRecords(records, start, end, ['現金'], []);
+
+    expect(result.aggregatedSummary['現金']?.balance).toBe(50000);
+    expect(result.periodSummary.totalBalance).toBe(50000);
+  });
 });

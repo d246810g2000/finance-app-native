@@ -287,6 +287,11 @@ export const processAndAggregateRecords = (rawRecords: RawRecord[], chartStartDa
   const chartEndDateKey = getIsoDateKey(chartEndDate);
   if (fullDailyBalanceSnapshots.has(chartEndDateKey)) {
     periodSummary.totalBalance = Math.round(Object.values(fullDailyBalanceSnapshots.get(chartEndDateKey)!).reduce((s: number, v: number) => s + v, 0));
+  } else {
+    // Fallback: same cumulative balances used by 帳戶明細.
+    periodSummary.totalBalance = Math.round(
+      Object.values(finalAccountsSummary).reduce((sum, account) => sum + account.balance, 0),
+    );
   }
 
   const recordsInCurrentChartPeriod = filterAndSortRecords(rawRecords, chartStartDate, chartEndDate);
