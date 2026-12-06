@@ -316,16 +316,25 @@ export const calculateBudgetStatus = (
   const pendingItems: { name: string; amount: number; day: number }[] = [];
   const daysInTargetMonth = new Date(targetYear, targetMonthIndex + 1, 0).getDate();
 
+  // 歷史月份只能看「目標月底以前」的紀錄，避免未來金額改寫過去待繳估算
+  const monthEndTs = new Date(targetYear, targetMonthIndex + 1, 0, 23, 59, 59, 999).getTime();
+
   fixedProjectsInConfig.forEach(project => {
     if (paidFixedProjects.has(project)) return;
 
     const projectRecords = recordIndex?.byProject.get(project);
     const lastRecord = projectRecords
-      ? projectRecords.reduce((latest, candidate) => (
-        (candidate.dateTs || 0) > (latest?.dateTs || 0) ? candidate : latest
-      ), projectRecords[0])?.raw
+      ? projectRecords
+        .filter((candidate) => (candidate.dateTs || 0) <= monthEndTs)
+        .reduce((latest, candidate) => (
+          (candidate.dateTs || 0) > (latest?.dateTs || 0) ? candidate : latest
+        ), undefined as (typeof projectRecords)[number] | undefined)?.raw
       : records
-        .filter(r => r['專案'] === project)
+        .filter((r) => {
+          if (r['專案'] !== project) return false;
+          const ts = getRawRecordDate(r)?.getTime() || 0;
+          return ts > 0 && ts <= monthEndTs;
+        })
         .sort((a, b) => {
           const dateA = getRawRecordDate(a)?.getTime() || 0;
           const dateB = getRawRecordDate(b)?.getTime() || 0;

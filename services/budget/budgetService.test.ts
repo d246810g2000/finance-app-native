@@ -124,6 +124,49 @@ describe('budgetService - calculation logic', () => {
     expect(result.nextFixedExpense?.date).toBe('03/20');
   });
 
+  test('nextFixedExpense for historical month ignores later amount changes', () => {
+    // 2 月繳 12k；8 月改為 15k。查看 3 月（尚未繳）不得取用 8 月金額。
+    const records: RawRecord[] = [
+      {
+        '日期': '20260215',
+        '分類': '居家生活',
+        '專案': '住家支出',
+        '金額': '12000',
+        '付款(轉出)': 'Cash',
+        '收款(轉入)': '',
+        'Periodic': '1|20250615|20260615|null|2|1',
+      } as any,
+      {
+        '日期': '20260815',
+        '分類': '居家生活',
+        '專案': '住家支出',
+        '金額': '15000',
+        '付款(轉出)': 'Cash',
+        '收款(轉入)': '',
+        'Periodic': '1|20250615|20260615|null|2|1',
+      } as any,
+    ];
+
+    const march = calculateBudgetStatus(
+      records,
+      mockBudgets,
+      new Date(2026, 2, 1),
+      mockConfig,
+    );
+    expect(march.nextFixedExpense?.name).toBe('住家支出');
+    expect(march.nextFixedExpense?.amount).toBe(12000);
+
+    // 9 月尚未繳：最近一筆 ≤ 8 月底應為 15k
+    const september = calculateBudgetStatus(
+      records,
+      mockBudgets,
+      new Date(2026, 8, 1),
+      mockConfig,
+    );
+    expect(september.nextFixedExpense?.name).toBe('住家支出');
+    expect(september.nextFixedExpense?.amount).toBe(15000);
+  });
+
   test('rounds each expense and skips 其他/代付', () => {
     const records: RawRecord[] = [
       {

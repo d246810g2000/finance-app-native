@@ -18,7 +18,7 @@
 | 投資 Investment | 可見 Tab | 底部「投資」 | 持股／損益／時間線 | [investment.md](./investment.md) |
 | 明細 Records | 隱藏 Tab | 漢堡 → 明細 | 日／週／月瀏覽；搜尋可過濾 | [records.md](./records.md) |
 | 商家 Merchant | 隱藏 Tab | 漢堡 → 商家消費 | 商家／品項排行 | [merchant.md](./merchant.md) |
-| 匯入 Upload | 隱藏 Tab | 漢堡 → 匯入 | CSV 合併成功 | [upload.md](./upload.md) |
+| 匯入 Upload | 隱藏 Tab | 漢堡 → 匯入 | CSV 完整快照同步成功 | [upload.md](./upload.md) |
 | AI 助手 | 隱藏 Tab | 漢堡 → 助手 | 只依彙總、不洩漏逐筆 | [assistant.md](./assistant.md) |
 | 搜尋 Search | Modal | 漢堡 → 搜尋 | 條件後進明細 | [search.md](./search.md) |
 | 設定 Settings | Modal | 漢堡 → 設定 | 主題／通知等 | [settings.md](./settings.md) |

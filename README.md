@@ -204,9 +204,9 @@ cd android && ./gradlew assembleRelease
 
 ### 匯入
 
-- 預設 **合併更新**（依 `uid`／`Id`）；可選 **完全取代**
-- 合併可開「同步刪除 CSV 沒有的紀錄」
-- 匯入後顯示報告：略過 SYSTEM、商家抽取來源、未對應帳戶、未支援匯率幣別、合併增刪統計
+- **完整快照同步**：每次以整份 AndroMoney CSV 為真相（依 `uid`／`Id` 新增／更新／刪除）
+- 缺 UID 或重複 UID 會中止同步；本機對帳狀態（`isReconciled`）永遠保留
+- 同步後顯示報告：SYSTEM 不納入財務分析、商家抽取來源、未對應帳戶、未支援匯率幣別、差分統計
 - 本機驗證：將匯出檔放在 **本機** `data/AndroMoney.csv`（已 gitignore，勿提交），執行 `npm run test:csv`
 
 ### 匯出（回 AndroMoney App）

@@ -189,9 +189,9 @@ export const parseCsvData = (csvText: string): RawRecord[] => {
       rowObject['分類'] = rowObject['主類別'];
     }
 
-    // Prefer AndroMoney uid / Id as stable keys for incremental import
+    // 完整快照同步要求穩定 UID；缺 UID 不發明隨機 id（由 validateSnapshotRecords 擋下）
     const stableId = String(rowObject['uid'] || rowObject['Id'] || rowObject['id'] || '').trim();
-    rowObject.id = stableId || (`gen_${Math.random().toString(36).slice(2, 11)}${Date.now().toString(36)}`);
+    if (stableId) rowObject.id = stableId;
     return rowObject as unknown as RawRecord;
   });
 
@@ -289,23 +289,98 @@ export const analyzeImport = (
   };
 };
 
+/** AndroMoney 來源欄（比對內容差異時忽略本機 isReconciled） */
+const ANDRO_MONEY_COMPARE_FIELDS = [
+  'Id',
+  'uid',
+  '幣別',
+  '金額',
+  '分類',
+  '主類別',
+  '子分類',
+  '日期',
+  '付款(轉出)',
+  '收款(轉入)',
+  '備註',
+  'Periodic',
+  '專案',
+  '商家(公司)',
+  '時間',
+] as const;
+
 export type UpsertResult = {
   records: RawRecord[];
   added: number;
   updated: number;
+  /** 內容未變（含保留對帳） */
+  unchanged: number;
+  /** @deprecated 同 unchanged；舊測試相容 */
   kept: number;
   removed: number;
 };
 
-/** 依穩定 id（uid/Id）合併；CSV 有的更新／新增；syncDelete 時移除 CSV 沒有的本機列。
- * 更新同 id 時保留本機對帳欄位（isReconciled），除非 incoming 明確帶入。
+export type SnapshotSyncErrorCode = 'MISSING_UID' | 'DUPLICATE_UID' | 'EMPTY';
+
+export class SnapshotSyncError extends Error {
+  readonly code: SnapshotSyncErrorCode;
+
+  constructor(code: SnapshotSyncErrorCode, message: string) {
+    super(message);
+    this.name = 'SnapshotSyncError';
+    this.code = code;
+  }
+}
+
+function fieldText(value: unknown): string {
+  if (value == null) return '';
+  return String(value);
+}
+
+/** 僅比較 AndroMoney 帳務欄；本機對帳狀態不參與 */
+export function androMoneyFieldsEqual(a: RawRecord, b: RawRecord): boolean {
+  for (const key of ANDRO_MONEY_COMPARE_FIELDS) {
+    if (fieldText(a[key]) !== fieldText(b[key])) return false;
+  }
+  return true;
+}
+
+/** 快照同步前驗證：不可缺 UID、不可重複、不可空 */
+export function validateSnapshotRecords(incoming: RawRecord[]): void {
+  if (incoming.length === 0) {
+    throw new SnapshotSyncError('EMPTY', 'CSV 沒有可同步的紀錄');
+  }
+  const seen = new Set<string>();
+  for (let i = 0; i < incoming.length; i += 1) {
+    const id = String(incoming[i].id || '').trim();
+    if (!id) {
+      throw new SnapshotSyncError(
+        'MISSING_UID',
+        `第 ${i + 1} 筆缺少穩定 UID（uid／Id），無法執行完整快照同步`,
+      );
+    }
+    if (seen.has(id)) {
+      throw new SnapshotSyncError(
+        'DUPLICATE_UID',
+        `CSV 出現重複 UID「${id}」，請修正後再同步`,
+      );
+    }
+    seen.add(id);
+  }
+}
+
+/**
+ * 完整歷史 CSV 快照同步（AndroMoney 為真相來源）。
+ * - 新 UID → 新增
+ * - 同 UID、帳務欄不同 → 更新（永遠保留本機 isReconciled）
+ * - 同 UID、內容相同 → unchanged
+ * - 本機有、CSV 無 → 刪除
  */
-export const upsertRecordsById = (
+export function syncSnapshotByUid(
   existing: RawRecord[],
   incoming: RawRecord[],
-  options: { syncDelete?: boolean } = {}
-): UpsertResult => {
-  const { syncDelete = false } = options;
+): UpsertResult {
+  validateSnapshotRecords(incoming);
+
   const map = new Map<string, RawRecord>();
   existing.forEach((r) => {
     const id = String(r.id || '').trim();
@@ -315,42 +390,55 @@ export const upsertRecordsById = (
   const incomingIds = new Set<string>();
   let added = 0;
   let updated = 0;
+  let unchanged = 0;
+
   incoming.forEach((r) => {
     const id = String(r.id || '').trim();
-    if (!id) {
-      const gen = `gen_${Math.random().toString(36).slice(2, 11)}${Date.now().toString(36)}`;
-      map.set(gen, sanitizeRawRecord({ ...r, id: gen }));
-      incomingIds.add(gen);
-      added += 1;
-      return;
-    }
     incomingIds.add(id);
     if (map.has(id)) {
       const prev = map.get(id)!;
-      const merged: RawRecord = { ...r, id };
-      // 本機對帳狀態優先：incoming 未帶時保留舊值
-      if (r.isReconciled === undefined && prev.isReconciled !== undefined) {
-        merged.isReconciled = prev.isReconciled;
+      if (androMoneyFieldsEqual(prev, r)) {
+        unchanged += 1;
+        return;
       }
-      map.set(id, sanitizeRawRecord(merged));
+      const merged: RawRecord = sanitizeRawRecord({ ...r, id });
+      // isReconciled 永遠以本機為準（Finance App 專屬欄）
+      if (prev.isReconciled !== undefined) {
+        merged.isReconciled = prev.isReconciled;
+      } else {
+        delete merged.isReconciled;
+      }
+      map.set(id, merged);
       updated += 1;
     } else {
-      map.set(id, sanitizeRawRecord({ ...r, id }));
+      const created = sanitizeRawRecord({ ...r, id });
+      delete created.isReconciled;
+      map.set(id, created);
       added += 1;
     }
   });
 
   let removed = 0;
-  if (syncDelete) {
-    for (const id of Array.from(map.keys())) {
-      if (!incomingIds.has(id)) {
-        map.delete(id);
-        removed += 1;
-      }
+  for (const id of Array.from(map.keys())) {
+    if (!incomingIds.has(id)) {
+      map.delete(id);
+      removed += 1;
     }
   }
 
-  const records = Array.from(map.values());
-  const kept = syncDelete ? 0 : Math.max(0, records.length - added - updated);
-  return { records, added, updated, kept, removed };
-};
+  return {
+    records: Array.from(map.values()),
+    added,
+    updated,
+    unchanged,
+    kept: unchanged,
+    removed,
+  };
+}
+
+/** @deprecated 改用 syncSnapshotByUid（永遠完整快照） */
+export const upsertRecordsById = (
+  existing: RawRecord[],
+  incoming: RawRecord[],
+  _options: { syncDelete?: boolean } = {},
+): UpsertResult => syncSnapshotByUid(existing, incoming);

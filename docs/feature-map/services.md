@@ -4,7 +4,7 @@
 
 | 需求 | 模組 |
 |------|------|
-| CSV 讀檔／解析／匯入／合併 | `records/csvImportService` |
+| CSV 讀檔／解析／完整快照同步 | `records/csvImportService`（`syncSnapshotByUid`） |
 | AndroMoney CSV 序列化／分享 | `records/androMoneyCsvExport` |
 | Raw → Transformed | `records/recordTransform` |
 | 稽核／同步 | `records/recordAuditService`、`records/recordSyncService` |

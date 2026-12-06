@@ -1,12 +1,14 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { formatInteger } from '../../../utils/format';
-import { View, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Switch, Platform } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceContext';
 import {
     readFileContent,
     parseCsvData,
     analyzeImport,
+    validateSnapshotRecords,
+    SnapshotSyncError,
     type ImportReport,
     type UpsertResult,
 } from '../../../services/records/csvImportService';
@@ -18,7 +20,6 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import { hapticSuccess, hapticLight } from '../../../utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountMappingModal } from '../../account';
-import { resolveImportMode, type ImportMode } from '../uploadViewModel';
 
 interface UploadSectionProps {
     onUploadSuccess?: () => void;
@@ -27,14 +28,12 @@ interface UploadSectionProps {
 export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
     const { colors, typography } = useAppTheme();
     const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
-    const { loadRecords, mergeRecords, clearRecords, records } = useFinanceRecords();
+    const { syncSnapshot, records } = useFinanceRecords();
     const { customMappings, saveCustomMappings } = useFinanceSettings();
     const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
     const [selectedFileUri, setSelectedFileUri] = useState<string | null>(null);
     const [selectedFileObj, setSelectedFileObj] = useState<any>(null);
     const [encoding, setEncoding] = useState<'utf-8' | 'big5'>('utf-8');
-    const [importMode, setImportMode] = useState<ImportMode>('merge');
-    const [syncDelete, setSyncDelete] = useState(false);
     const [loading, setLoading] = useState(false);
     const [exporting, setExporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -87,24 +86,13 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                     : (selectedFileUri || selectedFileObj);
             const csvText = await readFileContent(targetFile, encoding);
             const parsedRecords: RawRecord[] = parseCsvData(csvText);
-            if (parsedRecords.length === 0) {
-                setError('未讀取到任何記錄，請確認 CSV 格式是否正確');
-                setLoading(false);
-                return;
-            }
+            // 先驗證 UID／格式，失敗則不寫入、不刪除本機資料
+            validateSnapshotRecords(parsedRecords);
 
             const report = analyzeImport(parsedRecords, customMappings);
+            const stats = syncSnapshot(parsedRecords);
             setImportReport(report);
-
-            const mode = resolveImportMode(hasExistingData, importMode);
-            if (mode === 'merge' && hasExistingData) {
-                const stats = mergeRecords(parsedRecords, { syncDelete });
-                setMergeStats(stats);
-            } else {
-                clearRecords();
-                loadRecords(parsedRecords);
-                setMergeStats(null);
-            }
+            setMergeStats(stats);
             hapticSuccess();
 
             if (report.unmappedAccounts.length > 0) {
@@ -115,21 +103,17 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
             }
         } catch (e: any) {
             const detail = e?.message || String(e) || '未知錯誤';
-            setError(`解析失敗：${detail}`);
+            const prefix = e instanceof SnapshotSyncError ? '同步中止：' : '解析失敗：';
+            setError(`${prefix}${detail}`);
         }
         setLoading(false);
     }, [
         selectedFileUri,
         selectedFileObj,
         encoding,
-        clearRecords,
-        loadRecords,
-        mergeRecords,
+        syncSnapshot,
         onUploadSuccess,
         customMappings,
-        hasExistingData,
-        importMode,
-        syncDelete,
     ]);
 
     const handleSaveMappings = async (newMappings: CustomAccountMappings) => {
@@ -235,52 +219,11 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
 
                 {hasExistingData ? (
                     <View style={styles.encodingSection}>
-                        <Text style={styles.encodingLabel}>匯入方式</Text>
-                        <View style={styles.encodingToggle}>
-                            <Pressable
-                                style={[styles.encodingBtn, importMode === 'merge' ? styles.encodingBtnActive : null]}
-                                onPress={() => setImportMode('merge')}
-                                accessibilityRole="button"
-                                accessibilityLabel="匯入方式：合併更新"
-                                accessibilityState={{ selected: importMode === 'merge' }}
-                            >
-                                <Text style={[styles.encodingBtnText, importMode === 'merge' ? styles.encodingBtnTextActive : null]}>
-                                    合併更新
-                                </Text>
-                            </Pressable>
-                            <Pressable
-                                style={[styles.encodingBtn, importMode === 'replace' ? styles.encodingBtnActive : null]}
-                                onPress={() => setImportMode('replace')}
-                                accessibilityRole="button"
-                                accessibilityLabel="匯入方式：完全取代"
-                                accessibilityState={{ selected: importMode === 'replace' }}
-                            >
-                                <Text style={[styles.encodingBtnText, importMode === 'replace' ? styles.encodingBtnTextActive : null]}>
-                                    完全取代
-                                </Text>
-                            </Pressable>
-                        </View>
+                        <Text style={styles.encodingLabel}>同步方式</Text>
                         <Text style={styles.modeHint}>
-                            {importMode === 'merge'
-                                ? (syncDelete
-                                    ? '依 uid 更新／新增，並刪除 CSV 中不存在的本機紀錄。'
-                                    : '依 CSV 的 uid／Id 更新或新增；本機多出的紀錄會保留。')
-                                : `會清空並取代目前 ${formatInteger(records.length)} 筆資料。`}
+                            以完整 AndroMoney CSV 為真相來源：依 UID 新增／更新／刪除，並保留本機對帳狀態。
+                            目前本機 {formatInteger(records.length)} 筆。
                         </Text>
-                        {importMode === 'merge' ? (
-                            <View style={styles.syncRow}>
-                                <View style={styles.syncTextWrap}>
-                                    <Text style={styles.syncLabel}>同步刪除 CSV 沒有的紀錄</Text>
-                                    <Text style={styles.syncHint}>適合整份匯出當真相來源時開啟</Text>
-                                </View>
-                                <Switch
-                                    value={syncDelete}
-                                    onValueChange={setSyncDelete}
-                                    trackColor={{ false: colors.border, true: colors.primary }}
-                                    thumbColor={colors.textWhite}
-                                />
-                            </View>
-                        ) : null}
                     </View>
                 ) : null}
 
@@ -295,26 +238,24 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                             onPress={handleParse}
                             disabled={!hasSelectedFile || loading}
                             accessibilityRole="button"
-                            accessibilityLabel={hasExistingData ? '匯入 CSV' : '載入所選 CSV 資料'}
+                            accessibilityLabel="同步最新 AndroMoney CSV"
                         >
                             {loading ? (
                                 <ActivityIndicator color={colors.textWhite} size="small" />
                             ) : (
                                 <View style={styles.uploadBtnContent}>
                                     <Ionicons
-                                        name={hasExistingData ? 'refresh-outline' : 'arrow-up-circle-outline'}
+                                        name={hasExistingData ? 'sync-outline' : 'arrow-up-circle-outline'}
                                         size={20}
                                         color={hasSelectedFile ? colors.textWhite : colors.textMuted}
                                     />
                                     <Text style={[styles.uploadBtnText, !hasSelectedFile && styles.uploadBtnTextDisabled]}>
-                                        {hasExistingData
-                                            ? (importMode === 'merge' ? '合併匯入 CSV' : '取代並載入 CSV')
-                                            : '載入 CSV 資料'}
+                                        同步最新 AndroMoney CSV
                                     </Text>
                                 </View>
                             )}
                         </Pressable>
-                        {!hasSelectedFile ? <Text style={styles.actionHint}>請先選擇 CSV 檔案以啟用載入</Text> : null}
+                        {!hasSelectedFile ? <Text style={styles.actionHint}>請先選擇 CSV 檔案以啟用同步</Text> : null}
                     </View>
                 )}
 
@@ -329,10 +270,10 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                     <Animated.View entering={FadeInUp.springify()} style={styles.reportCard}>
                         <View style={styles.reportHeader}>
                             <Ionicons name="checkmark-circle-outline" size={22} color={colors.green} />
-                            <Text style={styles.reportTitle}>匯入完成</Text>
+                            <Text style={styles.reportTitle}>同步完成</Text>
                         </View>
                         <Text style={styles.reportLine}>總列數 {formatInteger(importReport.totalRows)}　·　可分析 {formatInteger(importReport.importableRows)}</Text>
-                        <Text style={styles.reportLine}>略過 SYSTEM {importReport.systemSkipped} 筆</Text>
+                        <Text style={styles.reportLine}>SYSTEM {importReport.systemSkipped} 筆不納入財務分析</Text>
                         <Text style={styles.reportLine}>
                             商家：欄位 {importReport.merchantFromField}　·　備註抽取 {importReport.merchantFromNotes}　·　後備 {importReport.merchantFallback}
                         </Text>
@@ -356,8 +297,9 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                         ) : null}
                         {mergeStats ? (
                             <Text style={styles.reportLine}>
-                                合併：新增 {mergeStats.added}　·　更新 {mergeStats.updated}
-                                {mergeStats.removed > 0 ? `　·　刪除 ${mergeStats.removed}` : `　·　保留本機 ${mergeStats.kept}`}
+                                差分：新增 {mergeStats.added}　·　更新 {mergeStats.updated}
+                                {'　·　未變 '}{mergeStats.unchanged ?? mergeStats.kept}
+                                {'　·　刪除 '}{mergeStats.removed}
                             </Text>
                         ) : null}
                         {importReport.reviewHints.length > 0 ? (
@@ -513,13 +455,6 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
     encodingBtnText: { ...typography.body, fontWeight: '600', color: colors.textMuted },
     encodingBtnTextActive: { color: colors.textWhite },
     modeHint: { ...typography.bodySm, color: colors.textMuted, marginTop: 10, lineHeight: 18 },
-    syncRow: {
-        flexDirection: 'row', alignItems: 'center', marginTop: 14, paddingTop: 12,
-        borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, gap: 12,
-    },
-    syncTextWrap: { flex: 1 },
-    syncLabel: { ...typography.body, fontWeight: '700', color: colors.textPrimary },
-    syncHint: { ...typography.bodySm, color: colors.textMuted, marginTop: 2 },
     actionSection: { marginTop: 28 },
     uploadBtn: { backgroundColor: colors.primary, minHeight: 56, paddingHorizontal: 18, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
     uploadBtnDisabled: { backgroundColor: colors.surfaceContainer, shadowOpacity: 0, borderWidth: 1, borderColor: colors.outlineVariant },

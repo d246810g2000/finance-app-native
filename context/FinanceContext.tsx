@@ -34,7 +34,7 @@ import {
   loadCreditCardSettings,
   saveCreditCardSettings as saveCreditCardSettingsService,
 } from '../services/reconciliation/creditCardSettingsService';
-import { upsertRecordsById, type UpsertResult } from '../services/records/csvImportService';
+import { syncSnapshotByUid, type UpsertResult } from '../services/records/csvImportService';
 import { transformRecordsForExport } from '../services/records/recordTransform';
 import { createPersistenceQueue } from '../services/persistence/persistenceQueue';
 import { createFileSystemRecordsRepository } from '../services/persistence/recordsRepository';
@@ -69,6 +69,12 @@ export interface FinanceRecordsContextType {
   isLoading: boolean;
   persistenceError: string | null;
   loadRecords: (records: RawRecord[]) => void;
+  /**
+   * 完整歷史 CSV 快照同步：依 UID 新增／更新／刪除，永遠保留本機 isReconciled。
+   * 呼叫前應已通過 parse／validate（缺 UID／重複 UID 會丟 SnapshotSyncError）。
+   */
+  syncSnapshot: (records: RawRecord[]) => UpsertResult;
+  /** @deprecated 改用 syncSnapshot */
   mergeRecords: (records: RawRecord[], options?: { syncDelete?: boolean }) => UpsertResult;
   clearRecords: () => void;
   /**
@@ -385,15 +391,21 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
     [commitLedger, enqueueSave],
   );
 
-  const mergeRecords = useCallback(
-    (incoming: RawRecord[], options?: { syncDelete?: boolean }): UpsertResult => {
+  const syncSnapshot = useCallback(
+    (incoming: RawRecord[]): UpsertResult => {
       // 計算與 enqueue 不進 setState updater，避免 Strict Mode 雙呼叫造成重複寫入。
-      const result = upsertRecordsById(recordsRef.current, incoming, options);
+      const result = syncSnapshotByUid(recordsRef.current, incoming);
       commitLedger(result.records);
       enqueueSave(result.records, true);
       return result;
     },
     [commitLedger, enqueueSave],
+  );
+
+  const mergeRecords = useCallback(
+    (incoming: RawRecord[], _options?: { syncDelete?: boolean }): UpsertResult =>
+      syncSnapshot(incoming),
+    [syncSnapshot],
   );
 
   const clearRecords = useCallback(() => {
@@ -451,6 +463,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       isLoading,
       persistenceError,
       loadRecords,
+      syncSnapshot,
       mergeRecords,
       clearRecords,
       updateRecords,
@@ -465,6 +478,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       isLoading,
       persistenceError,
       loadRecords,
+      syncSnapshot,
       mergeRecords,
       clearRecords,
       updateRecords,

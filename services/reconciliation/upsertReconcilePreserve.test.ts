@@ -1,7 +1,7 @@
-import { upsertRecordsById } from '../records/csvImportService';
+import { syncSnapshotByUid } from '../records/csvImportService';
 import { RawRecord } from '../../types';
 
-describe('upsertRecordsById reconciliation fields', () => {
+describe('syncSnapshotByUid reconciliation ownership', () => {
   const base = {
     '時間': '12:00',
     '分類': '餐飲',
@@ -16,7 +16,7 @@ describe('upsertRecordsById reconciliation fields', () => {
     '日期': '20250710',
   };
 
-  it('preserves local isReconciled when incoming omits it', () => {
+  it('preserves local isReconciled when AndroMoney fields change', () => {
     const existing: RawRecord[] = [
       {
         ...base,
@@ -28,14 +28,14 @@ describe('upsertRecordsById reconciliation fields', () => {
       { ...base, id: 'a1', '金額': '200' } as RawRecord,
     ];
 
-    const result = upsertRecordsById(existing, incoming);
+    const result = syncSnapshotByUid(existing, incoming);
     const row = result.records.find(r => r.id === 'a1')!;
     expect(row['金額']).toBe('200');
     expect(row.isReconciled).toBe(true);
     expect(result.updated).toBe(1);
   });
 
-  it('allows incoming to override isReconciled when explicitly set', () => {
+  it('never lets CSV override local isReconciled', () => {
     const existing: RawRecord[] = [
       { ...base, id: 'a1', isReconciled: true } as RawRecord,
     ];
@@ -43,9 +43,9 @@ describe('upsertRecordsById reconciliation fields', () => {
       { ...base, id: 'a1', isReconciled: false } as RawRecord,
     ];
 
-    const result = upsertRecordsById(existing, incoming);
+    const result = syncSnapshotByUid(existing, incoming);
     const row = result.records.find(r => r.id === 'a1')!;
-    expect(row.isReconciled).toBe(false);
+    expect(row.isReconciled).toBe(true);
   });
 
   it('strips legacy postponedToPeriod on update', () => {
@@ -55,7 +55,7 @@ describe('upsertRecordsById reconciliation fields', () => {
     const incoming: RawRecord[] = [
       { ...base, id: 'a1', '金額': '120' } as RawRecord,
     ];
-    const result = upsertRecordsById(existing, incoming);
+    const result = syncSnapshotByUid(existing, incoming);
     const row = result.records.find(r => r.id === 'a1') as any;
     expect(row.isReconciled).toBe(true);
     expect(row.postponedToPeriod).toBeUndefined();

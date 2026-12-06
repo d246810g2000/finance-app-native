@@ -4,7 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData, analyzeImport, upsertRecordsById } from '../../services/records/csvImportService';
+import { parseCsvData, analyzeImport, syncSnapshotByUid } from '../../services/records/csvImportService';
 import { extractMerchantName } from '../../services/merchant/merchantParse';
 import { transformRecord } from '../../services/records/recordTransform';
 import { summarizePersonalVsSharedBurden } from '../../services/ledger/burdenService';
@@ -120,23 +120,32 @@ describeFixture('AndroMoney.csv fixture（data/AndroMoney.csv）', () => {
     expect(report.dateMax).toBeTruthy();
   });
 
-  it('uid upsert：更新既有、新增新列、保留本機多出的', () => {
+  it('snapshot sync：更新既有、新增新列、刪除 CSV 沒有的', () => {
     const existing = rows.slice(0, 20);
     const incoming = [
       { ...rows[10], '備註': 'UPDATED_BY_TEST' },
       { ...rows[20], '備註': 'NEW_OR_UPDATE' },
     ];
-    const result = upsertRecordsById(existing, incoming);
+    const result = syncSnapshotByUid(existing, incoming);
     expect(result.updated).toBeGreaterThanOrEqual(1);
-    expect(result.removed).toBe(0);
+    expect(result.removed).toBeGreaterThan(0);
     expect(result.records.find((r) => r.id === rows[10].id)?.['備註']).toBe('UPDATED_BY_TEST');
-    expect(result.records.length).toBeGreaterThanOrEqual(20);
+    expect(result.records).toHaveLength(2);
   });
 
-  it('syncDelete 會移除 CSV 沒有的本機 id', () => {
+  it('identical snapshot 再同步為 0 變動', () => {
+    const sample = rows.slice(0, 50);
+    const again = syncSnapshotByUid(sample, sample.map((r) => ({ ...r })));
+    expect(again.added).toBe(0);
+    expect(again.updated).toBe(0);
+    expect(again.removed).toBe(0);
+    expect(again.unchanged).toBe(50);
+  });
+
+  it('snapshot sync 會移除 CSV 沒有的本機 id', () => {
     const existing = rows.slice(0, 30);
     const incoming = rows.slice(10, 25);
-    const result = upsertRecordsById(existing, incoming, { syncDelete: true });
+    const result = syncSnapshotByUid(existing, incoming);
     expect(result.removed).toBeGreaterThan(0);
     const incomingIds = new Set(incoming.map((r) => r.id));
     result.records.forEach((r) => {

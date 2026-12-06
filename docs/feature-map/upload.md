@@ -8,7 +8,9 @@
 
 ## 成功條件
 - [ ] 選檔後 `analyzeImport` 報告可讀（可匯入列、需複核提示）
-- [ ] 合併保留既有 `isReconciled`
+- [ ] **完整快照同步**：依 UID 新增／更新／刪除；相同 CSV 再同步為 0 變動
+- [ ] 缺 UID／重複 UID 時中止同步，不改本機資料
+- [ ] 保留本機 `isReconciled`（CSV 不可覆蓋）
 - [ ] 不把真實 CSV 提交進 git（`data/` gitignore）
 
 ## 相關模組

@@ -1,5 +1,5 @@
 import { normalizeNoteLines, extractMerchantName } from './merchantParse';
-import { upsertRecordsById, parseCsvData } from '../records/csvImportService';
+import { syncSnapshotByUid, parseCsvData } from '../records/csvImportService';
 import { resolveExpenseSplitFactor } from '../core/attribution';
 import { RawRecord } from '../../types';
 
@@ -70,7 +70,7 @@ describe('resolveExpenseSplitFactor', () => {
   });
 });
 
-describe('parseCsvData + upsertRecordsById', () => {
+describe('parseCsvData + syncSnapshotByUid', () => {
   it('uses uid as stable id', () => {
     const csv = [
       '"meta","AndroMoney","20260101"',
@@ -96,7 +96,7 @@ describe('parseCsvData + upsertRecordsById', () => {
     expect(rows[1].id).toBe('UID-B');
   });
 
-  it('merges by id without dropping local-only rows', () => {
+  it('full snapshot removes local-only ids and updates changed rows', () => {
     const existing: RawRecord[] = [
       { id: 'A', '日期': '20260101', '分類': '餐飲食品' } as RawRecord,
       { id: 'B', '日期': '20260102', '分類': '餐飲食品' } as RawRecord,
@@ -105,26 +105,12 @@ describe('parseCsvData + upsertRecordsById', () => {
       { id: 'B', '日期': '20260102', '分類': '居家生活', '金額': '50' } as RawRecord,
       { id: 'C', '日期': '20260103', '分類': '運輸交通' } as RawRecord,
     ];
-    const result = upsertRecordsById(existing, incoming);
+    const result = syncSnapshotByUid(existing, incoming);
     expect(result.added).toBe(1);
     expect(result.updated).toBe(1);
-    expect(result.removed).toBe(0);
-    expect(result.records).toHaveLength(3);
-    expect(result.records.find((r) => r.id === 'B')?.['分類']).toBe('居家生活');
-    expect(result.records.find((r) => r.id === 'A')).toBeTruthy();
-  });
-
-  it('syncDelete drops local-only ids', () => {
-    const existing: RawRecord[] = [
-      { id: 'A', '日期': '20260101', '分類': '餐飲食品' } as RawRecord,
-      { id: 'B', '日期': '20260102', '分類': '餐飲食品' } as RawRecord,
-    ];
-    const incoming: RawRecord[] = [
-      { id: 'B', '日期': '20260102', '分類': '居家生活' } as RawRecord,
-    ];
-    const result = upsertRecordsById(existing, incoming, { syncDelete: true });
     expect(result.removed).toBe(1);
-    expect(result.records).toHaveLength(1);
-    expect(result.records[0].id).toBe('B');
+    expect(result.records).toHaveLength(2);
+    expect(result.records.find((r) => r.id === 'B')?.['分類']).toBe('居家生活');
+    expect(result.records.find((r) => r.id === 'A')).toBeUndefined();
   });
 });
