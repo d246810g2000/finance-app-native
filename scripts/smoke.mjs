@@ -52,6 +52,16 @@ const featureRoots = [
   'features/search/SearchModal.tsx',
   'features/travel/index.ts',
   'features/travel/TravelScreen.tsx',
+  'features/dashboard/index.ts',
+  'features/dashboard/DashboardScreen.tsx',
+  'features/records/index.ts',
+  'features/records/RecordsScreen.tsx',
+  'features/budget/index.ts',
+  'features/budget/BudgetScreen.tsx',
+  'features/assistant/index.ts',
+  'features/assistant/AssistantScreen.tsx',
+  'features/merchant/index.ts',
+  'features/merchant/MerchantScreen.tsx',
 ];
 
 const checks = [];
@@ -76,7 +86,7 @@ checks.push({
   id: 'feature-colocation',
   ok: missingFeatures.length === 0,
   detail: missingFeatures.length === 0
-    ? 'core feature packages present (upload/health/investment/project/reconciliation/search/travel)'
+    ? 'core feature packages present'
     : `missing: ${missingFeatures.join(', ')}`,
 });
 
@@ -86,6 +96,11 @@ const thinRoutes = [
   'app/(tabs)/investment.tsx',
   'app/(tabs)/project.tsx',
   'app/(tabs)/travel.tsx',
+  'app/(tabs)/index.tsx',
+  'app/(tabs)/records.tsx',
+  'app/(tabs)/budget.tsx',
+  'app/(tabs)/assistant.tsx',
+  'app/(tabs)/merchant.tsx',
 ];
 const thick = [];
 for (const f of thinRoutes) {

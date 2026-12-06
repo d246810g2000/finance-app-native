@@ -9,7 +9,7 @@ import { AppColors } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import SheetHandle from '../../../components/ui/SheetHandle';
-import BatchBudgetModal from '../../../components/budget/BatchBudgetModal';
+import BatchBudgetModal from '../../budget/components/BatchBudgetModal';
 import type { ProjectLifecycle } from '../../../services/projectLifecycle';
 import { isTravelProjectName, sanitizeSplitProjects } from '../../../services/projectDefinitions';
 

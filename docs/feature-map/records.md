@@ -8,5 +8,5 @@
 - [ ] 搜尋 filters 可進出；對帳標記可改
 
 ## 相關模組
-- `app/(tabs)/records.tsx`、`components/records/*`
+- `features/records/`（薄路由 `app/(tabs)/records.tsx`）
 - 搜尋：`features/search/`

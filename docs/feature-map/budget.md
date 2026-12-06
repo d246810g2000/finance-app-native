@@ -9,4 +9,5 @@
 - [ ] 設定變更經 FinanceContext／budgetService 持久化
 
 ## 相關模組
-- `services/budgetService.ts`、`components/budget/*`
+- `features/budget/`（薄路由 `app/(tabs)/budget.tsx`）
+- `services/budgetService.ts`

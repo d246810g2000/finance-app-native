@@ -9,4 +9,5 @@
 - [ ] token 過大時 `minimal` profile 重試
 
 ## 相關模組
-- `services/ai/*`、`app/(tabs)/assistant.tsx`
+- `features/assistant/`（薄路由 `app/(tabs)/assistant.tsx`）
+- `services/ai/*`
