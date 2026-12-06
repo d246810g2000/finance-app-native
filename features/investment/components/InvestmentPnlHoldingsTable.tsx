@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { formatDecimal } from '../../utils/format';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors } from '../../theme';
-import { InvestmentPnlRow } from '../../viewModels/investmentPnlViewModel';
+import { formatDecimal } from '../../../utils/format';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors } from '../../../theme';
+import { InvestmentPnlRow } from '../../../viewModels/investmentPnlViewModel';
 import type { InvestmentPnlSortKey } from './investmentPnlTableSort';
 import {
   createInvestmentTableStyles,

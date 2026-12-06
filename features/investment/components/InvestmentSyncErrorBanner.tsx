@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 
 interface InvestmentSyncErrorBannerProps {
   errors: string[];

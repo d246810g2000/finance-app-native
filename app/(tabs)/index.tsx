@@ -3,6 +3,7 @@ import React, { useMemo, useState, useCallback, useEffect } from 'react';
 import { View, Text, ScrollView } from 'react-native';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useIdleReady } from '../../hooks/useIdleReady';
 import { useDateRange } from '../../hooks/useDateRange';
 import { useDetailModal } from '../../hooks/useDetailModal';
 import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS, ASSET_CLASSES } from '../../constants';
@@ -57,6 +58,7 @@ export default function DashboardScreen() {
     const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set(Object.keys(ASSET_CLASSES)));
     const [expandedSubGroups, setExpandedSubGroups] = useState<Record<string, boolean>>({});
     const [showRatioView, setShowRatioView] = useState(false);
+    const ratioReady = useIdleReady(showRatioView);
 
     const [isAccountSettingsVisible, setIsAccountSettingsVisible] = useState(false);
 
@@ -325,11 +327,17 @@ export default function DashboardScreen() {
                     </View>
 
                     {showRatioView ? (
+                        ratioReady ? (
                         <AccountRatioPanel
                             groups={accountTableData.groups}
                             colors={colors}
                             assetClassColors={assetClassColors}
                         />
+                        ) : (
+                            <View style={{ paddingVertical: 32, alignItems: 'center' }}>
+                                <Text style={{ color: colors.textMuted }}>載入比例圖…</Text>
+                            </View>
+                        )
                     ) : (
                         <View style={styles.accountListContainer}>
                             {visibleAccountGroups.map(group => (

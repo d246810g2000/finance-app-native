@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useMemo } from 'react';
-import { formatDate, formatMoney, formatPercent, pnlColor } from '../../utils/investmentFormat';
+import { formatDate, formatMoney, formatPercent, pnlColor } from '../../../utils/investmentFormat';
 import {
   Modal,
   Pressable,
@@ -11,23 +11,23 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { formatDecimal } from '../../utils/format';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHeader from '../ui/SheetHeader';
-import SheetHandle from '../ui/SheetHandle';
-import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
-import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { formatDecimal } from '../../../utils/format';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import SheetHeader from '../../../components/ui/SheetHeader';
+import SheetHandle from '../../../components/ui/SheetHandle';
+import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
+import { useBottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
 import PositionDetailPanel from './PositionDetailPanel';
 import { formatQuotePrice } from './investmentTablePrimitives';
 import {
   PositionMover,
   StockPosition,
   StockRealizedTrade,
-} from '../../services/portfolioService';
-import { StockTrade } from '../../services/stockTradeService';
-import { InvestmentPnlRow } from '../../viewModels/investmentPnlViewModel';
+} from '../../../services/portfolioService';
+import { StockTrade } from '../../../services/stockTradeService';
+import { InvestmentPnlRow } from '../../../viewModels/investmentPnlViewModel';
 
 export type InvestmentSheetContent =
   | { kind: 'movers'; title: string; items: PositionMover[] }

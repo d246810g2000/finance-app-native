@@ -1,13 +1,13 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import {
   StockNoteIssue,
   StockNoteIssueReason,
-} from '../../services/stockTradeService';
-import { formatDate, formatMoney } from '../../utils/investmentFormat';
+} from '../../../services/stockTradeService';
+import { formatDate, formatMoney } from '../../../utils/investmentFormat';
 
 const REASON_LABELS: Record<StockNoteIssueReason, string> = {
   missing_note: '缺整段備註',

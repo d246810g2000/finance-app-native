@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LineChart } from 'react-native-gifted-charts';
-import { AppColors, RADIUS } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import type { InvestmentAssetTimelinePoint } from '../../services/investmentTimelineService';
-import SectionHeader from '../ui/SectionHeader';
-import { formatCompactAmount, formatYearMonthShort } from '../../utils/format';
+import { AppColors, RADIUS } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import type { InvestmentAssetTimelinePoint } from '../../../services/investmentTimelineService';
+import SectionHeader from '../../../components/ui/SectionHeader';
+import { formatCompactAmount, formatYearMonthShort } from '../../../utils/format';
 
 const Y_AXIS_LABEL_WIDTH = 36;
 const CHART_SPACING = 32;

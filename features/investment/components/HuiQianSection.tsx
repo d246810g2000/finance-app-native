@@ -1,11 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { formatMoney } from '../../utils/investmentFormat';
-import { formatInteger } from '../../utils/format';
+import { formatMoney } from '../../../utils/investmentFormat';
+import { formatInteger } from '../../../utils/format';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
-import type { RawRecord } from '../../types';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
+import type { RawRecord } from '../../../types';
 
 const TOTAL_MEMBERS = 37;
 const MONTHLY_CONTRIBUTION = 10_000;

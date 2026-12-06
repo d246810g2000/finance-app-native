@@ -1,4 +1,4 @@
-import React, { useMemo, useCallback, useState, useEffect, memo } from 'react';
+import React, { useMemo, useCallback, useState, useEffect } from 'react';
 import {
     View, Text, Pressable, Modal, StyleSheet,
     TouchableWithoutFeedback, ScrollView, InteractionManager,
@@ -12,21 +12,23 @@ import SheetHandle from './ui/SheetHandle';
 import SegmentedControl from './ui/SegmentedControl';
 import { useBottomSheetSwipe } from './ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from './ui/BottomSheetGestureWrapper';
-import { RawRecord } from '../types';
 import { transformRecord } from '../services/recordTransform';
-import { initializeAccountData, filterAndSortRecords, updateAccountBalancesAndSnapshots } from '../services/aggregationService';
 import { getCategoryForAccount } from '../services/core/attribution';
 import { Ionicons } from '@expo/vector-icons';
 import { useFinanceRecords, useFinanceSettings } from '../context/FinanceContext';
 import { useFinanceUI } from '../context/FinanceUIContext';
-import { parseFormattedDate, zeroPadDate } from '../utils/dateUtils';
 import { formatNumber } from '../utils/format';
-import { convertAmountToTwd } from '../services/core/parsing';
 import { getSettingsForCard } from '../services/creditCardSettingsService';
-import type { AccountInvestmentSummary } from '../viewModels/accountInvestmentViewModel';
 import { buildAccountInvestmentSummary } from '../viewModels/accountInvestmentViewModel';
 import { loadStockPriceCache, type StockPriceCache } from '../services/stockPriceService';
 import { loadStockInfoCache, type StockInfoCache } from '../services/stockInfoService';
+import { useIdleReady } from '../hooks/useIdleReady';
+import {
+    buildAccountPeriodLedger,
+    type AccountDisplayRecord,
+} from '../viewModels/accountDetailViewModel';
+import { AccountRecordRow, AccountRecordSeparator } from './account/AccountRecordRow';
+import AccountInvestmentSummaryCard from './account/AccountInvestmentSummaryCard';
 
 interface AccountDetailModalProps {
     visible: boolean;
@@ -34,13 +36,6 @@ interface AccountDetailModalProps {
     onClose: () => void;
     onOpenInvestment?: (accountName: string) => void;
 }
-
-type AccountDisplayRecord = RawRecord & {
-    isIncome: boolean;
-    displayAmount: number;
-    runningBalance: number;
-    index: number;
-};
 
 const EMPTY_ACCOUNT_DATA = {
     displayRecords: [] as AccountDisplayRecord[],
@@ -53,85 +48,6 @@ const PERIOD_OPTIONS: { value: 'year' | 'month'; label: string }[] = [
     { value: 'year', label: '年' },
     { value: 'month', label: '月' },
 ];
-
-const AccountRecordSeparator = memo(function AccountRecordSeparator({
-    color,
-}: {
-    color: string;
-}) {
-    return <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: color, marginHorizontal: 20 }} />;
-});
-
-type AccountRowProps = {
-    item: AccountDisplayRecord;
-    accountName: string;
-    colors: AppColors;
-    styles: ReturnType<typeof createStyles>;
-    onPress: (item: AccountDisplayRecord) => void;
-};
-
-const AccountRecordRow = memo(function AccountRecordRow({
-    item,
-    accountName,
-    colors,
-    styles,
-    onPress,
-}: AccountRowProps) {
-    const isIncome = item.isIncome;
-    const amount = item.displayAmount;
-
-    let targetAccountText = '';
-    const rawCategory = item['分類'] || item['主類別'];
-    if (rawCategory === '轉帳') {
-        if (isIncome) {
-            targetAccountText = `${item['付款(轉出)']} >> ${accountName} `;
-        } else {
-            targetAccountText = `${accountName} >> ${item['收款(轉入)']} `;
-        }
-    } else {
-        targetAccountText = accountName;
-    }
-
-    const category = item['分類'] || item['主類別'] || '';
-    const subCategory = item['子分類'] || item['子類別'] ? ` - ${item['子分類'] || item['子類別']} ` : '';
-    const categoryDisplay = `${category}${subCategory} `;
-    const note = item['商家'] || item['備註'] ? ` ${item['商家'] || item['備註']} ` : '';
-    const dateStr = item['日期'] ? zeroPadDate(item['日期'].toString()) : '';
-    const formattedDateObj = parseFormattedDate(item['日期']?.toString() || '');
-    const outDateStr = formattedDateObj ? `${formattedDateObj.getFullYear()} -${String(formattedDateObj.getMonth() + 1).padStart(2, '0')} -${String(formattedDateObj.getDate()).padStart(2, '0')} ` : dateStr;
-    const projectStr = item['專案'] ? ` "${item['專案']}"` : '';
-
-    return (
-        <Pressable
-            onPress={() => onPress(item)}
-            accessibilityRole="button"
-            accessibilityLabel={`${categoryDisplay}，金額 ${formatNumber(amount)}`}
-        >
-            <View style={styles.recordRow}>
-                <View style={[styles.iconContainer, { backgroundColor: isIncome ? colors.greenLight : colors.yellowLight }]}>
-                    <Ionicons name={isIncome ? 'arrow-down' : 'arrow-up'} size={18} color={isIncome ? colors.green : colors.red} />
-                </View>
-                <View style={styles.recordMain}>
-                    <Text style={styles.recordTitle} numberOfLines={1}>{categoryDisplay}</Text>
-                    <Text style={styles.recordDate} numberOfLines={1}>{outDateStr}{projectStr}{note}</Text>
-                </View>
-                <View style={styles.recordRight}>
-                    <View style={styles.amountBalanceRow}>
-                        <Text style={[styles.recordAmount, { color: isIncome ? colors.green : colors.red }]} selectable>
-                            {isIncome ? 'TW$ ' : 'TW$ -'}{formatNumber(amount)}
-                        </Text>
-                        <Text style={styles.recordBalance}> » {formatNumber(item.runningBalance)}</Text>
-                    </View>
-                    {targetAccountText ? (
-                        <Text style={[styles.recordTarget, { color: colors.textSecondary }]} numberOfLines={1}>
-                            {targetAccountText}
-                        </Text>
-                    ) : null}
-                </View>
-            </View>
-        </Pressable>
-    );
-});
 
 export default function AccountDetailModal({
     visible,
@@ -147,11 +63,12 @@ export default function AccountDetailModal({
     const { openReconciliation } = useFinanceUI();
     const [viewMode, setViewMode] = useState<'year' | 'month'>('month');
     const [currentDate, setCurrentDate] = useState(() => new Date());
-    const [selectedRecord, setSelectedRecord] = useState<any>(null);
+    const [selectedRecord, setSelectedRecord] = useState<AccountDisplayRecord | null>(null);
     const [accountData, setAccountData] = useState(EMPTY_ACCOUNT_DATA);
     const [stockPriceCache, setStockPriceCache] = useState<StockPriceCache | null>(null);
     const [stockInfoCache, setStockInfoCache] = useState<StockInfoCache | null>(null);
     const swipe = useBottomSheetSwipe(onClose, visible, { disableSheetSwipe: true });
+    const investmentReady = useIdleReady(visible);
 
     const isCreditCard = useMemo(
         () => getCategoryForAccount(accountName, customMappings) === '信用卡',
@@ -171,17 +88,15 @@ export default function AccountDetailModal({
             });
         } else {
             setAccountData(EMPTY_ACCOUNT_DATA);
+            setSelectedRecord(null);
         }
     }, [visible]);
 
     const shiftDate = useCallback((direction: -1 | 1) => {
         setCurrentDate(prev => {
             const next = new Date(prev);
-            if (viewMode === 'year') {
-                next.setFullYear(next.getFullYear() + direction);
-            } else {
-                next.setMonth(next.getMonth() + direction);
-            }
+            if (viewMode === 'year') next.setFullYear(next.getFullYear() + direction);
+            else next.setMonth(next.getMonth() + direction);
             return next;
         });
     }, [viewMode]);
@@ -198,57 +113,17 @@ export default function AccountDetailModal({
         ? `${currentDate.getFullYear()}-01-01 ~${currentDate.getFullYear()} -12 - 31`
         : `${currentDate.getFullYear()} -${String(currentDate.getMonth() + 1).padStart(2, '0')}-01 ~${currentDate.getFullYear()} -${String(currentDate.getMonth() + 1).padStart(2, '0')} -${String(periodEnd.getDate()).padStart(2, '0')} `;
 
-    // 餘額與列表較重：僅 visible 時、且等進場互動結束後再算
     useEffect(() => {
         if (!visible) return;
         let cancelled = false;
         const task = InteractionManager.runAfterInteractions(() => {
-            const today = new Date();
-            today.setHours(23, 59, 59, 999);
-            const { accountRunningBalances } = initializeAccountData(rawRecords);
-            const balanceCopy = { ...accountRunningBalances };
-            const recordsUpToToday = filterAndSortRecords(rawRecords, null, today);
-            updateAccountBalancesAndSnapshots(recordsUpToToday, balanceCopy);
-            const authoritativeBalance = Math.round(balanceCopy[accountName] || 0);
-
-            const accountRecords = filterAndSortRecords(rawRecords).filter(r =>
-                r['收款(轉入)'] === accountName || r['付款(轉出)'] === accountName
-            );
-
-            let runBal = 0;
-            const processedRecords = accountRecords.map((r, index) => {
-                const amount = Math.round(convertAmountToTwd(r['金額'], r['幣別']));
-
-                let isIncome = false;
-                let displayAmount = 0;
-
-                if (r['收款(轉入)'] === accountName) {
-                    runBal += amount;
-                    displayAmount = amount;
-                    isIncome = true;
-                } else if (r['付款(轉出)'] === accountName) {
-                    runBal -= amount;
-                    displayAmount = amount;
-                    isIncome = false;
-                }
-
-                return {
-                    ...r,
-                    isIncome,
-                    displayAmount,
-                    runningBalance: runBal,
-                    index,
-                };
+            const next = buildAccountPeriodLedger({
+                records: rawRecords,
+                accountName,
+                periodStart,
+                periodEnd,
             });
-
-            const nextRecords = processedRecords.filter(r => {
-                if (!r.parsedDate) return false;
-                return r.parsedDate >= periodStart && r.parsedDate <= periodEnd;
-            }).sort((a, b) => b.index - a.index);
-
-            if (!cancelled) {
-                setAccountData({ displayRecords: nextRecords, totalBalance: authoritativeBalance });
-            }
+            if (!cancelled) setAccountData(next);
         });
         return () => {
             cancelled = true;
@@ -257,14 +132,16 @@ export default function AccountDetailModal({
     }, [visible, rawRecords, accountName, periodStart, periodEnd]);
 
     const { displayRecords, totalBalance } = accountData;
-    const investmentSummary = useMemo<AccountInvestmentSummary | null>(() => (
-        buildAccountInvestmentSummary({
+
+    const investmentSummary = useMemo(() => {
+        if (!investmentReady || !visible) return null;
+        return buildAccountInvestmentSummary({
             records: rawRecords,
             account: accountName,
             priceCache: stockPriceCache,
             infoCache: stockInfoCache,
-        })
-    ), [rawRecords, accountName, stockPriceCache, stockInfoCache]);
+        });
+    }, [investmentReady, visible, rawRecords, accountName, stockPriceCache, stockInfoCache]);
 
     const onSelectRecord = useCallback((item: AccountDisplayRecord) => {
         setSelectedRecord(item);
@@ -289,6 +166,12 @@ export default function AccountDetailModal({
         () => <AccountRecordSeparator color={colors.outlineVariant as string} />,
         [colors.outlineVariant]
     );
+
+    const selectedTransformed = useMemo(() => {
+        if (!selectedRecord) return null;
+        const trs = transformRecord(selectedRecord);
+        return Array.isArray(trs) ? trs[0] : trs;
+    }, [selectedRecord]);
 
     return (
         <Modal visible={visible} animationType="none" transparent presentationStyle="overFullScreen">
@@ -332,65 +215,13 @@ export default function AccountDetailModal({
                                 </View>
 
                                 {investmentSummary ? (
-                                    <View style={styles.investmentSummaryCard}>
-                                        <View style={styles.investmentSummaryHeader}>
-                                            <View style={styles.investmentSummaryTitleWrap}>
-                                                <Ionicons name="trending-up-outline" size={16} color={colors.primary} />
-                                                <Text style={styles.investmentSummaryTitle}>投資摘要</Text>
-                                            </View>
-                                            {onOpenInvestment ? (
-                                                <Pressable
-                                                    onPress={() => onOpenInvestment(accountName)}
-                                                    style={styles.investmentOpenButton}
-                                                    accessibilityRole="button"
-                                                    accessibilityLabel="查看此帳戶持股"
-                                                >
-                                                    <Text style={styles.investmentOpenButtonText}>查看持股</Text>
-                                                    <Ionicons name="chevron-forward" size={14} color={colors.primary} />
-                                                </Pressable>
-                                            ) : null}
-                                        </View>
-                                        <View style={styles.investmentMetricsRow}>
-                                            <View style={styles.investmentMetric}>
-                                                <Text style={styles.investmentMetricLabel}>持倉成本</Text>
-                                                <Text style={styles.investmentMetricValue} selectable>
-                                                    ${formatNumber(investmentSummary.holdingCost)}
-                                                </Text>
-                                            </View>
-                                            <View style={styles.investmentMetric}>
-                                                <Text style={styles.investmentMetricLabel}>目前市值</Text>
-                                                <Text style={styles.investmentMetricValue} selectable>
-                                                    {investmentSummary.marketValue === undefined
-                                                        ? '待估值'
-                                                        : `$${formatNumber(investmentSummary.marketValue)}`}
-                                                </Text>
-                                            </View>
-                                        </View>
-                                        <View style={styles.investmentPnlRow}>
-                                            <Text style={styles.investmentMetricLabel}>未實現損益</Text>
-                                            <Text style={[styles.investmentPnlValue, {
-                                                color: investmentSummary.unrealizedPnl === undefined
-                                                    ? colors.yellow
-                                                    : investmentSummary.unrealizedPnl >= 0 ? colors.red : colors.green,
-                                            }]} selectable>
-                                                {investmentSummary.unrealizedPnl === undefined
-                                                    ? '—'
-                                                    : `${investmentSummary.unrealizedPnl >= 0 ? '+' : '-'}$${formatNumber(Math.abs(investmentSummary.unrealizedPnl))}`}
-                                                {investmentSummary.unrealizedPnlPercent !== undefined
-                                                    ? `  ${investmentSummary.unrealizedPnlPercent >= 0 ? '+' : ''}${investmentSummary.unrealizedPnlPercent.toFixed(2)}%`
-                                                    : ''}
-                                            </Text>
-                                        </View>
-                                        <Text style={styles.investmentSummaryHint}>
-                                            {investmentSummary.status === 'partial_prices'
-                                                ? `部分持股缺收盤價，已估值 ${investmentSummary.pricedPositionCount}/${investmentSummary.positionCount} 檔`
-                                                : investmentSummary.status === 'missing_cost'
-                                                    ? '尚未建立可計算的持倉成本，暫無未實現損益'
-                                                : investmentSummary.latestPriceDate
-                                                        ? `收盤價截至 ${investmentSummary.latestPriceDate.slice(0, 4)}/${investmentSummary.latestPriceDate.slice(4, 6)}/${investmentSummary.latestPriceDate.slice(6)}`
-                                                        : '未實現損益以最新收盤價估算，不代表實際賣出金額'}
-                                        </Text>
-                                    </View>
+                                    <AccountInvestmentSummaryCard
+                                        summary={investmentSummary}
+                                        accountName={accountName}
+                                        colors={colors}
+                                        styles={styles}
+                                        onOpenInvestment={onOpenInvestment}
+                                    />
                                 ) : null}
 
                                 {investmentSummary ? (
@@ -468,56 +299,64 @@ export default function AccountDetailModal({
                         />
                     </View>
 
-                    <Modal visible={!!selectedRecord} transparent animationType="slide" onRequestClose={() => setSelectedRecord(null)}>
-                        <ModalBackdrop colors={colors} style={styles.innerModalOverlay}>
-                            <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedRecord(null)} />
-                            {(() => {
-                                const trs = selectedRecord ? transformRecord(selectedRecord) : null;
-                                const tr = Array.isArray(trs) ? trs[0] : trs;
-                                return (
-                                    <View style={styles.detailModal}>
-                                        <View style={styles.detailHeader}>
-                                            <View style={[styles.typeTag, { backgroundColor: tr?.['記錄類型'] === '收入' || tr?.['記錄類型'] === '轉入' ? colors.green : tr?.['記錄類型'] === '轉帳' ? colors.blue : colors.red }]}>
-                                                <Text style={styles.typeTagText}>{tr?.['記錄類型']}</Text>
-                                            </View>
-                                            <Text style={styles.detailTitle}>{tr?.['商家'] || tr?.['名稱'] || (tr?.['主類別'] === '轉帳' ? '' : '未命名')}</Text>
-                                            <Text style={[styles.detailAmount, tr && tr['金額'] >= 0 ? { color: colors.green } : { color: colors.red }]}>
-                                                {tr ? formatNumber(tr['金額']) : ''}
+                    {selectedRecord && selectedTransformed ? (
+                        <Modal visible transparent animationType="slide" onRequestClose={() => setSelectedRecord(null)}>
+                            <ModalBackdrop colors={colors} style={styles.innerModalOverlay}>
+                                <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelectedRecord(null)} />
+                                <View style={styles.detailModal}>
+                                    <View style={styles.detailHeader}>
+                                        <View style={[styles.typeTag, {
+                                            backgroundColor: selectedTransformed['記錄類型'] === '收入' || selectedTransformed['記錄類型'] === '轉入'
+                                                ? colors.green
+                                                : selectedTransformed['記錄類型'] === '轉帳' ? colors.blue : colors.red,
+                                        }]}>
+                                            <Text style={styles.typeTagText}>{selectedTransformed['記錄類型']}</Text>
+                                        </View>
+                                        <Text style={styles.detailTitle}>
+                                            {selectedTransformed['商家'] || selectedTransformed['名稱'] || (selectedTransformed['主類別'] === '轉帳' ? '' : '未命名')}
+                                        </Text>
+                                        <Text style={[styles.detailAmount, selectedTransformed['金額'] >= 0 ? { color: colors.green } : { color: colors.red }]}>
+                                            {formatNumber(selectedTransformed['金額'])}
+                                        </Text>
+                                    </View>
+                                    <ScrollView style={styles.detailBody} contentContainerStyle={{ paddingBottom: 20 }}>
+                                        <View style={styles.detailRow}>
+                                            <Text style={styles.detailLabel}>日期時間</Text>
+                                            <Text style={styles.detailValue}>{selectedTransformed['日期']} {selectedTransformed['時間']}</Text>
+                                        </View>
+                                        <View style={styles.detailRow}>
+                                            <Text style={styles.detailLabel}>分類</Text>
+                                            <Text style={styles.detailValue}>
+                                                {selectedTransformed['主類別']}{selectedTransformed['子類別'] ? ` - ${selectedTransformed['子類別']}` : ''}
                                             </Text>
                                         </View>
-                                        <ScrollView style={styles.detailBody} contentContainerStyle={{ paddingBottom: 20 }}>
+                                        <View style={styles.detailRow}>
+                                            <Text style={styles.detailLabel}>金額(原幣)</Text>
+                                            <Text style={styles.detailValue}>{selectedRecord['幣別'] || 'TWD'} {selectedRecord['金額']}</Text>
+                                        </View>
+                                        <View style={styles.detailRow}>
+                                            <Text style={styles.detailLabel}>帳戶</Text>
+                                            <Text style={styles.detailValue}>
+                                                {selectedTransformed['記錄類型'] === '轉帳'
+                                                    ? `${selectedRecord['付款(轉出)']} >> ${selectedRecord['收款(轉入)']}`
+                                                    : selectedTransformed['帳戶']}
+                                            </Text>
+                                        </View>
+                                        {selectedTransformed['專案'] ? (
                                             <View style={styles.detailRow}>
-                                                <Text style={styles.detailLabel}>日期時間</Text>
-                                                <Text style={styles.detailValue}>{tr?.['日期']} {tr?.['時間']}</Text>
+                                                <Text style={styles.detailLabel}>專案</Text>
+                                                <Text style={styles.detailValue}>{selectedTransformed['專案']}</Text>
                                             </View>
-                                            <View style={styles.detailRow}>
-                                                <Text style={styles.detailLabel}>分類</Text>
-                                                <Text style={styles.detailValue}>{tr?.['主類別']} {tr?.['子類別'] ? `- ${tr?.['子類別']}` : ''}</Text>
-                                            </View>
-                                            <View style={styles.detailRow}>
-                                                <Text style={styles.detailLabel}>金額(原幣)</Text>
-                                                <Text style={styles.detailValue}>{selectedRecord?.['幣別'] || 'TWD'} {selectedRecord?.['金額']}</Text>
-                                            </View>
-                                            <View style={styles.detailRow}>
-                                                <Text style={styles.detailLabel}>帳戶</Text>
-                                                <Text style={styles.detailValue}>{tr?.['記錄類型'] === '轉帳' ? `${selectedRecord?.['付款(轉出)']} >> ${selectedRecord?.['收款(轉入)']}` : tr?.['帳戶']}</Text>
-                                            </View>
-                                            {tr?.['專案'] && (
-                                                <View style={styles.detailRow}>
-                                                    <Text style={styles.detailLabel}>專案</Text>
-                                                    <Text style={styles.detailValue}>{tr?.['專案']}</Text>
-                                                </View>
-                                            )}
-                                            <View style={styles.detailRow}>
-                                                <Text style={styles.detailLabel}>備註/描述</Text>
-                                                <Text style={styles.detailValue}>{tr?.['描述'] || '無'}</Text>
-                                            </View>
-                                        </ScrollView>
-                                    </View>
-                                );
-                            })()}
-                        </ModalBackdrop>
-                    </Modal>
+                                        ) : null}
+                                        <View style={styles.detailRow}>
+                                            <Text style={styles.detailLabel}>備註/描述</Text>
+                                            <Text style={styles.detailValue}>{selectedTransformed['描述'] || '無'}</Text>
+                                        </View>
+                                    </ScrollView>
+                                </View>
+                            </ModalBackdrop>
+                        </Modal>
+                    ) : null}
                 </BottomSheetGestureWrapper>
             </ModalBackdrop>
         </Modal>

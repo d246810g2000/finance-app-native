@@ -38,6 +38,8 @@ const featureRoots = [
   'features/upload/UploadScreen.tsx',
   'features/health/index.ts',
   'features/health/HealthScreen.tsx',
+  'features/investment/index.ts',
+  'features/investment/InvestmentScreen.tsx',
 ];
 
 const checks = [];
@@ -61,10 +63,10 @@ const missingFeatures = featureRoots.filter((f) => !fs.existsSync(path.join(ROOT
 checks.push({
   id: 'feature-colocation',
   ok: missingFeatures.length === 0,
-  detail: missingFeatures.length === 0 ? 'upload + health feature packages present' : `missing: ${missingFeatures.join(', ')}`,
+  detail: missingFeatures.length === 0 ? 'upload + health + investment feature packages present' : `missing: ${missingFeatures.join(', ')}`,
 });
 
-const thinRoutes = ['app/(tabs)/upload.tsx', 'app/(tabs)/health.tsx'];
+const thinRoutes = ['app/(tabs)/upload.tsx', 'app/(tabs)/health.tsx', 'app/(tabs)/investment.tsx'];
 const thick = [];
 for (const f of thinRoutes) {
   const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -75,7 +77,7 @@ for (const f of thinRoutes) {
 checks.push({
   id: 'thin-routes',
   ok: thick.length === 0,
-  detail: thick.length === 0 ? 'upload/health routes are thin re-exports' : `thick routes: ${thick.join(', ')}`,
+  detail: thick.length === 0 ? 'upload/health/investment routes are thin re-exports' : `thick routes: ${thick.join(', ')}`,
 });
 
 const ok = checks.every((c) => c.ok);

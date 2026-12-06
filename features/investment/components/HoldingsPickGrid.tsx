@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../theme';
-import { InvestmentPnlRow } from '../../viewModels/investmentPnlViewModel';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../../theme';
+import { InvestmentPnlRow } from '../../../viewModels/investmentPnlViewModel';
 import {
   formatQuotePrice,
   formatTableMoney,

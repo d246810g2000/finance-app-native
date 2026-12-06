@@ -1,10 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { formatDecimal, formatInteger } from '../../utils/format';
+import { formatDecimal, formatInteger } from '../../../utils/format';
 import { Text, View } from 'react-native';
-import { useAppTheme } from '../../context/ThemeContext';
-import { StockRealizedTrade } from '../../services/portfolioService';
-import { StockOwnership } from '../../services/stockTradeService';
-import { AppColors } from '../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { StockRealizedTrade } from '../../../services/portfolioService';
+import { StockOwnership } from '../../../services/stockTradeService';
+import { AppColors } from '../../../theme';
 import {
   createInvestmentTableStyles,
   FrozenDateCell,

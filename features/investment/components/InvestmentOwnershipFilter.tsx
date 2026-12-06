@@ -7,9 +7,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import AccountScopeSegmented, { type AccountScope } from '../ui/AccountScopeSegmented';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
+import AccountScopeSegmented, { type AccountScope } from '../../../components/ui/AccountScopeSegmented';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 
 interface InvestmentOwnershipFilterProps {
   lastSyncLabel: string;

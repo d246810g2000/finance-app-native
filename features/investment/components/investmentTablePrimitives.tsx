@@ -1,13 +1,13 @@
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors } from '../../theme';
+import { AppColors } from '../../../theme';
 import {
   formatDate,
   formatMoney,
   formatPercent,
   formatQuotePrice,
-} from '../../utils/investmentFormat';
+} from '../../../utils/investmentFormat';
 
 /** 表格沿用舊名稱，實作集中在 utils/investmentFormat。 */
 export const formatTableMoney = formatMoney;
