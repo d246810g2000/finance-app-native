@@ -16,9 +16,10 @@ import { transformRecord } from '../../services/records/recordTransform';
 import { getCategoryForAccount } from '../../services/core/attribution';
 import { Ionicons } from '@expo/vector-icons';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
-import { useFinanceUI } from '../../context/FinanceUIContext';
 import { formatNumber } from '../../utils/format';
 import { getSettingsForCard } from '../../services/reconciliation/creditCardSettingsService';
+import { useRouter } from 'expo-router';
+import { reconciliationPath } from '../reconciliation/reconciliationRoutes';
 import { buildAccountInvestmentSummary } from './accountInvestmentViewModel';
 import { loadStockPriceCache, type StockPriceCache } from '../../services/investment/stockPriceService';
 import { loadStockInfoCache, type StockInfoCache } from '../../services/investment/stockInfoService';
@@ -35,6 +36,8 @@ interface AccountDetailModalProps {
     accountName: string;
     onClose: () => void;
     onOpenInvestment?: (accountName: string) => void;
+    /** sheet：既有 bottom sheet；page：Stack 全頁。 */
+    presentation?: 'sheet' | 'page';
 }
 
 const EMPTY_ACCOUNT_DATA = {
@@ -54,13 +57,18 @@ export default function AccountDetailModal({
     accountName,
     onClose,
     onOpenInvestment,
+    presentation = 'sheet',
 }: AccountDetailModalProps) {
     const { colors, typography } = useAppTheme();
     const insets = useSafeAreaInsets();
-    const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+    const isPage = presentation === 'page';
+    const styles = useMemo(
+        () => createStyles(colors, typography, isPage),
+        [colors, typography, isPage],
+    );
     const { records: rawRecords, recordIndex } = useFinanceRecords();
     const { customMappings, creditCardSettings } = useFinanceSettings();
-    const { openReconciliation } = useFinanceUI();
+    const router = useRouter();
     const [viewMode, setViewMode] = useState<'year' | 'month'>('month');
     const [currentDate, setCurrentDate] = useState(() => new Date());
     const [selectedRecord, setSelectedRecord] = useState<AccountDisplayRecord | null>(null);
@@ -174,18 +182,13 @@ export default function AccountDetailModal({
         return Array.isArray(trs) ? trs[0] : trs;
     }, [selectedRecord]);
 
-    return (
-        <Modal visible={visible} animationType="none" transparent presentationStyle="overFullScreen">
-            <ModalBackdrop colors={colors}>
-                <TouchableWithoutFeedback onPress={onClose}>
-                    <View style={styles.dismissArea} />
-                </TouchableWithoutFeedback>
+    const sheet = (
                 <BottomSheetGestureWrapper
                     swipe={swipe}
-                    style={[styles.container, { paddingBottom: insets.bottom + 16 }]}
+                    style={[styles.container, { paddingBottom: insets.bottom + 16, paddingTop: isPage ? insets.top : 0 }]}
                     header={(
                         <>
-                            <SheetHandle />
+                            {isPage ? null : <SheetHandle />}
                             <View style={styles.header}>
                                 <View style={styles.headerTop}>
                                     <Ionicons name="card" size={28} color={colors.primary} style={{ marginRight: 12 }} />
@@ -196,9 +199,9 @@ export default function AccountDetailModal({
                                         style={styles.closeBtn}
                                         onPress={onClose}
                                         accessibilityRole="button"
-                                        accessibilityLabel="關閉帳戶明細"
+                                        accessibilityLabel={isPage ? '返回' : '關閉帳戶明細'}
                                     >
-                                        <Text style={styles.closeBtnText}>關閉</Text>
+                                        <Text style={styles.closeBtnText}>{isPage ? '返回' : '關閉'}</Text>
                                     </Pressable>
                                 </View>
 
@@ -241,7 +244,7 @@ export default function AccountDetailModal({
                                         </View>
                                         <Pressable
                                             style={styles.reconBtn}
-                                            onPress={() => openReconciliation(accountName)}
+                                            onPress={() => router.push(reconciliationPath(accountName) as never)}
                                             accessibilityRole="button"
                                             accessibilityLabel="進入對帳模式"
                                         >
@@ -359,16 +362,53 @@ export default function AccountDetailModal({
                         </Modal>
                     ) : null}
                 </BottomSheetGestureWrapper>
+    );
+
+    if (isPage) {
+        return (
+            <View style={[styles.pageRoot, { backgroundColor: colors.surface }]}>
+                {sheet}
+            </View>
+        );
+    }
+
+    return (
+        <Modal visible={visible} animationType="none" transparent presentationStyle="overFullScreen">
+            <ModalBackdrop colors={colors}>
+                <TouchableWithoutFeedback onPress={onClose}>
+                    <View style={styles.dismissArea} />
+                </TouchableWithoutFeedback>
+                {sheet}
             </ModalBackdrop>
         </Modal>
     );
 }
 
-const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppTheme>['typography']) => StyleSheet.create({
+const createStyles = (
+    colors: AppColors,
+    typography: ReturnType<typeof useAppTheme>['typography'],
+    isPage = false,
+) => StyleSheet.create({
+    pageRoot: { flex: 1 },
     dismissArea: { flex: 1, width: '100%' },
-    container: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, height: '90%', overflow: 'hidden' },
+    container: {
+        backgroundColor: colors.surfaceContainer,
+        borderTopLeftRadius: isPage ? 0 : RADIUS.sheet,
+        borderTopRightRadius: isPage ? 0 : RADIUS.sheet,
+        height: isPage ? '100%' : '90%',
+        overflow: 'hidden',
+        flex: isPage ? 1 : undefined,
+    },
 
-    header: { paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.outlineVariant, backgroundColor: colors.surfaceContainer, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet },
+    header: {
+        paddingHorizontal: 20,
+        paddingVertical: 16,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: colors.outlineVariant,
+        backgroundColor: colors.surfaceContainer,
+        borderTopLeftRadius: isPage ? 0 : RADIUS.sheet,
+        borderTopRightRadius: isPage ? 0 : RADIUS.sheet,
+    },
     headerTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 12 },
     title: { ...typography.h3, letterSpacing: -0.3, flex: 1 },
     closeBtn: { paddingHorizontal: 16, paddingVertical: 8, minHeight: 40, justifyContent: 'center', backgroundColor: colors.primaryContainer, borderRadius: RADIUS.full },

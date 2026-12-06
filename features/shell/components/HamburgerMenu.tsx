@@ -1,5 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState, useMemo } from 'react';
-import { View, Text, StyleSheet, Modal, Pressable, ScrollView, useWindowDimensions, type ColorValue } from 'react-native';
+import { View, Text, StyleSheet, Modal, Pressable, ScrollView, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
@@ -11,54 +11,13 @@ import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceC
 import { SettingsModal } from '../../settings';
 import { AccountMappingModal } from '../../account';
 import { MOTION_DURATION } from '../../../components/ui/motion';
+import MenuRow from './MenuRow';
 
 const CreditCardManagementModal = lazy(() =>
   import('../../reconciliation').then((m) => ({ default: m.CreditCardManagementModal })),
 );
 
 const MENU_MAX_WIDTH = 320;
-
-type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
-
-interface MenuRowProps {
-    icon: IoniconsName;
-    label: string;
-    subtitle?: string;
-    iconColor: ColorValue;
-    iconBg: ColorValue;
-    onPress: () => void;
-    colors: ReturnType<typeof useAppTheme>['colors'];
-    styles: ReturnType<typeof createStyles>;
-    showDivider?: boolean;
-}
-
-function MenuRow({ icon, label, subtitle, iconColor, iconBg, onPress, colors, styles, showDivider }: MenuRowProps) {
-    return (
-        <>
-            <Pressable
-                onPress={onPress}
-                android_ripple={{ color: colors.statePressed }}
-                style={({ pressed }) => [styles.menuItemPressable, pressed && styles.menuItemPressed]}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-            >
-                <View style={styles.menuItemRow}>
-                    <View style={[styles.menuIconCircle, { backgroundColor: iconBg }]}>
-                        <Ionicons name={icon} size={20} color={iconColor} />
-                    </View>
-                    <View style={styles.menuLabelWrap}>
-                        <Text style={styles.menuText} numberOfLines={1}>{label}</Text>
-                        {subtitle ? (
-                            <Text style={styles.menuSubtext} numberOfLines={1}>{subtitle}</Text>
-                        ) : null}
-                    </View>
-                    <Ionicons name="chevron-forward" size={18} color={colors.onSurfaceVariant} style={styles.menuChevron} />
-                </View>
-            </Pressable>
-            {showDivider ? <View style={styles.itemDivider} /> : null}
-        </>
-    );
-}
 
 interface HamburgerMenuProps {
     visible: boolean;

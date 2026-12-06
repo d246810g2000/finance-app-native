@@ -64,10 +64,10 @@ app/
 |------|------|------------|
 | **可見 Tab** | 總覽／預算／健檢／專案／旅遊／投資 | `(tabs)/` + `href` 預設顯示 |
 | **隱藏 Tab** | 明細／匯入／商家／助手 | 仍在 `(tabs)/` 以共用 chrome；`href: null`；漢堡選單開啟 |
-| **Stack 全頁** | 旅遊明細 `/travel/[name]` | 不能當 Tab；在根 Stack，故有 `app/travel/` |
-| **Feature Modal** | 帳戶明細、設定、搜尋、對帳 | **沒有**對應 `app/` 檔；由 `features/shell`／畫面內掛載 |
+| **Stack 全頁** | 旅遊 `/travel/[name]`、帳戶 `/account/[name]`、對帳 `/reconciliation/[card]` | 不能當 Tab；在根 Stack |
+| **Feature Modal** | 設定、搜尋、信用卡管理、帳戶對照 | **沒有**對應 `app/` 檔；由 shell／畫面內掛載 |
 
-因此：`app/travel/` **必須存在**才能有 `/travel/:name`；檔案應永遠是一行 re-export。
+因此：`app/travel/`、`app/account/`、`app/reconciliation/` **必須存在**才能有對應 URL；檔案應永遠是一行 re-export。
 
 ---
 

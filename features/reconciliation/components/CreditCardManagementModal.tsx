@@ -14,7 +14,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceContext';
-import { useFinanceUI } from '../../../context/FinanceUIContext';
+import { useRouter } from 'expo-router';
+import { reconciliationPath } from '../reconciliationRoutes';
 import { getCategoryForAccount } from '../../../services/core/attribution';
 import {
   getSettingsForCard,
@@ -53,7 +54,10 @@ export default function CreditCardManagementModal({
     creditCardSettings,
     saveCreditCardSettings,
   } = useFinanceSettings();
-  const { openReconciliation } = useFinanceUI();
+  const router = useRouter();
+  const openReconciliation = (card: string) => {
+    router.push(reconciliationPath(card) as never);
+  };
   const [editingCard, setEditingCard] = useState<string | null>(null);
   const [editingGroup, setEditingGroup] = useState<string | null>(null);
   const [creatingGroup, setCreatingGroup] = useState(false);

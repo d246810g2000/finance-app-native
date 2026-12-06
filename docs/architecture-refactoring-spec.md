@@ -413,8 +413,8 @@ plugins/
 | P3.3 | 3 | Upload／Budget／Records VM | ⬜（按痛點，本 Phase 未強做） |
 | P3.4 | 3 | HuiQian Service | ✅ |
 | P3.5 | 3 | AI context-builders | ✅ |
-| P4.1 | 4 | 選擇性 Modal→Stack | ⬜ |
-| P4.2 | 4 | Menu／Account／Search 瘦身 | ⬜ |
+| P4.1 | 4 | 選擇性 Modal→Stack | ✅ |
+| P4.2 | 4 | Menu／Account／Search 瘦身 | ✅（MenuRow 抽出；Search 未強拆） |
 | P5.1 | 5 | Context／計算回歸測 | ⬜ |
 | P5.2 | 5 | Widget 模板外提 | ⬜ |
 | P5.3 | 5 | Assets 優化 | ⬜ |
@@ -442,3 +442,4 @@ plugins/
 | 2026-12-06 | Phase 1 全項落地：遷移標記、匯率 Policy、CSV 多行、分帳統一、merge 副作用、設定寫入拋錯 |
 | 2026-12-06 | Phase 2：ledgerEpoch、對帳 SQLite patch、拆 useFinance、效能行為基準 |
 | 2026-12-06 | Phase 3：financialPolicy、Project VM、HuiQian service、AI context-builders |
+| 2026-12-06 | Phase 4：帳戶／對帳改 Stack；Hamburger MenuRow 抽出；Settings／Search 仍 Modal |

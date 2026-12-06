@@ -63,6 +63,8 @@ const featureRoots = [
   'features/project/ProjectScreen.tsx',
   'features/reconciliation/index.ts',
   'features/reconciliation/components/ReconciliationModal.tsx',
+  'features/reconciliation/ReconciliationRoute.tsx',
+  'features/reconciliation/reconciliationRoutes.ts',
   'features/search/index.ts',
   'features/search/SearchModal.tsx',
   'features/travel/index.ts',
@@ -81,6 +83,8 @@ const featureRoots = [
   'features/detail/DetailModal.tsx',
   'features/account/index.ts',
   'features/account/AccountDetailModal.tsx',
+  'features/account/AccountDetailRoute.tsx',
+  'features/account/accountRoutes.ts',
   'features/settings/index.ts',
   'features/settings/SettingsModal.tsx',
   'features/shell/index.ts',
@@ -224,17 +228,26 @@ checks.push({
 });
 
 
+function isThinStackRoute(filePath, routeToken) {
+  if (!fs.existsSync(filePath)) return false;
+  const text = fs.readFileSync(filePath, 'utf8');
+  return new RegExp(`export\\s+\\{\\s*default\\s*\\}\\s+from\\s+['"].*${routeToken}['"]`).test(text)
+    || text.split('\n').filter(Boolean).length <= 3;
+}
+
 const travelDetail = path.join(ROOT, 'app/travel/[name].tsx');
-const travelDetailText = fs.existsSync(travelDetail) ? fs.readFileSync(travelDetail, 'utf8') : '';
-const travelThin =
-  /export\s+\{\s*default\s*\}\s+from\s+['"].*TravelDetailRoute['"]/.test(travelDetailText)
-  || travelDetailText.split('\n').filter(Boolean).length <= 3;
+const accountDetail = path.join(ROOT, 'app/account/[name].tsx');
+const reconciliationDetail = path.join(ROOT, 'app/reconciliation/[card].tsx');
+const stackRoutesOk =
+  isThinStackRoute(travelDetail, 'TravelDetailRoute')
+  && isThinStackRoute(accountDetail, 'AccountDetailRoute')
+  && isThinStackRoute(reconciliationDetail, 'ReconciliationRoute');
 checks.push({
   id: 'travel-stack-route',
-  ok: fs.existsSync(travelDetail) && travelThin,
-  detail: fs.existsSync(travelDetail) && travelThin
-    ? 'app/travel/[name] is thin Stack shell'
-    : 'app/travel/[name].tsx missing or thick — must re-export TravelDetailRoute',
+  ok: stackRoutesOk,
+  detail: stackRoutesOk
+    ? 'app travel/account/reconciliation Stack shells are thin re-exports'
+    : 'Stack detail routes missing or thick — must re-export *Route',
   next: 'Keep Stack detail as one-line re-export; see app/README.md',
 });
 

@@ -15,16 +15,13 @@ import { hapticSelection } from '../../utils/haptics';
 const SearchModal = lazy(() =>
   import('../search').then((m) => ({ default: m.SearchModal })),
 );
-const ReconciliationModal = lazy(() =>
-  import('../reconciliation').then((m) => ({ default: m.ReconciliationModal })),
-);
 
 /** Tab 殼：chrome、漢堡選單、跨 feature 模態；路由檔只 re-export。 */
 export default function TabLayout() {
     const router = useRouter();
     const insets = useSafeAreaInsets();
     const { colors } = useAppTheme();
-    const { menuVisible, setMenuVisible, searchModalVisible, setSearchModalVisible, setSearchFilters, reconcilingCard, closeReconciliation } = useFinanceUI();
+    const { menuVisible, setMenuVisible, searchModalVisible, setSearchModalVisible, setSearchFilters } = useFinanceUI();
     const edgeH = Math.max(insets.left, insets.right, SCREEN_EDGE_MIN);
     const styles = useMemo(() => createStyles(colors, insets.bottom, edgeH), [colors, insets.bottom, edgeH]);
 
@@ -125,15 +122,6 @@ export default function TabLayout() {
                         visible
                         onClose={() => setSearchModalVisible(false)}
                         onApply={handleApplySearch}
-                    />
-                </Suspense>
-            ) : null}
-            {reconcilingCard ? (
-                <Suspense fallback={null}>
-                    <ReconciliationModal
-                        visible
-                        cardName={reconcilingCard}
-                        onClose={closeReconciliation}
                     />
                 </Suspense>
             ) : null}

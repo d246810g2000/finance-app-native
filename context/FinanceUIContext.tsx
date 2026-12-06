@@ -27,9 +27,6 @@ interface FinanceUIContextType {
   setSearchModalVisible: (visible: boolean) => void;
   menuVisible: boolean;
   setMenuVisible: (visible: boolean) => void;
-  reconcilingCard: string | null;
-  openReconciliation: (cardName: string) => void;
-  closeReconciliation: () => void;
   pageAction: { id: number; kind: PageAction } | null;
   requestPageAction: (kind: PageAction) => void;
   clearPageAction: () => void;
@@ -41,17 +38,8 @@ export function FinanceUIProvider({ children }: { children: ReactNode }) {
   const [searchFilters, setSearchFilters] = useState<SearchFilters | null>(null);
   const [searchModalVisible, setSearchModalVisible] = useState(false);
   const [menuVisible, setMenuVisible] = useState(false);
-  const [reconcilingCard, setReconcilingCard] = useState<string | null>(null);
   const [pageAction, setPageAction] = useState<{ id: number; kind: PageAction } | null>(null);
   const pageActionId = React.useRef(0);
-
-  const openReconciliation = useCallback((cardName: string) => {
-    setReconcilingCard(cardName);
-  }, []);
-
-  const closeReconciliation = useCallback(() => {
-    setReconcilingCard(null);
-  }, []);
 
   const requestPageAction = useCallback((kind: PageAction) => {
     pageActionId.current += 1;
@@ -82,9 +70,6 @@ export function FinanceUIProvider({ children }: { children: ReactNode }) {
       setSearchModalVisible: setSearchModalVisibleStable,
       menuVisible,
       setMenuVisible: setMenuVisibleStable,
-      reconcilingCard,
-      openReconciliation,
-      closeReconciliation,
       pageAction,
       requestPageAction,
       clearPageAction,
@@ -96,9 +81,6 @@ export function FinanceUIProvider({ children }: { children: ReactNode }) {
       setSearchModalVisibleStable,
       menuVisible,
       setMenuVisibleStable,
-      reconcilingCard,
-      openReconciliation,
-      closeReconciliation,
       pageAction,
       requestPageAction,
       clearPageAction,

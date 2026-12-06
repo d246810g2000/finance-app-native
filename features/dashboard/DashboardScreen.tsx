@@ -15,7 +15,8 @@ import BalanceTrendSheet from './components/BalanceTrendSheet';
 import SavingsRateSheet from './components/SavingsRateSheet';
 import HeaderActionButton from '../../components/layout/HeaderActionButton';
 import { DetailModalHost } from '../detail';
-import { AccountDetailModal, AccountSettingsModal } from '../account';
+import { AccountSettingsModal } from '../account';
+import { accountDetailPath } from '../account/accountRoutes';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import EmptyState from '../../components/ui/EmptyState';
 import { Ionicons } from '@expo/vector-icons';
@@ -102,10 +103,6 @@ export default function DashboardScreen() {
 
     const { detailModal, openDetailModal, closeDetailModal } = useDetailModal();
 
-    const [accountDetailModal, setAccountDetailModal] = useState<{
-        visible: boolean; accountName: string;
-    }>({ visible: false, accountName: '' });
-
     const accountFilter = useMemo(() => {
         if (accountViewType === 'personal') return PERSONAL_ACCOUNTS;
         if (accountViewType === 'shared') return SHARED_ACCOUNTS;
@@ -160,8 +157,8 @@ export default function DashboardScreen() {
     }, [records, recordIndex, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects, openDetailModal]);
 
     const handleAccountClick = useCallback((accountName: string) => {
-        setAccountDetailModal({ visible: true, accountName });
-    }, []);
+        router.push(accountDetailPath(accountName) as never);
+    }, [router]);
 
     const [savingsModalVisible, setSavingsModalVisible] = useState(false);
     const [balanceModalVisible, setBalanceModalVisible] = useState(false);
@@ -176,11 +173,6 @@ export default function DashboardScreen() {
     const handleAccountViewChange = useCallback((value: 'list' | 'ratio') => {
         setShowRatioView(value === 'ratio');
     }, []);
-
-    const openAccountInvestment = useCallback((accountName: string) => {
-        setAccountDetailModal(prev => ({ ...prev, visible: false }));
-        router.push({ pathname: '/investment', params: { account: accountName } });
-    }, [router]);
 
     // Calculate 12 periods of history for Savings Rate & Asset Trend modals
     const past12PeriodsData = useMemo(() => {
@@ -374,15 +366,6 @@ export default function DashboardScreen() {
                     onClose={() => setIsAccountSettingsVisible(false)}
                     excludedAccounts={excludedAccounts}
                     onSave={saveExcludedAccounts}
-                />
-            ) : null}
-
-            {accountDetailModal.visible ? (
-                <AccountDetailModal
-                    visible
-                    accountName={accountDetailModal.accountName}
-                    onClose={() => setAccountDetailModal({ ...accountDetailModal, visible: false })}
-                    onOpenInvestment={openAccountInvestment}
                 />
             ) : null}
 

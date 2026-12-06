@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  StyleSheet, Modal, Pressable, Alert, InteractionManager,
+  StyleSheet, Modal, Pressable, Alert, InteractionManager, View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RADIUS, withContinuousRadius } from '../../../theme';
@@ -48,6 +48,8 @@ interface ReconciliationModalProps {
   visible: boolean;
   cardName: string;
   onClose: () => void;
+  /** sheet：既有 bottom sheet；page：Stack 全頁。 */
+  presentation?: 'sheet' | 'page';
 }
 
 const EMPTY_BALANCE = 0;
@@ -56,10 +58,12 @@ export default function ReconciliationModal({
   visible,
   cardName,
   onClose,
+  presentation = 'sheet',
 }: ReconciliationModalProps) {
   const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const isPage = presentation === 'page';
+  const styles = useMemo(() => createStyles(colors, isPage), [colors, isPage]);
   const swipe = useBottomSheetSwipe(onClose, visible, { disableSheetSwipe: true });
   const {
     records,
@@ -319,6 +323,111 @@ export default function ReconciliationModal({
     return '本期無待對帳交易';
   }, [statementRecords.length, statusFilter, cardFilter, keyword]);
 
+  const overlays = (
+    <>
+      <CreditCardSettingsSheet
+        visible={settingsVisible}
+        onClose={() => setSettingsVisible(false)}
+        cardName={cardName}
+        initial={cardSettings}
+        availableGroups={availableGroups}
+        groupMemberCount={groupCards.length}
+        onSave={settings => {
+          if (settings.statementGroup && groupCards.length > 1) {
+            saveCreditCardSettings(applyStatementGroup(
+              creditCardSettings,
+              groupCards,
+              settings.statementGroup,
+              settings.statementDay,
+              cardSettings.statementGroup
+            ));
+          } else {
+            saveCreditCardSettings({
+              ...creditCardSettings,
+              [cardName]: settings,
+            });
+          }
+        }}
+      />
+
+      <ReconciliationFilterMenu
+        visible={filterMenuVisible}
+        onClose={() => setFilterMenuVisible(false)}
+        menuTopOffset={insets.top + 168}
+        filterCounts={filterCounts}
+        groupCards={groupCards}
+        statusFilter={statusFilter}
+        cardFilter={cardFilter}
+        onApplyStatusFilter={applyStatusFilter}
+        onApplyCardFilter={applyCardFilter}
+      />
+
+      <ReconciliationActionMenu
+        visible={menuVisible}
+        onClose={() => setMenuVisible(false)}
+        bottomInset={insets.bottom}
+        sortOrder={sortOrder}
+        shouldReconcileAll={shouldReconcileAll}
+        onToggleSort={toggleSortOrder}
+        onToggleAllReconcile={toggleAllReconcile}
+        onOpenSettings={() => setSettingsVisible(true)}
+      />
+    </>
+  );
+
+  const sheet = (
+    <BottomSheetGestureWrapper
+      swipe={swipe}
+      style={[styles.container, { paddingBottom: insets.bottom, paddingTop: isPage ? insets.top : 0 }]}
+      header={(
+        <ReconciliationModalHeader
+          groupName={groupName}
+          cardName={cardName}
+          cycleSummary={cycleSummary}
+          groupCards={groupCards}
+          groupDay={groupDay}
+          period={period}
+          keyword={keyword}
+          onKeywordChange={setKeyword}
+          filterLabel={filterLabel}
+          filterActive={filterActive}
+          filterMenuVisible={filterMenuVisible}
+          onOpenFilterMenu={() => setFilterMenuVisible(true)}
+          onOpenMenu={() => setMenuVisible(true)}
+          onClose={onClose}
+          onOpenSettings={() => setSettingsVisible(true)}
+          onShiftPeriod={shiftPeriod}
+        />
+      )}
+    >
+      <ReconciliationRecordList
+        records={displayRecords}
+        renderItem={renderItem}
+        emptyMessage={emptyMessage}
+        onScroll={swipe.handleScroll}
+        scrollEventThrottle={swipe.scrollEventThrottle}
+      />
+
+      <ReconFooterBar
+        metrics={periodMetrics}
+        hasStarted={hasStarted}
+        currentBalance={currentBalance}
+        cardCount={balanceCardCount}
+        filteredCount={displayRecords.length}
+        displayReconciledAmount={displayReconciledAmount}
+      />
+    </BottomSheetGestureWrapper>
+  );
+
+  if (isPage) {
+    return (
+      <View style={[styles.pageRoot, { backgroundColor: colors.surface }]}>
+        {sheet}
+        {overlays}
+      </View>
+    );
+  }
+
   return (
     <Modal
       visible={visible}
@@ -330,113 +439,31 @@ export default function ReconciliationModal({
     >
       <ModalBackdrop colors={colors} isDark={isDark}>
         <Pressable style={styles.dismissArea} onPress={onClose} accessibilityLabel="關閉對帳模式" />
-        <BottomSheetGestureWrapper
-          swipe={swipe}
-          style={[styles.container, { paddingBottom: insets.bottom }]}
-          header={(
-            <ReconciliationModalHeader
-              groupName={groupName}
-              cardName={cardName}
-              cycleSummary={cycleSummary}
-              groupCards={groupCards}
-              groupDay={groupDay}
-              period={period}
-              keyword={keyword}
-              onKeywordChange={setKeyword}
-              filterLabel={filterLabel}
-              filterActive={filterActive}
-              filterMenuVisible={filterMenuVisible}
-              onOpenFilterMenu={() => setFilterMenuVisible(true)}
-              onOpenMenu={() => setMenuVisible(true)}
-              onClose={onClose}
-              onOpenSettings={() => setSettingsVisible(true)}
-              onShiftPeriod={shiftPeriod}
-            />
-          )}
-        >
-          <ReconciliationRecordList
-            records={displayRecords}
-            renderItem={renderItem}
-            emptyMessage={emptyMessage}
-            onScroll={swipe.handleScroll}
-            scrollEventThrottle={swipe.scrollEventThrottle}
-          />
-
-          <ReconFooterBar
-            metrics={periodMetrics}
-            hasStarted={hasStarted}
-            currentBalance={currentBalance}
-            cardCount={balanceCardCount}
-            filteredCount={displayRecords.length}
-            displayReconciledAmount={displayReconciledAmount}
-          />
-        </BottomSheetGestureWrapper>
-
-        <CreditCardSettingsSheet
-          visible={settingsVisible}
-          onClose={() => setSettingsVisible(false)}
-          cardName={cardName}
-          initial={cardSettings}
-          availableGroups={availableGroups}
-          groupMemberCount={groupCards.length}
-          onSave={settings => {
-            if (settings.statementGroup && groupCards.length > 1) {
-              saveCreditCardSettings(applyStatementGroup(
-                creditCardSettings,
-                groupCards,
-                settings.statementGroup,
-                settings.statementDay,
-                cardSettings.statementGroup
-              ));
-            } else {
-              saveCreditCardSettings({
-                ...creditCardSettings,
-                [cardName]: settings,
-              });
-            }
-          }}
-        />
-
-        <ReconciliationFilterMenu
-          visible={filterMenuVisible}
-          onClose={() => setFilterMenuVisible(false)}
-          menuTopOffset={insets.top + 168}
-          filterCounts={filterCounts}
-          groupCards={groupCards}
-          statusFilter={statusFilter}
-          cardFilter={cardFilter}
-          onApplyStatusFilter={applyStatusFilter}
-          onApplyCardFilter={applyCardFilter}
-        />
-
-        <ReconciliationActionMenu
-          visible={menuVisible}
-          onClose={() => setMenuVisible(false)}
-          bottomInset={insets.bottom}
-          sortOrder={sortOrder}
-          shouldReconcileAll={shouldReconcileAll}
-          onToggleSort={toggleSortOrder}
-          onToggleAllReconcile={toggleAllReconcile}
-          onOpenSettings={() => setSettingsVisible(true)}
-        />
+        {sheet}
+        {overlays}
       </ModalBackdrop>
     </Modal>
   );
 }
 
-const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
+const createStyles = (
+  colors: ReturnType<typeof useAppTheme>['colors'],
+  isPage = false,
+) => StyleSheet.create({
+  pageRoot: { flex: 1 },
   dismissArea: {
     flex: 1,
     width: '100%',
   },
   container: {
-    height: '92%',
+    height: isPage ? '100%' : '92%',
+    flex: isPage ? 1 : undefined,
     backgroundColor: colors.surface,
-    ...withContinuousRadius(RADIUS.sheet),
+    ...(isPage ? {} : withContinuousRadius(RADIUS.sheet)),
     borderBottomLeftRadius: 0,
     borderBottomRightRadius: 0,
     overflow: 'hidden',
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: isPage ? 0 : StyleSheet.hairlineWidth,
     borderColor: colors.outlineVariant,
     borderBottomWidth: 0,
   },
