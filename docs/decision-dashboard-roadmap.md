@@ -102,7 +102,7 @@
 | 匯入正規化 | 中文欄名 → `NormalizedRecord`；`buildRecordIndex` 是共用衍生層 | `services/core/recordIndex.ts` | ✅ 可重用 |
 | 交易去重 | 以 `uid`／`id` 增量合併；`upsertRecordsById` | `services/csvImportService.ts` | ✅ 可重用 |
 | 轉帳／代付辨識 | `normalizeTransaction` 回傳 `transfer`／`special`；統計時排除 | `services/core/transactionNormalization.ts` | ✅ 可重用 |
-| 投資辨識 | 從證券帳戶轉帳備註解析買賣、股息、公司配股 | `services/stockTradeService.ts` | ✅ 可重用；注意資料品質 |
+| 投資辨識 | 從證券帳戶轉帳備註解析買賣、股息、公司配股 | `services/investment/stockTradeService.ts` | ✅ 可重用；注意資料品質 |
 | 專案分類／分帳 | `splitProjects` 專案折半；專案定義與採用日 | `services/core/attribution.ts`、`projectDefinitions.ts`、`projectAdoptionDates.ts` | ✅ 可重用 |
 | 財務健檢與 KPI | 分數、收支、儲蓄率、結構、趨勢、洞察、訂閱、即將付款、成就 | `services/financialHealthService.ts` | 🟡 引擎完整、UI 只用一部分 |
 | 生活成本 vs 一次性 | `projectLens` 可切 `daily` / `project` / `all` | `financialHealthService.ts` | 🟡 UI 未暴露 |
@@ -521,7 +521,7 @@ type AnalysisQuery = {
 
 ### 2026-11-02 追加
 
-10. **投資市值**：新增 `services/investmentValuationService.ts`。帳面淨資產加「未實現損益」即為含市值口徑；缺報價的持倉以成本計並在卡片標示檔數。健檢淨資產卡改為「淨資產（含市值）」，hint 顯示未實現損益、報價日期與缺價檔數。
+10. **投資市值**：新增 `services/investment/investmentValuationService.ts`。帳面淨資產加「未實現損益」即為含市值口徑；缺報價的持倉以成本計並在卡片標示檔數。健檢淨資產卡改為「淨資產（含市值）」，hint 顯示未實現損益、報價日期與缺價檔數。
 11. **代墊帳齡**：`buildAdvanceSummary` 新增 FIFO 沖銷後的 `oldestOutstandingDate`／`oldestOutstandingDays`／`outstandingCount`；健檢卡顯示「最久 N 天」。
 12. **未來預估修正**：`AssetPeriodHistory` 新增 `cashNet`（實際淨流、不折半、排除期初／代付／轉帳）。預估卡起點是實際總餘額，所以成長率改用 `cashNet`；並改成「先月化再乘 6／12／60」，修掉選 7 天卻顯示半年後的錯誤。另保留個人份額口徑對照。
 13. **未標專案唯讀檢視**：`dataQualityService.groupUntaggedRecords` 依子分類分組並帶原始紀錄；新增 `components/health/UntaggedReviewSheet.tsx`（金額排序、點分類看逐筆、可切全部明細）。**不在 App 內改帳**：資料一律先在 AndroMoney 補好專案再匯出 CSV，App 只負責審視。

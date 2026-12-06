@@ -36,9 +36,9 @@ import {
 import { buildDataQualityReport, groupUntaggedRecords } from '../../services/dataQualityService';
 import UntaggedReviewSheet from './components/UntaggedReviewSheet';
 import PickListSheet from './components/PickListSheet';
-import { buildInvestmentValuation } from '../../services/investmentValuationService';
-import { loadStockInfoCache, type StockInfoCache } from '../../services/stockInfoService';
-import { loadStockPriceCache, type StockPriceCache } from '../../services/stockPriceService';
+import { buildInvestmentValuation } from '../../services/investment/investmentValuationService';
+import { loadStockInfoCache, type StockInfoCache } from '../../services/investment/stockInfoService';
+import { loadStockPriceCache, type StockPriceCache } from '../../services/investment/stockPriceService';
 import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
 import { MonthPageHeader } from '../../components/layout/PageDateHeader';
 import MonthPickerModal from '../../components/layout/MonthPickerModal';

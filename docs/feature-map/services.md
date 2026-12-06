@@ -17,7 +17,10 @@
 | 帳戶歸屬／分帳係數 | `core/attribution` |
 | 金額／日期解析 | `core/parsing` |
 | 預算狀態 | `budgetService` |
-| 財務健檢 | `financialHealthService` |
+| 財務健檢型別／權重 | `financialHealthTypes` |
+| 財務健檢口徑 | `financialHealthScope` |
+| 財務健檢計算 | `financialHealthService`（仍 re-export 型別／口徑以相容） |
+| 投資（持股／股價／估值） | `investment/*` |
 | 持久化 | `persistence/*`（僅經 FinanceContext） |
 | Feature UI | `features/*`（畫面共置；路由薄 re-export） |
 | 交易明細模態 | `features/detail` |

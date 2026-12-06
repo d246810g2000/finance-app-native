@@ -1,6 +1,6 @@
 import { StockRealizedTrade } from './portfolioService';
 import { StockTrade } from './stockTradeService';
-import { endOfYear, startOfYear } from '../utils/dateUtils';
+import { endOfYear, startOfYear } from '../../utils/dateUtils';
 
 /** Format a local calendar date as YYYYMMDD (matches AndroMoney trade dates). */
 export function toYmd(date: Date): string {

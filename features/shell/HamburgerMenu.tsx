@@ -8,12 +8,12 @@ import { RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useFinanceUI, type PageAction } from '../../context/FinanceUIContext';
 import { useFinance } from '../../context/FinanceContext';
-import { SettingsModal } from '../../features/settings';
-import { AccountMappingModal } from '../../features/account';
-import { MOTION_DURATION } from '../ui/motion';
+import { SettingsModal } from '../settings';
+import { AccountMappingModal } from '../account';
+import { MOTION_DURATION } from '../../components/ui/motion';
 
 const CreditCardManagementModal = lazy(() =>
-  import('../../features/reconciliation').then((m) => ({ default: m.CreditCardManagementModal })),
+  import('../reconciliation').then((m) => ({ default: m.CreditCardManagementModal })),
 );
 
 const MENU_MAX_WIDTH = 320;

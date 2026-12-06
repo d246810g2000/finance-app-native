@@ -3,8 +3,8 @@ import {
   deriveStockData,
   normalizeStockNoteLines,
   StockTrade,
-} from '../services/stockTradeService';
-import { buildPortfolio, buildPortfolioInsights } from '../services/portfolioService';
+} from '../services/investment/stockTradeService';
+import { buildPortfolio, buildPortfolioInsights } from '../services/investment/portfolioService';
 
 const buyRecord = (overrides: Partial<RawRecord> = {}): RawRecord => ({
   id: 'buy-1',

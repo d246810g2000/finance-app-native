@@ -3,7 +3,7 @@ import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-nat
 import { LineChart } from 'react-native-gifted-charts';
 import { AppColors, RADIUS } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
-import type { InvestmentAssetTimelinePoint } from '../../../services/investmentTimelineService';
+import type { InvestmentAssetTimelinePoint } from '../../../services/investment/investmentTimelineService';
 import SectionHeader from '../../../components/ui/SectionHeader';
 import { formatCompactAmount, formatYearMonthShort } from '../../../utils/format';
 

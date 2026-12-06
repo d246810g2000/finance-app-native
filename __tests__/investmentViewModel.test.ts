@@ -1,7 +1,7 @@
 import { buildInvestmentScreenData } from '../features/investment/investmentViewModel';
 import { RawRecord } from '../types';
-import { StockPriceCache } from '../services/stockPriceService';
-import type { StockInfoCache } from '../services/stockInfoService';
+import { StockPriceCache } from '../services/investment/stockPriceService';
+import type { StockInfoCache } from '../services/investment/stockInfoService';
 
 function buyRecord(id: string, date: string, account = '股票'): RawRecord {
   return {

@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { parseCsvData } from '../services/csvImportService';
-import { deriveStockData, normalizeStockNoteLines } from '../services/stockTradeService';
+import { deriveStockData, normalizeStockNoteLines } from '../services/investment/stockTradeService';
 import { RawRecord } from '../types';
 
 const CSV = '/Users/d246810g2000/Desktop/AndroMoney_update.csv';

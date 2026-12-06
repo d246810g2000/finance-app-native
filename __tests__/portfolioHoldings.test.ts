@@ -1,7 +1,7 @@
 import {
   buildCurrentHoldings,
   StockPosition,
-} from '../services/portfolioService';
+} from '../services/investment/portfolioService';
 
 function makePosition(partial: Partial<StockPosition> & Pick<StockPosition, 'id' | 'name' | 'symbol'>): StockPosition {
   return {

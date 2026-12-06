@@ -4,8 +4,8 @@ import {
   PORTFOLIO_TIMELINE_ID,
   tradeNetFlow,
   tradesInTimelineMonth,
-} from '../services/investmentTimelineService';
-import { StockTrade } from '../services/stockTradeService';
+} from '../services/investment/investmentTimelineService';
+import { StockTrade } from '../services/investment/stockTradeService';
 
 function makeTrade(partial: Partial<StockTrade> & Pick<StockTrade, 'id' | 'date' | 'side' | 'name'>): StockTrade {
   return {

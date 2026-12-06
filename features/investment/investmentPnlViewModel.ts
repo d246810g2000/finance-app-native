@@ -1,5 +1,5 @@
-import type { CurrentHolding, PositionMover } from '../../services/portfolioService';
-import type { StockDividend } from '../../services/stockTradeService';
+import type { CurrentHolding, PositionMover } from '../../services/investment/portfolioService';
+import type { StockDividend } from '../../services/investment/stockTradeService';
 
 export type InvestmentPnlSplitId = 'profit' | 'loss' | 'flat';
 

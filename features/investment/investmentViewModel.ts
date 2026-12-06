@@ -6,24 +6,24 @@ import {
   StockTrade,
   withResolvedDividendSymbols,
   withResolvedSymbols,
-} from '../../services/stockTradeService';
+} from '../../services/investment/stockTradeService';
 import {
   buildCurrentHoldings,
   buildPortfolio,
   buildPortfolioInsights,
   type CurrentHolding,
-} from '../../services/portfolioService';
+} from '../../services/investment/portfolioService';
 import {
   filterByDateRange,
   sumRealizedPnl,
-} from '../../services/investmentFilters';
+} from '../../services/investment/investmentFilters';
 import {
   getLatestQuotes,
   getPreviousQuotes,
   StockPriceCache,
-} from '../../services/stockPriceService';
-import { StockInfoCache } from '../../services/stockInfoService';
-import { computeInvestmentAssetTimeline } from '../../services/investmentTimelineService';
+} from '../../services/investment/stockPriceService';
+import { StockInfoCache } from '../../services/investment/stockInfoService';
+import { computeInvestmentAssetTimeline } from '../../services/investment/investmentTimelineService';
 import { buildInvestmentPnlViewModel } from './investmentPnlViewModel';
 import { buildInvestmentPerformanceViewModel } from './investmentPerformanceViewModel';
 import { SHARED_ACCOUNTS } from '../../constants';

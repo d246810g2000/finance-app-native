@@ -1,6 +1,6 @@
 import { buildAccountInvestmentSummary } from '../features/account/accountInvestmentViewModel';
 import type { RawRecord } from '../types';
-import { createEmptyStockPriceCache, mergeStockPriceCache } from '../services/stockPriceService';
+import { createEmptyStockPriceCache, mergeStockPriceCache } from '../services/investment/stockPriceService';
 
 const record = (overrides: Partial<RawRecord>): RawRecord => ({
   id: 'record',

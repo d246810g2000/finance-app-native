@@ -7,7 +7,7 @@
  *
  * 沒有報價的持倉以成本計入，並回報缺價檔數，讓畫面可以標示而不是靜靜算錯。
  */
-import type { RawRecord } from '../types';
+import type { RawRecord } from '../../types';
 import { buildPortfolio, type StockPosition } from './portfolioService';
 import { deriveStockData, withResolvedSymbols } from './stockTradeService';
 import { getLatestQuotes, type StockPriceCache } from './stockPriceService';

@@ -4,10 +4,10 @@ import {
   SECURITIES_ACCOUNTS,
   withResolvedDividendSymbols,
   withResolvedSymbols,
-} from '../../services/stockTradeService';
-import { buildPortfolio, type StockPosition } from '../../services/portfolioService';
-import { getLatestQuotes, type StockPriceCache } from '../../services/stockPriceService';
-import type { StockInfoCache } from '../../services/stockInfoService';
+} from '../../services/investment/stockTradeService';
+import { buildPortfolio, type StockPosition } from '../../services/investment/portfolioService';
+import { getLatestQuotes, type StockPriceCache } from '../../services/investment/stockPriceService';
+import type { StockInfoCache } from '../../services/investment/stockInfoService';
 import { convertAmountToTwd } from '../../services/core/parsing';
 
 export type AccountInvestmentStatus =

@@ -1,4 +1,4 @@
-import { buildPortfolioInsights, StockPosition } from '../services/portfolioService';
+import { buildPortfolioInsights, StockPosition } from '../services/investment/portfolioService';
 
 function makePosition(partial: Partial<StockPosition> & Pick<StockPosition, 'id' | 'name'>): StockPosition {
   return {

@@ -1,10 +1,10 @@
-import { RawRecord } from '../types';
+import { RawRecord } from '../../types';
 import {
   ACCOUNT_CATEGORIES,
   PERSONAL_ACCOUNT_CATEGORIES,
   SHARED_ACCOUNT_CATEGORIES,
   SHARED_ACCOUNTS,
-} from '../constants';
+} from '../../constants';
 
 export type StockTradeSide = 'buy' | 'sell';
 export type StockOwnership = 'personal' | 'shared';

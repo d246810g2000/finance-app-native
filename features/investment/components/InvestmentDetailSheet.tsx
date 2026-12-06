@@ -25,8 +25,8 @@ import {
   PositionMover,
   StockPosition,
   StockRealizedTrade,
-} from '../../../services/portfolioService';
-import { StockTrade } from '../../../services/stockTradeService';
+} from '../../../services/investment/portfolioService';
+import { StockTrade } from '../../../services/investment/stockTradeService';
 import { InvestmentPnlRow } from '../investmentPnlViewModel';
 
 export type InvestmentSheetContent =

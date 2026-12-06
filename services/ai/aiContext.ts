@@ -17,8 +17,8 @@ import {
     toMonthKey,
     type HealthScopeOptions,
 } from '../financialHealthService';
-import { buildCurrentHoldings, buildPortfolio } from '../portfolioService';
-import { deriveStockData } from '../stockTradeService';
+import { buildCurrentHoldings, buildPortfolio } from '../investment/portfolioService';
+import { deriveStockData } from '../investment/stockTradeService';
 import { buildAdvanceSummary } from '../advanceService';
 import { buildDataQualityReport } from '../dataQualityService';
 import type { RecordIndex } from '../core/recordIndex';

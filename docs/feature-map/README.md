@@ -18,6 +18,7 @@
 | 對帳 Reconciliation | 帳戶明細／漢堡選單 | 信用卡帳單期對帳 | [reconciliation.md](./reconciliation.md) |
 | 旅遊 Travel | Tab「旅遊」 | 年度旅遊專案與日明細 | [travel.md](./travel.md) |
 | AI 助手 | 漢堡選單 → 助手 | 只依彙總回答，不洩漏逐筆 | [assistant.md](./assistant.md) |
+| App 殼 Shell | 所有 Tab／漢堡選單 | Tab chrome 與跨表面導覽 | [shell.md](./shell.md) |
 | Services 地圖 | — | 該 import 哪個模組 | [services.md](./services.md) |
 | v1 上線驗收 | — | 實機 10 分鐘 checklist | [launch-checklist.md](./launch-checklist.md) |
 

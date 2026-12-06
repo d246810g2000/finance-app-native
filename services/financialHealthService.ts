@@ -1,11 +1,8 @@
 /**
  * 財務健檢：純統計＋規則（無 LLM）
- * 涵蓋健康分數、現金流、支出結構、儲蓄率、規則洞察、固定扣款、行為統計、月報、成就
+ * 型別見 financialHealthTypes；口徑見 financialHealthScope。
  */
-import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../constants';
 import { RawRecord, BudgetRule, BudgetGlobalConfig, TransformedRecord } from '../types';
-import { transformRecordsForExport } from './recordTransform';
-import { countExpenses } from './monthExpenseLedger';
 import { calculateBudgetStatus, getProjectGroup, includedCategorySpend } from './budgetService';
 import { formatYmdDate, parseFormattedDate, shiftMonth } from '../utils/dateUtils';
 import {
@@ -13,242 +10,77 @@ import {
   classifyCashFlowBucket,
   emptyCashFlowSplit,
   isInvestmentFeeExpense,
-  type CashFlowSplit,
 } from './cashFlowClassification';
-import { incomeRule, splitFactor } from './incomeScope';
 import {
   detectRecurringChargesFromRows,
   getUpcomingPayments,
   type RecurringCharge,
-  type UpcomingPayment,
 } from './recurringCharges';
+import {
+  applyHealthScope,
+  getIncomeExpenseRows,
+  inferHealthScopeLabel,
+} from './financialHealthScope';
+import type {
+  Achievement,
+  BehaviorStats,
+  CashFlowSplitMonth,
+  CashflowMonth,
+  CashflowSankey,
+  CashflowSankeyColorKey,
+  CashflowSankeyLink,
+  CashflowSankeyNode,
+  CashflowSankeySlice,
+  CategoryShare,
+  CategoryTrendPoint,
+  HealthInsight,
+  HealthOwnership,
+  HealthScopeOptions,
+  HealthScoreBreakdown,
+  HealthScoreResult,
+  MonthlyAggregate,
+  MonthlyKpi,
+  MonthlyReport,
+  SavingsAnalysis,
+  SavingsMonth,
+} from './financialHealthTypes';
+import { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
 
-export type { RecurringCharge, UpcomingPayment };
-
-// ─── Weights（寫死、可測）───
-/** 總分 100：偏警示力；口徑跟隨專案歸屬（全部／個人／共享） */
-export const HEALTH_SCORE_WEIGHTS = {
-  livingSurplus: 25,
-  stability: 20,
-  spendControl: 20,
-  housingBurden: 15,
-  investmentHabit: 20,
-} as const;
-
-export type HealthScoreBreakdown = {
-  livingSurplus: number;
-  stability: number;
-  spendControl: number;
-  housingBurden: number;
-  investmentHabit: number;
-};
-
-export type MonthlyKpi = {
-  income: number;
-  expense: number;
-  net: number;
-  savingsRate: number | null;
-  netVsPrevMonth: number;
-  topExpenseCategory: string | null;
-  topExpenseAmount: number;
-};
-
-export type HealthScoreResult = {
-  score: number | null;
-  insufficientData: boolean;
-  breakdown: HealthScoreBreakdown;
-  kpi: MonthlyKpi;
-  monthKey: string;
-};
-
-export type CashflowMonth = {
-  monthKey: string;
-  income: number;
-  fixedExpense: number;
-  variableExpense: number;
-  remainder: number;
-};
-
-export type CashFlowSplitMonth = CashflowMonth & {
-  livingIncome: number;
-  investmentIncome: number;
-  livingExpense: number;
-  investmentExpense: number;
-  livingNet: number;
-  investmentNet: number;
-};
-
-export type CategoryShare = {
-  name: string;
-  amount: number;
-  pct: number;
-  prevAmount: number;
-  deltaPct: number | null;
-};
-
-export type SavingsMonth = {
-  monthKey: string;
-  income: number;
-  expense: number;
-  net: number;
-  savingsRate: number | null;
-};
-
-export type SavingsAnalysis = {
-  months: SavingsMonth[];
-  /** 期間合計的現金結餘率，不是每月比率的算術平均。 */
-  averageRate: number | null;
-  best: SavingsMonth | null;
-  worst: SavingsMonth | null;
-};
-
-export type CategoryTrendPoint = {
-  monthKey: string;
-  amount: number;
-};
-
-export type HealthInsight = {
-  id: string;
-  severity: 'info' | 'warning' | 'danger';
-  title: string;
-  detail: string;
-};
-
-
-export type BehaviorStats = {
-  byWeekday: { label: string; amount: number }[];
-  byMonthThird: { label: string; amount: number }[];
-  byHourBucket: { label: string; amount: number }[] | null;
-  hasReliableTime: boolean;
-  largestTxn: { amount: number; merchant: string; date: string } | null;
-  maxSpendDay: { date: string; amount: number } | null;
-  avgDaily: number;
-  avgTxn: number;
-  txnCount: number;
-};
-
-export type MonthlyReport = {
-  monthKey: string;
-  income: number;
-  expense: number;
-  net: number;
-  incomeDeltaPct: number | null;
-  expenseDeltaPct: number | null;
-  netDeltaPct: number | null;
-  topCategory: string | null;
-  savingsRate: number | null;
-};
-
-export type Achievement = {
-  id: string;
-  title: string;
-  detail: string;
-  unlocked: boolean;
-};
+export type {
+  Achievement,
+  BehaviorStats,
+  CashFlowSplitMonth,
+  CashflowMonth,
+  CashflowSankey,
+  CashflowSankeyColorKey,
+  CashflowSankeyLink,
+  CashflowSankeyNode,
+  CashflowSankeySlice,
+  CategoryShare,
+  CategoryTrendPoint,
+  HealthInsight,
+  HealthOwnership,
+  HealthScopeOptions,
+  HealthScoreBreakdown,
+  HealthScoreResult,
+  MonthlyAggregate,
+  MonthlyKpi,
+  MonthlyReport,
+  SavingsAnalysis,
+  SavingsMonth,
+} from './financialHealthTypes';
+export { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
+export type { RecurringCharge, UpcomingPayment } from './recurringCharges';
+export {
+  applyHealthScope,
+  getIncomeExpenseRows,
+  inferHealthScopeLabel,
+} from './financialHealthScope';
 
 const DEFAULT_CONFIG: BudgetGlobalConfig = {
   includedProjects: [],
   splitProjects: [],
   projectGroups: {},
-};
-
-/** 與資產頁帳戶範圍相同：全部、個人帳戶、共享帳戶。 */
-export type HealthOwnership = 'all' | 'personal' | 'shared';
-
-const PERSONAL_ACCOUNT_SET = new Set(PERSONAL_ACCOUNTS);
-const SHARED_ACCOUNT_SET = new Set(SHARED_ACCOUNTS);
-
-export type HealthScopeOptions = {
-  /** 未設定或 all = 不依帳戶範圍過濾 */
-  ownership?: HealthOwnership;
-  /** 資產頁隱藏的帳戶，各範圍都不計入。 */
-  excludedAccounts?: string[];
-  /** 這些專案以 50% 計入。 */
-  splitProjects?: string[];
-  /** 日常健檢時排除的資本／事件專案；專案口徑時改為只保留這些 */
-  excludedProjects?: string[];
-  /** 排除或（專案口徑下）納入 YYMMDD-名稱 格式的旅遊專案 */
-  excludeTravelProjects?: boolean;
-  /**
-   * daily：排除資本／事件／旅遊。
-   * project：只留這些。
-   * all：不過濾專案。
-   * 未設定時維持原本的排除行為。
-   */
-  projectLens?: 'daily' | 'project' | 'all';
-  /**
-   * 尚未套用專案排除的收支列（歸屬／分帳可再套用）。
-   * 住房負擔需計入「房屋購置」時使用。
-   */
-  basePreparedRows?: TransformedRecord[];
-  /** 內部快取：避免同一張健檢頁重複轉換完整紀錄 */
-  preparedRows?: TransformedRecord[];
-  /** 分數用的「今天」。進行中的月份會依這一天推估還會持續的支出。 */
-  asOf?: Date;
-  /** 內部標記：preparedRows 已套用歸屬／專案篩選 */
-  scopeApplied?: boolean;
-  /** 內部快取：每個月份只聚合一次 */
-  monthlyCache?: Map<string, MonthlyAggregate>;
-};
-
-export type MonthlyAggregate = {
-  income: number;
-  expense: number;
-  fixedExpense: number;
-  variableExpense: number;
-  categoryTotals: Record<string, number>;
-  /** 收入來源（顯示用標籤 → 金額） */
-  incomeCategoryTotals: Record<string, number>;
-  expenseCount: number;
-  /** 依分類區分（不看專案）：生活 vs 投資現金流 */
-  cashFlowSplit: CashFlowSplit;
-};
-
-export type CashflowSankeyColorKey =
-  | 'income'
-  | 'expense'
-  | 'variable'
-  | 'fixed'
-  | 'invest'
-  | 'surplus'
-  | 'deficit';
-
-export type CashflowSankeyNode = {
-  id: string;
-  label: string;
-  amount: number;
-  kind: 'source' | 'hub' | 'destination';
-  colorKey: CashflowSankeyColorKey;
-};
-
-export type CashflowSankeyLink = {
-  id: string;
-  sourceId: string;
-  targetId: string;
-  amount: number;
-  colorKey: CashflowSankeyColorKey;
-};
-
-export type CashflowSankeySlice = {
-  id: string;
-  label: string;
-  amount: number;
-  pctOfIncome: number | null;
-  colorKey: CashflowSankeyColorKey;
-};
-
-export type CashflowSankey = {
-  monthKey: string;
-  income: number;
-  expense: number;
-  livingExpense: number;
-  investmentExpense: number;
-  remainder: number;
-  expenseRatio: number | null;
-  nodes: CashflowSankeyNode[];
-  links: CashflowSankeyLink[];
-  sources: CashflowSankeySlice[];
-  destinations: CashflowSankeySlice[];
 };
 
 // ─── Date helpers ───
@@ -286,117 +118,6 @@ function roundMoney(n: number): number {
   return Math.round(n);
 }
 
-function isCapitalOrTravelProject(
-  project: string,
-  excludedProjects: Set<string> | null,
-  excludeTravelProjects: boolean | undefined,
-): boolean {
-  if (excludedProjects?.has(project)) return true;
-  return Boolean(excludeTravelProjects && /^\d{6}-/.test(project));
-}
-
-/** 日常與專案互斥；全部不過濾。個人範圍不含沒標專案與旅遊專案。 */
-function matchesProjectLens(
-  project: string,
-  excludedProjects: Set<string> | null,
-  scope: HealthScopeOptions,
-): boolean {
-  const name = project.trim();
-  const travel = /^\d{6}-/.test(name);
-  const untagged = name.length === 0;
-  if (scope.ownership === 'personal' && scope.projectLens !== 'project' && (travel || untagged)) return false;
-  const isProject = isCapitalOrTravelProject(name, excludedProjects, scope.excludeTravelProjects);
-  if (scope.projectLens === 'all') return true;
-  if (scope.projectLens === 'project') return isProject;
-  return !isProject;
-}
-
-/** 家庭共用專案：歸共享支出，不因付款帳戶是個人帳戶就進個人。 */
-const HOUSEHOLD_SHARED_PROJECTS = new Set(['共同開銷', '住家支出', '裝潢家具', '房屋購置']);
-
-function isHouseholdSharedProject(project: string, splitProjects?: readonly string[]): boolean {
-  const name = project.trim();
-  if (!name) return false;
-  if (HOUSEHOLD_SHARED_PROJECTS.has(name)) return true;
-  return Boolean(splitProjects?.includes(name));
-}
-
-function matchesOwnership(
-  account: string,
-  project: string,
-  ownership: HealthOwnership,
-  excludedAccounts: Set<string>,
-  splitProjects?: readonly string[],
-): boolean {
-  if (excludedAccounts.has(account)) return false;
-  const household = isHouseholdSharedProject(project, splitProjects);
-  if (ownership === 'personal') {
-    if (household) return false;
-    return PERSONAL_ACCOUNT_SET.has(account);
-  }
-  if (ownership === 'shared') {
-    return household || SHARED_ACCOUNT_SET.has(account);
-  }
-  return true;
-}
-
-/**
- * 支出金額已在月份清單算好。這裡依資產頁的帳戶範圍篩選，再套專案口徑。
- */
-export function applyHealthScope(
-  rows: TransformedRecord[],
-  scope?: HealthScopeOptions
-): TransformedRecord[] {
-  if (!scope) return rows;
-  const ownership = scope.ownership ?? 'all';
-  const excludedAccounts = new Set(scope.excludedAccounts ?? []);
-  const excludedProjects = scope.excludedProjects?.length
-    ? new Set(scope.excludedProjects)
-    : null;
-
-  const out: TransformedRecord[] = [];
-  for (const r of rows) {
-    if (isExcludedBurdenExpense(r)) continue;
-    const account = r['帳戶'] || '';
-    const project = r['專案'] || '';
-    if (!matchesOwnership(account, project, ownership, excludedAccounts, scope.splitProjects)) continue;
-    if (!matchesProjectLens(project, excludedProjects, scope)) continue;
-    out.push(r);
-  }
-  return out;
-}
-
-/** 將 raw 轉成收支列（略過轉帳／SYSTEM），可套用專案歸屬 */
-export function getIncomeExpenseRows(
-  records: RawRecord[],
-  scope?: HealthScopeOptions
-): TransformedRecord[] {
-  if (scope?.preparedRows && scope.scopeApplied) return scope.preparedRows;
-  const rows = scope?.preparedRows ?? ledgerRows(records, scope?.splitProjects);
-  return applyHealthScope(rows, scope);
-}
-
-/**
- * 收支列：收入先剔除非所得（代付回款、期初、轉帳），再依 splitProjects 折半；
- * 支出由 countExpenses 處理，規則同樣來自 incomeScope.splitFactor。
- */
-function ledgerRows(records: RawRecord[], splitProjects?: string[]): TransformedRecord[] {
-  const splits = splitProjects ?? [];
-  const income = transformRecordsForExport(records)
-    .filter((row) => row['記錄類型'] === '收入')
-    .filter((row) => incomeRule(row['主類別'] || '', row['子類別'] || '').countsAsIncome)
-    .map((row) => {
-      const factor = splitFactor(row['專案'] || '', splits, row['帳戶'] || '');
-      return factor === 1 ? row : { ...row, '金額': Math.abs(row['金額'] || 0) * factor };
-    });
-  const expenses = countExpenses(records, {
-    splitProjects: splits,
-    includedProjects: [],
-    projectGroups: {},
-  }).map((expense) => expense.display);
-  return [...income, ...expenses];
-}
-
 function expenseAbs(r: TransformedRecord): number {
   return Math.abs(r['金額'] || 0);
 }
@@ -426,26 +147,6 @@ function incomeSourceLabel(mainCategory: string, subCategory: string): string {
  * 「全部」視圖下，把分帳專案的收入拆成獨立來源。
  * 例如公司薪資同時標正常開銷與共同開銷 →「公司薪資」與「共享薪資」。
  */
-function sankeyIncomeSourceLabel(
-  mainCategory: string,
-  subCategory: string,
-  project: string,
-  splitProjects: Set<string> | null,
-): string {
-  const base = incomeSourceLabel(mainCategory, subCategory);
-  if (!splitProjects?.has(project)) return base;
-  if (base.includes('共享')) return base;
-  if (base.includes('薪資')) return '共享薪資';
-  return `${base}·共享`;
-}
-
-function isExcludedBurdenExpense(row: TransformedRecord): boolean {
-  if (row['記錄類型'] !== '支出') return false;
-  const main = row['主類別'] || '';
-  const sub = row['子類別'] || '';
-  return main === '代付' || main === '轉帳' || (main === '其他' && sub === '代付');
-}
-
 function emptyMonthlyAggregate(): MonthlyAggregate {
   return {
     income: 0,
@@ -766,12 +467,6 @@ function sumHousingBurdenInMonth(
   return roundMoney(total);
 }
 
-export function inferHealthScopeLabel(scope?: HealthScopeOptions): string {
-  if (scope?.ownership === 'personal') return '個人';
-  if (scope?.ownership === 'shared') return '共享';
-  return '全部';
-}
-
 export function computeHealthScore(
   records: RawRecord[],
   targetMonth: Date,
@@ -881,6 +576,20 @@ export function computeCashFlowSplitMonth(
     investmentNet: split.investmentNet,
   };
 }
+
+function sankeyIncomeSourceLabel(
+  mainCategory: string,
+  subCategory: string,
+  project: string,
+  splitProjects: Set<string> | null,
+): string {
+  const base = incomeSourceLabel(mainCategory, subCategory);
+  if (!splitProjects?.has(project)) return base;
+  if (base.includes('共享')) return base;
+  if (base.includes('薪資')) return '共享薪資';
+  return `${base}·共享`;
+}
+
 
 function pctOf(part: number, whole: number): number | null {
   if (whole <= 0) return null;

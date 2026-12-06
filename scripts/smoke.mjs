@@ -35,6 +35,7 @@ const featureMapFiles = [
   'docs/feature-map/travel.md',
   'docs/feature-map/assistant.md',
   'docs/feature-map/merchant.md',
+  'docs/feature-map/shell.md',
   'docs/feature-map/launch-checklist.md',
 ];
 
@@ -74,8 +75,13 @@ const featureRoots = [
   'features/settings/SettingsModal.tsx',
   'features/shell/index.ts',
   'features/shell/TabLayout.tsx',
+  'features/shell/HamburgerMenu.tsx',
   'features/travel/TravelDetailRoute.tsx',
   'services/travelAggregate.ts',
+  'services/financialHealthTypes.ts',
+  'services/financialHealthScope.ts',
+  'services/investment/index.ts',
+  'services/investment/stockTradeService.ts',
 ];
 
 const checks = [];

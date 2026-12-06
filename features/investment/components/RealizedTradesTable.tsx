@@ -2,8 +2,8 @@ import React, { useMemo, useState } from 'react';
 import { formatDecimal, formatInteger } from '../../../utils/format';
 import { Text, View } from 'react-native';
 import { useAppTheme } from '../../../context/ThemeContext';
-import { StockRealizedTrade } from '../../../services/portfolioService';
-import { StockOwnership } from '../../../services/stockTradeService';
+import { StockRealizedTrade } from '../../../services/investment/portfolioService';
+import { StockOwnership } from '../../../services/investment/stockTradeService';
 import { AppColors } from '../../../theme';
 import {
   createInvestmentTableStyles,

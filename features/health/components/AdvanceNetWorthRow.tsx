@@ -3,8 +3,8 @@ import { StyleSheet, View } from 'react-native';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { formatInteger, formatMoney } from '../../../utils/format';
 import type { AdvanceSummary } from '../../../services/advanceService';
-import type { InvestmentValuation } from '../../../services/investmentValuationService';
-import { formatValuationDate } from '../../../services/investmentValuationService';
+import type { InvestmentValuation } from '../../../services/investment/investmentValuationService';
+import { formatValuationDate } from '../../../services/investment/investmentValuationService';
 import type { NetWorthGrowth } from '../../../services/netWorthService';
 import { QualityTile } from './HealthMetricTiles';
 

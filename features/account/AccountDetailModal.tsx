@@ -20,8 +20,8 @@ import { useFinanceUI } from '../../context/FinanceUIContext';
 import { formatNumber } from '../../utils/format';
 import { getSettingsForCard } from '../../services/creditCardSettingsService';
 import { buildAccountInvestmentSummary } from './accountInvestmentViewModel';
-import { loadStockPriceCache, type StockPriceCache } from '../../services/stockPriceService';
-import { loadStockInfoCache, type StockInfoCache } from '../../services/stockInfoService';
+import { loadStockPriceCache, type StockPriceCache } from '../../services/investment/stockPriceService';
+import { loadStockInfoCache, type StockInfoCache } from '../../services/investment/stockInfoService';
 import { useIdleReady } from '../../hooks/useIdleReady';
 import {
     buildAccountPeriodLedger,

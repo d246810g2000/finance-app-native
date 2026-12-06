@@ -1,9 +1,9 @@
-import type { CurrentHolding, PositionMover, StockPosition } from '../services/portfolioService';
+import type { CurrentHolding, PositionMover, StockPosition } from '../services/investment/portfolioService';
 import {
   createEmptyStockPriceCache,
   mergeStockPriceCache,
   StockPriceCache,
-} from '../services/stockPriceService';
+} from '../services/investment/stockPriceService';
 import {
   buildInvestmentPerformanceViewModel,
   sortInvestmentPositions,

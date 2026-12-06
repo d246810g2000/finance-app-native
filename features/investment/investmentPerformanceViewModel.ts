@@ -1,9 +1,9 @@
-import type { CurrentHolding, PositionMover, StockPosition } from '../../services/portfolioService';
+import type { CurrentHolding, PositionMover, StockPosition } from '../../services/investment/portfolioService';
 import {
   getTradingPointQuote,
   getFirstTradingYearQuote,
   StockPriceCache,
-} from '../../services/stockPriceService';
+} from '../../services/investment/stockPriceService';
 
 export type InvestmentPerformancePeriodId = '1d' | '5d' | '20d' | 'ytd';
 

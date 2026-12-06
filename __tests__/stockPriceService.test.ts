@@ -10,7 +10,7 @@ import {
   mergeStockPriceCache,
   syncStockPrices,
   type StockPriceCache,
-} from '../services/stockPriceService';
+} from '../services/investment/stockPriceService';
 
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: '/document/',

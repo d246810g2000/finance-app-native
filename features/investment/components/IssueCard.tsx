@@ -6,7 +6,7 @@ import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import {
   StockNoteIssue,
   StockNoteIssueReason,
-} from '../../../services/stockTradeService';
+} from '../../../services/investment/stockTradeService';
 import { formatDate, formatMoney } from '../investmentFormat';
 
 const REASON_LABELS: Record<StockNoteIssueReason, string> = {

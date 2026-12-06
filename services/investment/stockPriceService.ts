@@ -1,4 +1,4 @@
-import { readStoredJson, writeStoredJson } from './persistence/jsonFileStore';
+import { readStoredJson, writeStoredJson } from '../persistence/jsonFileStore';
 
 export interface StockPriceQuote {
   symbol: string;

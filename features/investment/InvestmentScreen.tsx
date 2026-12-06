@@ -45,20 +45,20 @@ import StockTradesTable from './components/StockTradesTable';
 import InvestmentTimelineSection from './components/InvestmentTimelineSection';
 import InvestmentPnlSection from './components/InvestmentPnlSection';
 import HuiQianSection from './components/HuiQianSection';
-import { roundStockPrincipal } from '../../services/stockTradeService';
+import { roundStockPrincipal } from '../../services/investment/stockTradeService';
 import {
   createDefaultInvestmentDateRange,
-} from '../../services/investmentFilters';
+} from '../../services/investment/investmentFilters';
 import {
   loadStockPriceCache,
   StockPriceCache,
   syncStockPrices,
-} from '../../services/stockPriceService';
+} from '../../services/investment/stockPriceService';
 import {
   loadStockInfoCache,
   StockInfoCache,
   syncStockInfo,
-} from '../../services/stockInfoService';
+} from '../../services/investment/stockInfoService';
 import {
   buildInvestmentScreenData,
   collectInvestmentSymbols,

@@ -4,9 +4,9 @@ import {
   createEmptyStockInfoCache,
   loadStockInfoCache,
   syncStockInfo,
-} from '../services/stockInfoService';
-import { resolveStockSymbol, withResolvedSymbols } from '../services/stockTradeService';
-import { StockTrade } from '../services/stockTradeService';
+} from '../services/investment/stockInfoService';
+import { resolveStockSymbol, withResolvedSymbols } from '../services/investment/stockTradeService';
+import { StockTrade } from '../services/investment/stockTradeService';
 
 jest.mock('expo-file-system/legacy', () => ({
   documentDirectory: '/document/',

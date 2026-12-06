@@ -10,5 +10,5 @@
 
 ## 相關模組
 - Feature 包：`features/investment/`（畫面＋components＋viewModels＋`investmentFormat`）
-- `services/stockTradeService.ts`、`services/portfolioService.ts`
+- 領域：`services/investment/`（持股、股價、估值、時間線）
 - 路由薄殼：`app/(tabs)/investment.tsx`

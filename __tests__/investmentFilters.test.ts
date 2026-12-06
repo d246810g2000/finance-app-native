@@ -4,8 +4,8 @@ import {
   inDateRange,
   sumRealizedPnl,
   toYmd,
-} from '../services/investmentFilters';
-import { StockRealizedTrade } from '../services/portfolioService';
+} from '../services/investment/investmentFilters';
+import { StockRealizedTrade } from '../services/investment/portfolioService';
 
 describe('investmentFilters', () => {
   it('formats local dates as YYYYMMDD', () => {

@@ -63,7 +63,7 @@ finance-app-native/
 │   └── travel/[name].tsx
 ├── features/                   # 畫面共置（dashboard／budget／detail／account…）
 ├── components/
-│   ├── layout/                 # PageChrome、DateRangeSelector、漢堡選單、TabBarIcon…
+│   ├── layout/                 # PageChrome、DateRangeSelector、TabBarIcon…
 │   └── ui/                     # 共用 primitive
 ├── services/
 │   ├── core/                   # recordIndex、attribution、parsing
