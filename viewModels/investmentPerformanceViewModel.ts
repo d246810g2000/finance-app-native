@@ -52,18 +52,6 @@ export interface InvestmentPerformanceViewModel {
 
 export type InvestmentHoldingSortId = 'pnl' | 'day' | 'market' | 'return';
 
-export interface InvestmentHoldingSortOption {
-  id: InvestmentHoldingSortId;
-  label: string;
-}
-
-export const INVESTMENT_HOLDING_SORT_OPTIONS: InvestmentHoldingSortOption[] = [
-  { id: 'pnl', label: '總損益' },
-  { id: 'day', label: '今日' },
-  { id: 'market', label: '市值' },
-  { id: 'return', label: '報酬率' },
-];
-
 function round(value: number): number {
   return Math.round(value * 100) / 100;
 }

@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { shiftMonth } from '../services/financialHealthService';
+import { shiftMonth } from '../utils/dateUtils';
 
 /**
  * 月份導覽（上一期／下一期＋月份選擇器）在健檢與預算分頁共用。

@@ -9,7 +9,7 @@ import { useRefreshableRecords } from '../../hooks/useRefreshableRecords';
 import { TransformedRecord } from '../../types';
 import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import { zeroPadDate, parseFormattedDate, getStartOfWeek, getEndOfWeek } from '../../utils/dateUtils';
+import { zeroPadDate, parseFormattedDate, getStartOfWeek } from '../../utils/dateUtils';
 import DetailModal from '../../components/DetailModal';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
@@ -32,7 +32,7 @@ export default function CalendarScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { refreshing, onRefresh } = useRefreshableRecords();
-    const { records, transformedRecords, deleteRecord } = useFinanceRecords();
+    const { records, transformedRecords } = useFinanceRecords();
     const { searchFilters, setSearchFilters, setSearchModalVisible, setMenuVisible } = useFinanceUI();
     const isFocused = useIsFocused();
 

@@ -489,7 +489,7 @@ export default function ProjectScreen() {
                                 style={styles.lifeDetailBtn}
                                 onPress={() => openPeriodDetail(lifecycleModal.name)}
                             >
-                                <Ionicons name="list-outline" size={18} color="#FFF" />
+                                <Ionicons name="list-outline" size={18} color={colors.onPrimary} />
                                 <Text style={styles.lifeDetailBtnText}>查看上方篩選區間明細</Text>
                             </Pressable>
                         </View>
@@ -607,5 +607,5 @@ const createStyles = (colors: AppColors) =>
             justifyContent: 'center',
             gap: 8,
         },
-        lifeDetailBtnText: { color: '#FFF', fontWeight: '800', fontSize: 15 },
+        lifeDetailBtnText: { color: colors.onPrimary, fontWeight: '800', fontSize: 15 },
     });

@@ -3,6 +3,7 @@
  * 不依賴 financialHealthService，避免循環匯入。
  */
 import type { RawRecord, TransformedRecord } from '../types';
+import { convertAmountToTwd } from './core/parsing';
 import { formatYmdDate, parseFormattedDate } from '../utils/dateUtils';
 
 export type RecurringSource = 'periodic' | 'inferred';
@@ -204,8 +205,7 @@ function buildCharge(options: {
 }
 
 function rawAmount(raw: RawRecord): number {
-  const parsed = Number.parseFloat(String(raw['金額'] ?? '').replace(/,/g, ''));
-  return Number.isFinite(parsed) ? Math.abs(parsed) : 0;
+  return Math.abs(Math.round(convertAmountToTwd(raw['金額'], raw['幣別'])));
 }
 
 function formatEndYmd(digits: string | null | undefined): string | undefined {

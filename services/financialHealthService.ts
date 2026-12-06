@@ -7,7 +7,7 @@ import { RawRecord, BudgetRule, BudgetGlobalConfig, TransformedRecord } from '..
 import { transformRecordsForExport } from './financeService';
 import { countExpenses } from './monthExpenseLedger';
 import { calculateBudgetStatus, getProjectGroup, includedCategorySpend } from './budgetService';
-import { formatYmdDate, parseFormattedDate } from '../utils/dateUtils';
+import { formatYmdDate, parseFormattedDate, shiftMonth } from '../utils/dateUtils';
 import {
   accumulateCashFlowSplit,
   classifyCashFlowBucket,
@@ -257,9 +257,8 @@ export function toMonthKey(d: Date): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 }
 
-export function shiftMonth(d: Date, delta: number): Date {
-  return new Date(d.getFullYear(), d.getMonth() + delta, 1);
-}
+/** @deprecated 請改從 `utils/dateUtils` 匯入。 */
+export { shiftMonth };
 
 export function monthStart(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), 1);

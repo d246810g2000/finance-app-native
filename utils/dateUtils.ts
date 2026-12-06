@@ -41,6 +41,11 @@ export function formatYmdDate(date: Date): string {
     return `${y}/${m}/${d}`;
 }
 
+/** 往前／往後 N 個月，一律落在該月 1 號（避免 31 號溢月）。 */
+export function shiftMonth(date: Date, delta: number): Date {
+    return new Date(date.getFullYear(), date.getMonth() + delta, 1);
+}
+
 /**
  * 將 'YYYY/M/D' 格式 zero-pad 成 'YYYY/MM/DD'，方便字串排序
  */
@@ -64,30 +69,9 @@ export function getStartOfWeek(date: Date): Date {
     return new Date(d.setDate(diff));
 }
 
-export function getEndOfWeek(date: Date): Date {
-    const start = getStartOfWeek(date);
-    return new Date(start.getFullYear(), start.getMonth(), start.getDate() + 6);
-}
-
 export function addDays(date: Date, days: number): Date {
     const d = new Date(date);
     d.setDate(d.getDate() + days);
-    return d;
-}
-
-export function addWeeks(date: Date, weeks: number): Date {
-    return addDays(date, weeks * 7);
-}
-
-export function addMonths(date: Date, months: number): Date {
-    const d = new Date(date);
-    d.setMonth(d.getMonth() + months);
-    return d;
-}
-
-export function addYears(date: Date, years: number): Date {
-    const d = new Date(date);
-    d.setFullYear(d.getFullYear() + years);
     return d;
 }
 

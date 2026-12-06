@@ -59,8 +59,11 @@ export interface FinanceRecordsContextType {
   loadRecords: (records: RawRecord[]) => void;
   mergeRecords: (records: RawRecord[], options?: { syncDelete?: boolean }) => UpsertResult;
   clearRecords: () => void;
-  deleteRecord: (id: string) => void;
-  updateRecords: (updates: Array<{ id: string; patch: Partial<RawRecord> }>) => void;
+  /**
+   * 產品唯讀：僅允許對帳標記寫入（isReconciled）。
+   * 帳務欄位修正請回 AndroMoney 再匯入。
+   */
+  updateRecords: (updates: Array<{ id: string; patch: { isReconciled?: boolean } }>) => void;
   refreshRecords: () => Promise<void>;
 }
 
@@ -91,14 +94,6 @@ export interface SearchMetadata {
   minDate: Date;
   maxDate: Date;
 }
-
-const EMPTY_SEARCH_METADATA: SearchMetadata = {
-  categories: [],
-  accounts: [],
-  projects: [],
-  minDate: new Date(),
-  maxDate: new Date(),
-};
 
 const FinanceRecordsContext = createContext<FinanceRecordsContextType | undefined>(undefined);
 const FinanceSettingsContext = createContext<FinanceSettingsContextType | undefined>(undefined);
@@ -340,19 +335,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
     persistenceQueue.clear();
   }, []);
 
-  const deleteRecord = useCallback(
-    (recordId: string) => {
-      setRecords((prev) => {
-        const updated = prev.filter((r) => r.id !== recordId);
-        enqueueSave(updated, true);
-        return updated;
-      });
-    },
-    [enqueueSave],
-  );
-
   const updateRecords = useCallback(
-    (updates: Array<{ id: string; patch: Partial<RawRecord> }>) => {
+    (updates: Array<{ id: string; patch: { isReconciled?: boolean } }>) => {
       if (!updates.length) return;
       const patchMap = new Map(updates.map((u) => [u.id, u.patch]));
       setRecords((prev) => {
@@ -360,11 +344,13 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
         const updated = prev.map((r) => {
           const id = String(r.id || '');
           const patch = patchMap.get(id);
-          if (!patch) return r;
+          if (!patch || !('isReconciled' in patch)) return r;
           changed = true;
-          const next: RawRecord = { ...r, ...patch, id: r.id };
-          if ('isReconciled' in patch && patch.isReconciled === undefined) {
+          const next: RawRecord = { ...r, id: r.id };
+          if (patch.isReconciled === undefined) {
             delete next.isReconciled;
+          } else {
+            next.isReconciled = patch.isReconciled;
           }
           delete next.postponedToPeriod;
           return next;
@@ -387,7 +373,6 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       loadRecords,
       mergeRecords,
       clearRecords,
-      deleteRecord,
       updateRecords,
       refreshRecords,
     }),
@@ -400,7 +385,6 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       loadRecords,
       mergeRecords,
       clearRecords,
-      deleteRecord,
       updateRecords,
       refreshRecords,
     ],
@@ -481,12 +465,3 @@ export const useFinance = (): FinanceContextType => {
   const settings = useFinanceSettings();
   return useMemo(() => ({ ...records, ...settings }), [records, settings]);
 };
-
-/** 同時需要 Data + UI 時使用；會訂閱兩邊變更 */
-export const useFinanceWithUI = () => {
-  const data = useFinance();
-  const ui = useFinanceUI();
-  return { ...data, ...ui, searchMetadata: EMPTY_SEARCH_METADATA };
-};
-
-export { EMPTY_SEARCH_METADATA };

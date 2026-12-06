@@ -268,32 +268,10 @@ export function buildKpiDrilldown({
   return result('收支明細', `${toMonthKey(targetMonth)}`, month);
 }
 
-/** 固定扣款／即將付款：同商家本月（或當期）支出 */
-export function buildMerchantMonthDrilldown({
-  merchant,
-  rows,
-  targetMonth,
-  title,
-}: {
-  merchant: string;
-  rows: TransformedRecord[];
-  targetMonth: Date;
-  title?: string;
-}): HealthDrilldownResult {
-  const records = monthRows(rows, targetMonth).filter(
-    (r) => isExpense(r) && (r['商家'] || '').trim() === merchant,
-  );
-  return result(title || merchant, `${toMonthKey(targetMonth)} 同商家`, records);
-}
-
 function fallbackLabel(merchant: string, category: string, sub: string): string {
   const synthetic = category && sub ? `${category}-${sub}` : '';
   if (merchant && merchant !== synthetic) return merchant;
   return sub || category || '週期扣款';
-}
-
-function latestByDate(records: TransformedRecord[]): TransformedRecord | undefined {
-  return [...records].sort((a, b) => recordDate(b).getTime() - recordDate(a).getTime())[0];
 }
 
 /** 一組固定扣款的歷次交易（不限本月）。 */
@@ -313,26 +291,6 @@ export function buildRecurringDrilldown({
     charge.merchant,
     `${sourceLabel} · ${formatRecurringCadence(charge)} · ${charge.occurrences} 筆 · 下次 ${charge.nextDate}`,
     matched,
-  );
-}
-
-/** 即將扣款：各序列最近一次支出，方便對回來源。 */
-export function buildUpcomingDrilldown({
-  charges,
-  rows,
-}: {
-  charges: RecurringCharge[];
-  rows: TransformedRecord[];
-}): HealthDrilldownResult {
-  const latest: TransformedRecord[] = [];
-  for (const charge of charges) {
-    const last = latestByDate(buildRecurringDrilldown({ charge, rows }).records);
-    if (last) latest.push(last);
-  }
-  return result(
-    '即將扣款',
-    charges.map((charge) => `${charge.nextDate} ${charge.merchant}`).join(' · ') || '45 天內沒有即將扣款',
-    latest,
   );
 }
 

@@ -19,7 +19,7 @@ import { useFinanceRecords, useFinanceSettings } from '../context/FinanceContext
 import { useFinanceUI } from '../context/FinanceUIContext';
 import { parseFormattedDate, zeroPadDate } from '../utils/dateUtils';
 import { formatNumber } from '../utils/format';
-import { EXCHANGE_RATES } from '../constants';
+import { convertAmountToTwd } from '../services/core/parsing';
 import { getSettingsForCard } from '../services/creditCardSettingsService';
 import type { AccountInvestmentSummary } from '../viewModels/accountInvestmentViewModel';
 import { buildAccountInvestmentSummary } from '../viewModels/accountInvestmentViewModel';
@@ -215,13 +215,7 @@ export default function AccountDetailModal({
 
             let runBal = 0;
             const processedRecords = accountRecords.map((r, index) => {
-                const cleanedAmountStr = (r['金額'] || '').toString().replace(/[,￥$€£]/g, '').trim();
-                let amount = parseFloat(cleanedAmountStr) || 0;
-                const currency = r['幣別'];
-                if (currency && currency !== 'TWD' && EXCHANGE_RATES[currency]) {
-                    amount *= EXCHANGE_RATES[currency];
-                }
-                amount = Math.round(amount);
+                const amount = Math.round(convertAmountToTwd(r['金額'], r['幣別']));
 
                 let isIncome = false;
                 let displayAmount = 0;

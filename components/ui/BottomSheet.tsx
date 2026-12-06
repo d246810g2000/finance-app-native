@@ -3,10 +3,7 @@ import { View, StyleSheet, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import SheetHandle, { SHEET_HANDLE_HEIGHT } from './SheetHandle';
-
-/** @deprecated 改用 SHEET_HANDLE_HEIGHT；保留別名以免既有 import 斷掉。 */
-export const BOTTOM_SHEET_HANDLE_HEIGHT = SHEET_HANDLE_HEIGHT;
+import SheetHandle from './SheetHandle';
 
 interface BottomSheetProps {
     children: React.ReactNode;
@@ -46,13 +43,6 @@ export default function BottomSheet({
             </View>
         </View>
     );
-}
-
-export function useBottomSheetScrollHeight(fixedHeaderHeight: number, maxRatio = 0.9) {
-    const insets = useSafeAreaInsets();
-    const { height: windowHeight } = useWindowDimensions();
-    const sheetMax = windowHeight * maxRatio;
-    return sheetMax - SHEET_HANDLE_HEIGHT - fixedHeaderHeight - insets.bottom - 16;
 }
 
 const createStyles = (colors: AppColors) => StyleSheet.create({

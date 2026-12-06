@@ -2,7 +2,6 @@ import { Platform } from 'react-native';
 import { RawRecord, TransformedRecord, AccountsSummaryMap, TrendDataPoint, BudgetGlobalConfig, CustomAccountMappings, ExpenseSpike } from '../types';
 import { ACCOUNT_CATEGORIES, EXCHANGE_RATES } from '../constants';
 import * as FileSystem from 'expo-file-system/legacy';
-import * as Sharing from 'expo-sharing';
 import { parseFormattedDate, zeroPadDate } from '../utils/dateUtils';
 import {
   findUnmappedAccounts as findUnmappedAccountsCore,
@@ -770,121 +769,6 @@ export const transformRecordsForExport = (rawRecords: RawRecord[]): TransformedR
     const transformed = transformRecord(record);
     return transformed ? (Array.isArray(transformed) ? transformed : [transformed]) : [];
   });
-};
-
-export const generateAndDownloadCsv = async (data: RawRecord[]): Promise<void> => {
-  const exportColumnNames: (keyof TransformedRecord)[] = [
-    '帳戶', '幣種', '記錄類型', '主類別', '子類別', '金額', '手續費', '折扣', '名稱', '商家', '日期', '時間', '專案', '描述', '標籤', '對象'
-  ];
-  let csvContent = exportColumnNames.join(',') + '\n';
-  const transformedRecords = transformRecordsForExport(data);
-  const csvDataRows = transformedRecords.map(row => {
-    return exportColumnNames.map(header => {
-      let value = row[header];
-      if (value === undefined || value === null) value = '';
-      if (typeof value === 'string' && (value.includes(',') || value.includes('\n') || value.includes('"'))) {
-        return `"${value.replace(/"/g, '""')}"`;
-      }
-      return value;
-    }).join(',');
-  });
-  csvContent += csvDataRows.join('\n');
-
-  try {
-    const fileName = `exported_records_${new Date().getTime()}.csv`;
-    const fileUri = (FileSystem.documentDirectory || FileSystem.cacheDirectory) + fileName;
-
-    await FileSystem.writeAsStringAsync(fileUri, csvContent, {
-      encoding: 'utf8'
-    });
-
-    // Check availability and share
-    if (await Sharing.isAvailableAsync()) {
-      await Sharing.shareAsync(fileUri, {
-        mimeType: 'text/csv',
-        dialogTitle: '匯出財務記錄'
-      });
-    } else {
-      alert('此裝置不支援分享功能');
-    }
-  } catch (error) {
-    console.error('Export error:', error);
-    alert('匯出失敗');
-  }
-};
-
-// Generates a concise summary string of the entire dataset for AI context
-export const generateFinancialContext = (rawRecords: RawRecord[]): string => {
-  if (rawRecords.length === 0) return "無數據";
-
-  const transformed = transformRecordsForExport(rawRecords);
-  let totalIncome = 0;
-  let totalExpense = 0;
-  const categoryExpenses: { [key: string]: number } = {};
-  const merchantExpenses: { [key: string]: number } = {};
-  const monthlyStats: { [key: string]: { income: number; expense: number } } = {};
-  let minDate = '9999/99/99';
-  let maxDate = '0000/00/00';
-
-  transformed.forEach(r => {
-    if (r['日期'] < minDate) minDate = r['日期'];
-    if (r['日期'] > maxDate) maxDate = r['日期'];
-
-    // Monthly Aggregation
-    const monthKey = r['日期'].substring(0, 7); // YYYY/MM
-    if (!monthlyStats[monthKey]) monthlyStats[monthKey] = { income: 0, expense: 0 };
-
-    if (r['記錄類型'] === '收入') {
-      totalIncome += r['金額'];
-      monthlyStats[monthKey].income += r['金額'];
-    } else if (r['記錄類型'] === '支出') {
-      const absAmount = Math.abs(r['金額']);
-      totalExpense += absAmount;
-      monthlyStats[monthKey].expense += absAmount;
-
-      // Category Aggregation
-      const cat = r['主類別'];
-      categoryExpenses[cat] = (categoryExpenses[cat] || 0) + absAmount;
-
-      // Merchant Aggregation
-      const merch = r['商家'] || '未分類';
-      merchantExpenses[merch] = (merchantExpenses[merch] || 0) + absAmount;
-    }
-  });
-
-  const topCategories = Object.entries(categoryExpenses)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 5)
-    .map(([k, v]) => `${k}: $${Math.round(v)}`)
-    .join(', ');
-
-  const topMerchants = Object.entries(merchantExpenses)
-    .sort(([, a], [, b]) => b - a)
-    .slice(0, 5)
-    .map(([k, v]) => `${k}: $${Math.round(v)}`)
-    .join(', ');
-
-  // Summarize last 6 months specifically
-  const sortedMonths = Object.keys(monthlyStats).sort().slice(-6);
-  const recentMonthsTrend = sortedMonths.map(m =>
-    `${m} (收: $${Math.round(monthlyStats[m].income)}, 支: $${Math.round(monthlyStats[m].expense)})`
-  ).join('\n');
-
-  return `
-    資料區間: ${minDate} 至 ${maxDate}
-    總收入: $${Math.round(totalIncome)}
-    總支出: $${Math.round(totalExpense)}
-    淨資產變動: $${Math.round(totalIncome - totalExpense)}
-    
-    前五大支出類別:
-    ${topCategories}
-    
-    前五大消費商家:
-    ${topMerchants}
-    
-    近六個月收支趨勢:
-    ${recentMonthsTrend}
-  `;
 };
 
 // Calculate average monthly spending for a specific category over the last 3 complete months
