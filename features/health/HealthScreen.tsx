@@ -48,6 +48,8 @@ import CashflowSankeyChart from './components/CashflowSankeyChart';
 import { DetailModal } from '../detail';
 import HealthKpiCard from './components/HealthKpiCard';
 import HealthGlanceGrid from './components/HealthGlanceGrid';
+import InsightsSection from './components/InsightsSection';
+import { monthProgress } from '../../services/health/monthProgress';
 import RecurringChargesCard from './components/RecurringChargesCard';
 import AdvanceNetWorthRow from './components/AdvanceNetWorthRow';
 import DataQualitySection from './components/DataQualitySection';
@@ -288,11 +290,17 @@ export default function HealthScreen() {
         : dashboard.upcoming.length > 0
             ? `${dashboard.upcoming.length} 筆即將`
             : '沒有';
+    const insightsOpenLabel = useMemo(() => {
+        const progress = monthProgress(targetMonth, new Date());
+        if (progress.state !== 'open') return null;
+        const first = dashboard.insights[0]?.comparisonLabel;
+        return first || `截至 ${targetMonth.getMonth() + 1}/${progress.elapsed}`;
+    }, [dashboard.insights, targetMonth]);
 
     const reminderSections = useMemo(() => [
         {
             key: 'insights',
-            label: dashboard.insights.length ? '規則提醒' : undefined,
+            label: dashboard.insights.length ? '本月值得注意' : undefined,
             items: dashboard.insights.map((insight) => ({
                 id: `insight:${insight.id}`,
                 title: insight.title,
@@ -375,6 +383,12 @@ export default function HealthScreen() {
                             scoreColor={scoreColor}
                             onKpiPress={openKpiDrilldown}
                             onScorePress={openScoreDrilldown}
+                        />
+
+                        <InsightsSection
+                            insights={dashboard.insights}
+                            openMonthLabel={insightsOpenLabel}
+                            onPressInsight={openInsightDrilldown}
                         />
 
                         <CashflowSankeyChart data={dashboard.cashflowSankey} height={200} />

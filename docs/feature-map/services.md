@@ -13,7 +13,7 @@
 | 收入／分帳口徑 | `ledger/incomeScope` |
 | 異常消費／負擔 | `ledger/expenseSpikeService`、`ledger/burdenService` |
 | 淨資產 | `ledger/netWorthService` |
-| 商家／品項聚合 | `merchant/*` |
+| 商家／品項聚合／趨勢 | `merchant/*`（趨勢：`merchantTrendService`） |
 | 專案定義／生命週期 | `project/*` |
 | 旅遊專案聚合 | `travel/travelAggregate` |
 | 帳戶顯示設定 | `account/accountConfigService` |

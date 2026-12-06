@@ -29,6 +29,8 @@ export type {
   HealthScopeOptions,
   HealthScoreBreakdown,
   HealthScoreResult,
+  InsightComparisonMode,
+  InsightKind,
   MonthlyAggregate,
   MonthlyKpi,
   MonthlyReport,
@@ -36,6 +38,8 @@ export type {
   SavingsMonth,
 } from './financialHealthTypes';
 export { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
+export { rankInsights, insightDedupeKey } from './insightRanking';
+export { detectOutlierTransactions, isExcludedOutlierProject } from './outlierTxnService';
 export type { RecurringCharge, UpcomingPayment } from './recurringCharges';
 export {
   applyHealthScope,

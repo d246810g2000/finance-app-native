@@ -60,6 +60,7 @@ describe('healthDrilldown', () => {
   it('opens category expenses for cat-rise insights', () => {
     const insight: HealthInsight = {
       id: 'cat-rise-餐飲食品',
+      kind: 'category_trend',
       severity: 'warning',
       title: '全部｜餐飲食品連續三個月增加',
       detail: '…',
@@ -67,6 +68,19 @@ describe('healthDrilldown', () => {
     const result = buildInsightDrilldown({ insight, rows, targetMonth: july, budgetConfig: config });
     expect(result.records).toHaveLength(1);
     expect(result.records[0].id).toBe('e1');
+  });
+
+  it('prefers insight.recordIds over recomputed windows', () => {
+    const insight: HealthInsight = {
+      id: 'merchant-freq-測試店',
+      kind: 'merchant_freq',
+      severity: 'info',
+      title: '測試',
+      detail: '…',
+      recordIds: ['e1'],
+    };
+    const result = buildInsightDrilldown({ insight, rows, targetMonth: july, budgetConfig: config });
+    expect(result.records.map((r) => r.id)).toEqual(['e1']);
   });
 
   it('opens housing rows for housingBurden score', () => {

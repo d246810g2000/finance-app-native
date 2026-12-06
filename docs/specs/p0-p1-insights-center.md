@@ -303,10 +303,10 @@ DoD：卡片主路徑；含分類／現金流／商家趨勢／異常／（建�
 |-------|------|------|------|
 | **S0** | `MonthState` + monthProgress／analysis／aligned 窗 + score 改接 + 測 | 先固定時間語意 | ✅ |
 | **S1** | `aggregateDateWindow`、禁 MTD 讀 cache、asOf 配線、rules scope、Budget 歸屬＋index 對齊、解耦 spike、merchant-freq 窗 | 先讓數字正確 | ✅ |
-| **S2** | `HealthInsight` 擴充、全庫 kind、recordIds、drilldown 相容 | 契約 | ⬜ |
-| **S3** | merchantTrend 同期間＋可信度＋接入 | 依賴正確 scope／窗 | ⬜ |
-| **S4** | Outlier、YoY、rank／去重 | 統一輸出 | ⬜ |
-| **S5** | InsightsSection、HealthScreen、feature-map | 最後上畫面 | ⬜ |
+| **S2** | `HealthInsight` 擴充、全庫 kind、recordIds、drilldown 相容 | 契約 | ✅ |
+| **S3** | merchantTrend 同期間＋可信度＋接入 | 依賴正確 scope／窗 | ✅ |
+| **S4** | Outlier、YoY、rank／去重 | 統一輸出 | ✅ |
+| **S5** | InsightsSection、HealthScreen、feature-map | 最後上畫面 | ✅ |
 
 禁止單 slice 順便做 P2／P3。
 

@@ -88,11 +88,38 @@ export type CategoryTrendPoint = {
   amount: number;
 };
 
+export type InsightKind =
+  | 'category_trend'
+  | 'budget'
+  | 'cashflow'
+  | 'merchant_trend'
+  | 'merchant_freq'
+  | 'outlier_txn'
+  | 'yoy'
+  | 'housing'
+  | 'other';
+
+export type InsightComparisonMode =
+  | 'same-elapsed'
+  | 'full-month'
+  | 'projected'
+  | 'trailing-window';
+
 export type HealthInsight = {
   id: string;
   severity: 'info' | 'warning' | 'danger';
+  kind: InsightKind;
   title: string;
   detail: string;
+  /** 影響金額（排序用） */
+  impactAmount?: number;
+  /** 小數：0.32 = +32%；無法比較為 null */
+  deltaPct?: number | null;
+  comparisonMode?: InsightComparisonMode;
+  comparisonLabel?: string;
+  subjectKey?: string;
+  /** TransformedRecord.id；可含比較期證據列 */
+  recordIds?: string[];
 };
 
 

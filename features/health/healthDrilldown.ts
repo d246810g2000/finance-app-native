@@ -182,6 +182,15 @@ export function buildInsightDrilldown({
   const month = monthRows(rows, targetMonth);
   const id = insight.id;
 
+  if (insight.recordIds?.length) {
+    const wanted = new Set(insight.recordIds.map(String));
+    const matched = rows.filter((row) => row.id != null && wanted.has(String(row.id)));
+    const hint = insight.comparisonLabel
+      ? `${insight.detail} · ${insight.comparisonLabel}`
+      : insight.detail;
+    return result(insight.title, hint, matched.length ? matched : month.filter(isExpense));
+  }
+
   if (id.startsWith('cat-rise-')) {
     const cat = id.slice('cat-rise-'.length);
     return result(insight.title, '本月該類別支出', categoryExpenses(month, cat));

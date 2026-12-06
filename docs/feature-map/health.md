@@ -11,6 +11,7 @@
 
 ## 相關模組
 - Feature 包：`features/health/`（畫面、drilldown、`InsightsSection`、components）
-- 領域：`services/health/*`（types／scope／helpers／aggregate／sankey／service、cashFlow、recurring、advance、dataQuality、merchant／outlier 趨勢）
+- 領域：`services/health/*`（types／scope／monthProgress／aggregateDateWindow／rules／ranking／outlier、cashFlow、recurring、advance、dataQuality）
+- 商家趨勢：`services/merchant/merchantTrendService.ts`
 - 路由薄殼：`app/(tabs)/health.tsx`
 - 實作規格：[docs/specs/p0-p1-insights-center.md](../specs/p0-p1-insights-center.md)
