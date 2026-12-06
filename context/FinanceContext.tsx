@@ -39,6 +39,12 @@ import {
   saveGlobalExcludeTravel as saveGlobalExcludeTravelService,
 } from '../services/project/projectPrefsService';
 import {
+  loadRecurringPrefs,
+  setRecurringChargeStatus as setRecurringChargeStatusService,
+  type RecurringManageStatus,
+  type RecurringPrefs,
+} from '../services/health/recurringPrefsService';
+import {
   syncSnapshotByUid,
   hasSnapshotLedgerChanges,
   type UpsertResult,
@@ -109,6 +115,8 @@ export interface FinanceSettingsContextType {
   saveBudgets: (budgets: BudgetRule[]) => Promise<void>;
   creditCardSettings: CreditCardSettingsMap;
   saveCreditCardSettings: (settings: CreditCardSettingsMap) => Promise<void>;
+  recurringPrefs: RecurringPrefs;
+  setRecurringChargeStatus: (chargeId: string, status: RecurringManageStatus) => Promise<void>;
 }
 
 export type FinanceContextType = FinanceRecordsContextType & FinanceSettingsContextType;
@@ -169,6 +177,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [globalExcludeTravel, setGlobalExcludeTravel] = useState(false);
+  const [recurringPrefs, setRecurringPrefs] = useState<RecurringPrefs>({ byId: {} });
   const [customMappings, setCustomMappings] = useState<CustomAccountMappings>({});
   const [excludedAccounts, setExcludedAccounts] = useState<string[]>([]);
   const [budgetConfig, setBudgetConfig] = useState<BudgetGlobalConfig>({
@@ -220,13 +229,15 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       loadBudgets(),
       loadCreditCardSettings(),
       loadProjectPrefs(),
-    ]).then(([mappings, exclusions, config, rules, cards, projectPrefs]) => {
+      loadRecurringPrefs(),
+    ]).then(([mappings, exclusions, config, rules, cards, projectPrefs, recurring]) => {
       setCustomMappings(mappings);
       setExcludedAccounts(exclusions);
       setBudgetConfig(config);
       setBudgets(rules);
       setCreditCardSettings(cards);
       setGlobalExcludeTravel(projectPrefs.globalExcludeTravel);
+      setRecurringPrefs(recurring);
     });
   }, []);
 
@@ -302,6 +313,19 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       showPersistenceIssueAlert('無法儲存「排除旅遊」設定。');
       setPersistenceError('無法儲存「排除旅遊」設定。');
     });
+  }, []);
+
+  const setRecurringChargeStatus = useCallback(async (chargeId: string, status: RecurringManageStatus) => {
+    try {
+      const next = await setRecurringChargeStatusService(chargeId, status);
+      setRecurringPrefs(next);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save recurring charge status', error);
+      showPersistenceIssueAlert('無法儲存固定支出狀態。');
+      setPersistenceError('無法儲存固定支出狀態。');
+      throw error;
+    }
   }, []);
 
   const personalAccounts = useMemo(() => {
@@ -521,6 +545,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       saveBudgets,
       creditCardSettings,
       saveCreditCardSettings,
+      recurringPrefs,
+      setRecurringChargeStatus,
     }),
     [
       globalExcludeTravel,
@@ -537,6 +563,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       saveBudgets,
       creditCardSettings,
       saveCreditCardSettings,
+      recurringPrefs,
+      setRecurringChargeStatus,
     ],
   );
 

@@ -12,6 +12,8 @@ type Props = {
     recurring: RecurringCharge[];
     periodicCount: number;
     inferredCount: number;
+    monthlyEstimate?: number;
+    pendingCount?: number;
     onChargePress: (charge: RecurringCharge) => void;
     onExpandAll: () => void;
 };
@@ -20,6 +22,8 @@ export default function RecurringChargesCard({
     recurring,
     periodicCount,
     inferredCount,
+    monthlyEstimate,
+    pendingCount = 0,
     onChargePress,
     onExpandAll,
 }: Props) {
@@ -30,6 +34,7 @@ export default function RecurringChargesCard({
         [recurring],
     );
 
+    if (recurring.length === 0 && !pendingCount) return null;
     if (recurring.length === 0) return null;
 
     return (
@@ -39,8 +44,14 @@ export default function RecurringChargesCard({
                 <Text style={styles.sparkHint}>
                     {periodicCount} 筆週期
                     {inferredCount > 0 ? ` · ${inferredCount} 筆偵測` : ''}
+                    {pendingCount > 0 ? ` · ${pendingCount} 待確認` : ''}
                 </Text>
             </View>
+            {monthlyEstimate != null && monthlyEstimate > 0 ? (
+                <Text style={styles.estimateLine}>
+                    已確認月估 {formatMoney(monthlyEstimate)}
+                </Text>
+            ) : null}
             {preview.map((charge, index) => (
                 <RecurringRow
                     key={charge.id}
@@ -121,6 +132,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     sparkHeader: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 4 },
     sparkTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary },
     sparkHint: { fontSize: 11, color: colors.textMuted },
+    estimateLine: { fontSize: 12, color: colors.textMuted, marginBottom: 4 },
     recurringRow: { paddingVertical: 10 },
     recurringTop: { flexDirection: 'row', alignItems: 'center', gap: 8 },
     recurringName: { flex: 1, minWidth: 0, fontSize: 14, fontWeight: '600', color: colors.textPrimary },

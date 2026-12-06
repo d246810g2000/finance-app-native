@@ -18,7 +18,6 @@ import {
     type HealthInsight,
     type RecurringCharge,
 } from '../../services/health/financialHealthService';
-import { formatRecurringCadence } from '../../services/health/recurringCharges';
 import { buildHealthScreenData } from './healthViewModel';
 import {
     buildAdvanceDrilldown,
@@ -51,18 +50,33 @@ import HealthGlanceGrid from './components/HealthGlanceGrid';
 import InsightsSection from './components/InsightsSection';
 import { monthProgress } from '../../services/health/monthProgress';
 import RecurringChargesCard from './components/RecurringChargesCard';
+import RecurringManageSheet from './components/RecurringManageSheet';
 import AdvanceNetWorthRow from './components/AdvanceNetWorthRow';
 import DataQualitySection from './components/DataQualitySection';
 import ExpenseMix from './components/ExpenseMix';
 import CashflowYearChart from './components/CashflowYearChart';
-import { INSIGHT_BADGE, monthShort, shortDate } from './components/healthFormat';
+import { INSIGHT_BADGE, monthShort } from './components/healthFormat';
+import {
+    applyRecurringPrefs,
+    filterActiveRecurring,
+    summarizeRecurringManage,
+    type ManagedRecurringCharge,
+} from '../../services/health/recurringManage';
+import { getUpcomingPayments } from '../../services/health/recurringCharges';
 
 export default function HealthScreen() {
     const { width } = useWindowDimensions();
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
     const { records } = useFinanceRecords();
-    const { budgets, budgetConfig, excludedAccounts, customMappings } = useFinanceSettings();
+    const {
+        budgets,
+        budgetConfig,
+        excludedAccounts,
+        customMappings,
+        recurringPrefs,
+        setRecurringChargeStatus,
+    } = useFinanceSettings();
     const isFocused = useIsFocused();
     const {
         targetMonth,
@@ -142,7 +156,25 @@ export default function HealthScreen() {
     );
 
     const [untaggedVisible, setUntaggedVisible] = useState(false);
-    const [pickSheet, setPickSheet] = useState<'reminders' | 'recurring' | null>(null);
+    const [pickSheet, setPickSheet] = useState<'reminders' | null>(null);
+    const [recurringManageVisible, setRecurringManageVisible] = useState(false);
+
+    const managedRecurring = useMemo(
+        () => applyRecurringPrefs(dashboard.recurring, recurringPrefs, scopedRows),
+        [dashboard.recurring, recurringPrefs, scopedRows],
+    );
+    const activeRecurring = useMemo(
+        () => filterActiveRecurring(managedRecurring),
+        [managedRecurring],
+    );
+    const recurringSummary = useMemo(
+        () => summarizeRecurringManage(managedRecurring),
+        [managedRecurring],
+    );
+    const managedUpcoming = useMemo(
+        () => getUpcomingPayments(activeRecurring, new Date()),
+        [activeRecurring],
+    );
     const untaggedGroups = useMemo(
         () => (untaggedVisible ? groupUntaggedRecords(records, { excludedAccounts }) : []),
         [untaggedVisible, records, excludedAccounts],
@@ -171,6 +203,7 @@ export default function HealthScreen() {
     useEffect(() => {
         setDrilldown(null);
         setPickSheet(null);
+        setRecurringManageVisible(false);
     }, [ownership, targetMonth]);
 
     const openScoreDrilldown = useCallback((scoreKey: keyof typeof dashboard.health.breakdown) => {
@@ -219,20 +252,20 @@ export default function HealthScreen() {
 
     const openReminders = useCallback(() => {
         const insights = dashboard.insights;
-        const upcoming = dashboard.upcoming;
+        const upcoming = managedUpcoming;
         if (insights.length === 1 && upcoming.length === 0) {
             openInsightDrilldown(insights[0]);
             return;
         }
         if (insights.length === 0 && upcoming.length === 1) {
-            const charge = dashboard.recurring.find((item) => item.id === upcoming[0].chargeId);
+            const charge = activeRecurring.find((item) => item.id === upcoming[0].chargeId);
             if (charge) {
                 openRecurringDrilldown(charge);
                 return;
             }
         }
         setPickSheet('reminders');
-    }, [dashboard.insights, dashboard.upcoming, dashboard.recurring, openInsightDrilldown, openRecurringDrilldown]);
+    }, [dashboard.insights, managedUpcoming, activeRecurring, openInsightDrilldown, openRecurringDrilldown]);
 
     const onPickSelect = useCallback((id: string) => {
         setPickSheet(null);
@@ -242,13 +275,17 @@ export default function HealthScreen() {
             return;
         }
         if (id.startsWith('upcoming:')) {
-            const charge = dashboard.recurring.find((item) => item.id === id.slice('upcoming:'.length));
+            const charge = activeRecurring.find((item) => item.id === id.slice('upcoming:'.length));
             if (charge) openRecurringDrilldown(charge);
-            return;
         }
-        const charge = dashboard.recurring.find((item) => item.id === id);
-        if (charge) openRecurringDrilldown(charge);
-    }, [dashboard.insights, dashboard.recurring, openInsightDrilldown, openRecurringDrilldown]);
+    }, [dashboard.insights, activeRecurring, openInsightDrilldown, openRecurringDrilldown]);
+
+    const openRecurringManage = useCallback(() => setRecurringManageVisible(true), []);
+    const closeRecurringManage = useCallback(() => setRecurringManageVisible(false), []);
+    const onManagedRecurringView = useCallback((charge: ManagedRecurringCharge) => {
+        setRecurringManageVisible(false);
+        openRecurringDrilldown(charge);
+    }, [openRecurringDrilldown]);
 
     const openDuplicateDrilldown = useCallback(() => {
         setDrilldown(buildDuplicateCandidateDrilldown({ report: dataQuality }));
@@ -272,23 +309,23 @@ export default function HealthScreen() {
     }, [colors]);
 
     const chartsReady = useIdleReady(isFocused && !dashboard.health.insufficientData);
-    const canOpenReminders = dashboard.insights.length + dashboard.upcoming.length > 0;
+    const canOpenReminders = dashboard.insights.length + managedUpcoming.length > 0;
     const recurringStats = useMemo(() => {
         let periodic = 0;
         let inferred = 0;
-        for (const item of dashboard.recurring) {
+        for (const item of activeRecurring) {
             if (item.source === 'periodic') periodic += 1;
             else if (item.source === 'inferred') inferred += 1;
         }
         return { periodic, inferred };
-    }, [dashboard.recurring]);
-    const reminderHint = dashboard.insights.length > 0 && dashboard.upcoming.length > 0
-        ? `即將 ${dashboard.upcoming.length}`
+    }, [activeRecurring]);
+    const reminderHint = dashboard.insights.length > 0 && managedUpcoming.length > 0
+        ? `即將 ${managedUpcoming.length}`
         : undefined;
     const reminderValue = dashboard.insights.length > 0
         ? `${dashboard.insights.length} 則`
-        : dashboard.upcoming.length > 0
-            ? `${dashboard.upcoming.length} 筆即將`
+        : managedUpcoming.length > 0
+            ? `${managedUpcoming.length} 筆即將`
             : '沒有';
     const insightsOpenLabel = useMemo(() => {
         const progress = monthProgress(targetMonth, new Date());
@@ -310,8 +347,8 @@ export default function HealthScreen() {
         },
         {
             key: 'upcoming',
-            label: dashboard.upcoming.length ? '即將扣款（45 天內）' : undefined,
-            items: dashboard.upcoming.map((payment) => ({
+            label: managedUpcoming.length ? '即將扣款（45 天內）' : undefined,
+            items: managedUpcoming.map((payment) => ({
                 id: `upcoming:${payment.chargeId}`,
                 title: payment.merchant,
                 subtitle: `${payment.date} · ${payment.source === 'periodic' ? '週期' : '偵測'}`,
@@ -319,18 +356,7 @@ export default function HealthScreen() {
                 trailingColor: colors.red,
             })),
         },
-    ], [dashboard.insights, dashboard.upcoming, colors.red]);
-    const recurringSections = useMemo(() => [{
-        key: 'recurring',
-        items: dashboard.recurring.map((charge) => ({
-            id: charge.id,
-            title: charge.merchant,
-            subtitle: `${formatRecurringCadence(charge)} · ${charge.occurrences} 次 · 下次 ${shortDate(charge.nextDate)}`,
-            trailing: formatMoney(charge.amount),
-            trailingColor: colors.red,
-            badge: charge.source === 'periodic' ? '週期' : '偵測',
-        })),
-    }], [dashboard.recurring, colors.red]);
+    ], [dashboard.insights, managedUpcoming, colors.red]);
 
     const cashflowYearPoints = useMemo(
         () => dashboard.cashflowYear.map((item) => ({
@@ -339,8 +365,6 @@ export default function HealthScreen() {
         })),
         [dashboard.cashflowYear],
     );
-
-    const onExpandRecurring = useCallback(() => setPickSheet('recurring'), []);
 
     return (
         <View style={styles.root}>
@@ -399,7 +423,7 @@ export default function HealthScreen() {
                             behavior={dashboard.behavior}
                             structure={dashboard.structure}
                             insightsCount={dashboard.insights.length}
-                            upcomingCount={dashboard.upcoming.length}
+                            upcomingCount={managedUpcoming.length}
                             reminderValue={reminderValue}
                             reminderHint={reminderHint}
                             canOpenReminders={canOpenReminders}
@@ -409,11 +433,13 @@ export default function HealthScreen() {
                         />
 
                         <RecurringChargesCard
-                            recurring={dashboard.recurring}
+                            recurring={activeRecurring}
                             periodicCount={recurringStats.periodic}
                             inferredCount={recurringStats.inferred}
+                            monthlyEstimate={recurringSummary.monthlyConfirmed}
+                            pendingCount={recurringSummary.pendingCount}
                             onChargePress={openRecurringDrilldown}
-                            onExpandAll={onExpandRecurring}
+                            onExpandAll={openRecurringManage}
                         />
 
                         <AdvanceNetWorthRow
@@ -455,14 +481,21 @@ export default function HealthScreen() {
 
             <PickListSheet
                 visible={pickSheet != null}
-                title={pickSheet === 'recurring' ? '固定扣款' : '提醒'}
-                subtitle={pickSheet === 'recurring'
-                    ? '點一列看歷次扣款。週期來自 AndroMoney，偵測只是候選'
-                    : '點一則看相關交易'}
-                sections={pickSheet === 'recurring' ? recurringSections : reminderSections}
-                emptyText={pickSheet === 'recurring' ? '沒有固定扣款' : '沒有提醒'}
+                title="提醒"
+                subtitle="點一則看相關交易"
+                sections={reminderSections}
+                emptyText="沒有提醒"
                 onClose={() => setPickSheet(null)}
                 onSelect={onPickSelect}
+            />
+
+            <RecurringManageSheet
+                visible={recurringManageVisible}
+                charges={managedRecurring}
+                summary={recurringSummary}
+                onClose={closeRecurringManage}
+                onViewTransactions={onManagedRecurringView}
+                onSetStatus={setRecurringChargeStatus}
             />
 
             <UntaggedReviewSheet

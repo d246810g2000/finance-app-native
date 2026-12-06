@@ -40,6 +40,15 @@ export type {
 export { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
 export { rankInsights, insightDedupeKey } from './insightRanking';
 export { detectOutlierTransactions, isExcludedOutlierProject } from './outlierTxnService';
+export {
+  applyRecurringPrefs,
+  estimateAnnualCost,
+  filterActiveRecurring,
+  summarizeRecurringManage,
+  RECURRING_STATUS_LABEL,
+} from './recurringManage';
+export type { ManagedRecurringCharge, RecurringManageSummary } from './recurringManage';
+export type { RecurringManageStatus, RecurringPrefs } from './recurringPrefsService';
 export type { RecurringCharge, UpcomingPayment } from './recurringCharges';
 export {
   applyHealthScope,
