@@ -4,15 +4,15 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHeader from '../ui/SheetHeader';
-import { CreditCardSettings } from '../../types';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import SheetHeader from '../../../components/ui/SheetHeader';
+import { CreditCardSettings } from '../../../types';
 import {
   clampStatementDay,
   DEFAULT_STATEMENT_DAY,
-} from '../../services/creditCardSettingsService';
+} from '../../../services/creditCardSettingsService';
 
 interface CreditCardSettingsSheetProps {
   visible: boolean;

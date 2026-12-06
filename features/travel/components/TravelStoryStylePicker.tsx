@@ -13,9 +13,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
 import { LinearGradient } from 'expo-linear-gradient';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { TravelProject } from '../../services/shared';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { TravelProject } from '../../../services/shared';
 import TravelStoryCard, {
     STORY_CAPTURE_WIDTH,
     STORY_CAPTURE_HEIGHT,

@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { TransformedRecord } from '../../types';
+import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { TransformedRecord } from '../../../types';
 import { formatNT, getRankLabel } from './travelDetailFormat';
 
 interface TravelRankingCardProps {

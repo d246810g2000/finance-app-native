@@ -3,9 +3,9 @@ import { View, Text, Pressable, ScrollView, StyleSheet } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { TravelProject } from '../../services/shared';
+import { AppColors } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { TravelProject } from '../../../services/shared';
 import DateCapsuleFilter from './DateCapsuleFilter';
 import TravelOverviewTab from './TravelOverviewTab';
 import TravelDayTab from './TravelDayTab';
@@ -21,7 +21,7 @@ import {
     buildTravelSpendingDates,
     buildTravelTopExpenses,
     findTravelPeakDay,
-} from '../../viewModels/travelDetailViewModel';
+} from '../travelDetailViewModel';
 
 interface TravelDetailScreenProps {
     project: TravelProject;

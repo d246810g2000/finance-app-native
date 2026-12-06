@@ -288,6 +288,13 @@ export default function BudgetScreen() {
         return 'other-expenses';
     }, []);
 
+    const getItemType = useCallback((row: DailyRow) => row.kind, []);
+
+    const refreshControl = useMemo(
+        () => <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />,
+        [refreshing, onRefresh],
+    );
+
     return (
         <View style={styles.container}>
             <MonthPageHeader
@@ -302,17 +309,18 @@ export default function BudgetScreen() {
                 data={dailyRows}
                 renderItem={renderItem}
                 keyExtractor={keyExtractor}
-                getItemType={(row) => row.kind}
+                getItemType={getItemType}
                 ListHeaderComponent={listHeader}
                 ListFooterComponent={listFooter}
                 style={styles.list}
                 contentContainerStyle={styles.scrollContent}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+                refreshControl={refreshControl}
+                drawDistance={320}
             />
 
-            {isModalOpen && (
+            {isModalOpen ? (
                 <BudgetSettingModal
-                    visible={isModalOpen}
+                    visible
                     onClose={() => setIsModalOpen(false)}
                     onSave={handleSaveBudget}
                     editingId={editingId}
@@ -321,14 +329,16 @@ export default function BudgetScreen() {
                     uniqueCategories={uniqueCategories}
                     allRawRecords={records}
                 />
-            )}
+            ) : null}
 
-            <MonthPickerModal
-                visible={showMonthPicker}
-                selected={targetMonth}
-                onClose={closeMonthPicker}
-                onSelect={selectMonth}
-            />
+            {showMonthPicker ? (
+                <MonthPickerModal
+                    visible
+                    selected={targetMonth}
+                    onClose={closeMonthPicker}
+                    onSelect={selectMonth}
+                />
+            ) : null}
 
             <DetailModalHost modal={detailModal} onClose={closeDetailModal} />
         </View>

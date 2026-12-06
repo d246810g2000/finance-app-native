@@ -5,8 +5,8 @@ import {
 } from 'react-native';
 import ReanimatedSwipeable, { SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 import { Ionicons } from '@expo/vector-icons';
-import { hapticLight, hapticMedium } from '../../utils/haptics';
-import { formatNumber } from '../../utils/format';
+import { hapticLight, hapticMedium } from '../../../utils/haptics';
+import { formatNumber } from '../../../utils/format';
 import Reanimated, {
   SharedValue,
   useAnimatedStyle,
@@ -14,14 +14,14 @@ import Reanimated, {
   withTiming,
   interpolateColor,
 } from 'react-native-reanimated';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { RawRecord } from '../../types';
+import { AppColors } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { RawRecord } from '../../../types';
 import {
   getRecordSpendAmount,
   resolveRecordCardName,
-} from '../../services/reconciliationService';
-import { parseFormattedDate, zeroPadDate } from '../../utils/dateUtils';
+} from '../../../services/reconciliationService';
+import { parseFormattedDate, zeroPadDate } from '../../../utils/dateUtils';
 
 interface ReconcileSwipeRowProps {
   record: RawRecord;

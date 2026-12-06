@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { AppColors, CATEGORY_COLORS, RADIUS, SHADOWS, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { TransformedRecord } from '../../types';
-import EmptyState from '../ui/EmptyState';
+import { AppColors, CATEGORY_COLORS, RADIUS, SHADOWS, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { TransformedRecord } from '../../../types';
+import EmptyState from '../../../components/ui/EmptyState';
 import { formatCapsuleDateLabel } from './DateCapsuleFilter';
 import TravelExpenseRow from './TravelExpenseRow';
 import TravelRankingCard from './TravelRankingCard';

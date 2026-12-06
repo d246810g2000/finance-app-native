@@ -18,5 +18,5 @@
 | 預算狀態 | `budgetService` |
 | 財務健檢 | `financialHealthService` |
 | 持久化 | `persistence/*`（僅經 FinanceContext） |
-| Feature UI | `features/upload`、`features/health`、`features/investment`（路由只做 re-export） |
+| Feature UI | `features/upload`、`health`、`investment`、`project`、`reconciliation`、`search`、`travel` |
 | 帳戶明細 ledger | `viewModels/accountDetailViewModel` |

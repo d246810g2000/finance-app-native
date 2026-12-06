@@ -3,8 +3,8 @@ import {
   View, Text, StyleSheet, Modal, Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
+import { AppColors } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
 
 export type ReconStatusFilter = 'all' | 'open' | 'done';
 

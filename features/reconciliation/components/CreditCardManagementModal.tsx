@@ -11,11 +11,11 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { useFinance } from '../../context/FinanceContext';
-import { useFinanceUI } from '../../context/FinanceUIContext';
-import { getCategoryForAccount } from '../../services/core/attribution';
+import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { useFinance } from '../../../context/FinanceContext';
+import { useFinanceUI } from '../../../context/FinanceUIContext';
+import { getCategoryForAccount } from '../../../services/core/attribution';
 import {
   getSettingsForCard,
   getStatementGroupNames,
@@ -24,11 +24,11 @@ import {
   clearStatementGroup,
   clampStatementDay,
   DEFAULT_STATEMENT_DAY,
-} from '../../services/creditCardSettingsService';
-import { CreditCardSettings } from '../../types';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHeader from '../ui/SheetHeader';
-import SheetHandle from '../ui/SheetHandle';
+} from '../../../services/creditCardSettingsService';
+import { CreditCardSettings } from '../../../types';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import SheetHeader from '../../../components/ui/SheetHeader';
+import SheetHandle from '../../../components/ui/SheetHandle';
 import CreditCardSettingsSheet from './CreditCardSettingsSheet';
 
 interface CreditCardManagementModalProps {

@@ -32,7 +32,8 @@ npm start
 
 ## 架構速覽
 
-- 路由 `app/` 保持**薄**；功能共置在 `features/<name>/`（已有 `upload`、`health`、`investment`）。新功能優先同形。
+- 路由 `app/` 保持**薄**；功能共置在 `features/<name>/`（`upload`、`health`、`investment`、`project`、`reconciliation`、`search`、`travel`）。新功能優先同形。
+- v1 實機驗收：[docs/feature-map/launch-checklist.md](docs/feature-map/launch-checklist.md)
 - 商業邏輯 `services/`（pure）；跨 feature 的畫面聚合可留 `viewModels/`，feature 專用聚合放 `features/*/`.
 - 儲存：SQLite `finance_records.db`；`raw_json` 為來源。無 migration runner。
 - 原生 `android/`／`ios/` gitignored；UI 用 `theme.ts` M3。

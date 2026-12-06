@@ -2,9 +2,9 @@ import React, { useMemo } from 'react';
 import { View, Text, StyleSheet, type NativeSyntheticEvent, type NativeScrollEvent } from 'react-native';
 import { FlashList, type ListRenderItem } from '@shopify/flash-list';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { RawRecord } from '../../types';
+import { AppColors } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { RawRecord } from '../../../types';
 
 const LIST_CONTENT_STYLE = { paddingBottom: 8, flexGrow: 1 } as const;
 

@@ -26,7 +26,7 @@ import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import SectionHeader from '../../components/ui/SectionHeader';
-import ProjectSettingsModal, { getAutoTimelineProjectNames } from '../../components/project/ProjectSettingsModal';
+import ProjectSettingsModal, { getAutoTimelineProjectNames } from './components/ProjectSettingsModal';
 import { TRAVEL_PROJECT_REGEX, ProjectData } from '../../services/shared';
 import { Ionicons } from '@expo/vector-icons';
 import ModalBackdrop from '../../components/ui/ModalBackdrop';
@@ -499,19 +499,21 @@ export default function ProjectScreen() {
                 </ModalBackdrop>
             </Modal>
 
-            <ProjectSettingsModal
-                visible={settingsVisible}
-                onClose={() => setSettingsVisible(false)}
-                config={budgetConfig}
-                onSaveConfig={saveBudgetConfig}
-                allRawRecords={records}
-                lifecycles={allLifecycles}
-                globalExcludeTravel={globalExcludeTravel}
-                onExcludeTravelChange={setGlobalExcludeTravel}
-                budgets={budgets}
-                onSaveBudgets={saveBudgets}
-                uniqueCategories={uniqueCategories}
-            />
+            {settingsVisible ? (
+                <ProjectSettingsModal
+                    visible
+                    onClose={() => setSettingsVisible(false)}
+                    config={budgetConfig}
+                    onSaveConfig={saveBudgetConfig}
+                    allRawRecords={records}
+                    lifecycles={allLifecycles}
+                    globalExcludeTravel={globalExcludeTravel}
+                    onExcludeTravelChange={setGlobalExcludeTravel}
+                    budgets={budgets}
+                    onSaveBudgets={saveBudgets}
+                    uniqueCategories={uniqueCategories}
+                />
+            ) : null}
         </View>
     );
 }

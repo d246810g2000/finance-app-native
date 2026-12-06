@@ -3,18 +3,18 @@ import {
   StyleSheet, Modal, Pressable, Alert, InteractionManager,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RADIUS, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
-import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
-import { useFinance } from '../../context/FinanceContext';
-import { RawRecord } from '../../types';
+import { RADIUS, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
+import { useBottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
+import { useFinance } from '../../../context/FinanceContext';
+import { RawRecord } from '../../../types';
 import {
   initializeAccountData,
   filterAndSortRecords,
   updateAccountBalancesAndSnapshots,
-} from '../../services/aggregationService';
+} from '../../../services/aggregationService';
 import {
   getLatestClosedPeriod,
   getStatementPeriod,
@@ -26,14 +26,14 @@ import {
   StatementPeriod,
   ReconSortOrder,
   parsePeriodKey,
-} from '../../services/reconciliationService';
+} from '../../../services/reconciliationService';
 import {
   getSettingsForCard,
   getStatementGroupCards,
   getGroupStatementDay,
   applyStatementGroup,
   getStatementGroupNames,
-} from '../../services/creditCardSettingsService';
+} from '../../../services/creditCardSettingsService';
 import ReconcileSwipeRow from './ReconcileSwipeRow';
 import ReconFooterBar from './ReconFooterBar';
 import CreditCardSettingsSheet from './CreditCardSettingsSheet';

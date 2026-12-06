@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState, useMemo } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState, useMemo } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, ScrollView, useWindowDimensions, type ColorValue } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -9,9 +9,12 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { useFinanceUI, type PageAction } from '../../context/FinanceUIContext';
 import { useFinance } from '../../context/FinanceContext';
 import SettingsModal from '../settings/SettingsModal';
-import CreditCardManagementModal from '../reconciliation/CreditCardManagementModal';
 import AccountMappingModal from '../account/AccountMappingModal';
 import { MOTION_DURATION } from '../ui/motion';
+
+const CreditCardManagementModal = lazy(() =>
+  import('../../features/reconciliation').then((m) => ({ default: m.CreditCardManagementModal })),
+);
 
 const MENU_MAX_WIDTH = 320;
 
@@ -382,10 +385,12 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                 />
             ) : null}
             {isCreditCardSettingsVisible ? (
-                <CreditCardManagementModal
-                    visible={isCreditCardSettingsVisible}
-                    onClose={() => setIsCreditCardSettingsVisible(false)}
-                />
+                <Suspense fallback={null}>
+                    <CreditCardManagementModal
+                        visible
+                        onClose={() => setIsCreditCardSettingsVisible(false)}
+                    />
+                </Suspense>
             ) : null}
             {isMappingVisible ? (
                 <AccountMappingModal

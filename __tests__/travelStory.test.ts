@@ -7,7 +7,7 @@ import {
     formatStoryMonthDay,
     peakStoryDay,
     storyDayAxisLabel,
-} from '../viewModels/travelStory';
+} from '../features/travel/travelStory';
 
 describe('travelStory', () => {
     it('fills each trip day and skips bookings outside the window', () => {

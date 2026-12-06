@@ -8,4 +8,6 @@
 - [ ] 日明細金額加總與概覽一致
 
 ## 相關模組
-- `services/shared.ts`、`viewModels/travelDetailViewModel.ts`、`viewModels/travelStory.ts`
+- Feature：`features/travel/`（列表、明細、story）
+- `services/shared.ts`（旅遊專案聚合）
+- 薄路由：`app/(tabs)/travel.tsx`、`app/travel/[name].tsx`

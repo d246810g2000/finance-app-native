@@ -12,8 +12,12 @@ import { useFinanceUI } from '../../context/FinanceUIContext';
 import { useRouter } from 'expo-router';
 import { hapticSelection } from '../../utils/haptics';
 
-const SearchModal = lazy(() => import('../../components/SearchModal'));
-const ReconciliationModal = lazy(() => import('../../components/reconciliation/ReconciliationModal'));
+const SearchModal = lazy(() =>
+  import('../../features/search').then((m) => ({ default: m.SearchModal })),
+);
+const ReconciliationModal = lazy(() =>
+  import('../../features/reconciliation').then((m) => ({ default: m.ReconciliationModal })),
+);
 
 type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
 

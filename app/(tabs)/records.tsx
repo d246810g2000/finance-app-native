@@ -28,6 +28,12 @@ import {
 type SortKey = '日期' | '主類別' | '金額';
 type SortDirection = 'asc' | 'desc';
 
+const RECORDS_SORT_OPTIONS: { key: SortKey; label: string }[] = [
+    { key: '日期', label: '日期' },
+    { key: '主類別', label: '類別' },
+    { key: '金額', label: '金額' },
+];
+
 export default function CalendarScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -280,6 +286,35 @@ export default function CalendarScreen() {
         setSelectedRecord(item);
     }, []);
 
+    const handleSortChange = useCallback((key: string, direction: SortDirection) => {
+        setSortConfig({ key: key as SortKey, direction });
+    }, []);
+
+    const recordsGetItemType = useCallback((row: RecordsListRow) => row.kind, []);
+
+    const refreshControl = useMemo(
+        () => (
+            <RefreshControl
+                refreshing={refreshing}
+                onRefresh={onRefresh}
+                tintColor={colors.primary}
+                colors={[colors.primary]}
+            />
+        ),
+        [refreshing, onRefresh, colors.primary],
+    );
+
+    const listEmpty = useMemo(
+        () => (
+            <EmptyState
+                icon="receipt-outline"
+                title="尚無記錄"
+                description={searchFilters ? '試著調整搜尋條件' : '切換日期範圍或到「資料管理」匯入 CSV'}
+            />
+        ),
+        [searchFilters],
+    );
+
     const renderFlashItem = useCallback(({ item: row }: { item: RecordsListRow }) => {
         if (row.kind === 'header') {
             return <RecordsListSectionHeader title={row.title} />;
@@ -312,14 +347,10 @@ export default function CalendarScreen() {
             {!searchFilters && (
                 <SortChips
                     variant="bar"
-                    options={[
-                        { key: '日期', label: '日期' },
-                        { key: '主類別', label: '類別' },
-                        { key: '金額', label: '金額' },
-                    ]}
+                    options={RECORDS_SORT_OPTIONS}
                     activeKey={sortConfig.key}
                     direction={sortConfig.direction}
-                    onChange={(key, direction) => setSortConfig({ key, direction })}
+                    onChange={handleSortChange}
                 />
             )}
 
@@ -328,32 +359,31 @@ export default function CalendarScreen() {
                 data={listData}
                 renderItem={renderFlashItem}
                 keyExtractor={recordsListRowKeyExtractor}
-                getItemType={(row) => row.kind}
-                refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} colors={[colors.primary]} />}
+                getItemType={recordsGetItemType}
+                refreshControl={refreshControl}
                 contentContainerStyle={styles.listContent}
-                ListEmptyComponent={
-                    <EmptyState
-                        icon="receipt-outline"
-                        title="尚無記錄"
-                        description={searchFilters ? '試著調整搜尋條件' : '切換日期範圍或到「資料管理」匯入 CSV'}
-                    />
-                }
+                ListEmptyComponent={listEmpty}
+                drawDistance={280}
             />
 
-            <RecordsCalendarModal
-                visible={showCalendarModal}
-                records={records}
-                currentDate={currentDate}
-                onClose={() => setShowCalendarModal(false)}
-                onDateClick={handleCalendarDateClick}
-            />
+            {showCalendarModal ? (
+                <RecordsCalendarModal
+                    visible
+                    records={records}
+                    currentDate={currentDate}
+                    onClose={() => setShowCalendarModal(false)}
+                    onDateClick={handleCalendarDateClick}
+                />
+            ) : null}
 
-            <DetailModal
-                visible={!!selectedRecord}
-                title={detailTitle}
-                records={selectedRecord ? [selectedRecord] : []}
-                onClose={() => setSelectedRecord(null)}
-            />
+            {selectedRecord ? (
+                <DetailModal
+                    visible
+                    title={detailTitle}
+                    records={[selectedRecord]}
+                    onClose={() => setSelectedRecord(null)}
+                />
+            ) : null}
         </View>
     );
 }

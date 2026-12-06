@@ -1,17 +1,17 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { formatNumber } from '../../utils/format';
+import { formatNumber } from '../../../utils/format';
 import { View, Text, StyleSheet, Modal, Pressable, ScrollView, Switch } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { RawRecord, BudgetGlobalConfig, BudgetRule } from '../../types';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHandle from '../ui/SheetHandle';
-import BatchBudgetModal from '../budget/BatchBudgetModal';
-import type { ProjectLifecycle } from '../../services/projectLifecycle';
-import { isTravelProjectName, sanitizeSplitProjects } from '../../services/projectDefinitions';
+import { RawRecord, BudgetGlobalConfig, BudgetRule } from '../../../types';
+import { AppColors } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import SheetHandle from '../../../components/ui/SheetHandle';
+import BatchBudgetModal from '../../../components/budget/BatchBudgetModal';
+import type { ProjectLifecycle } from '../../../services/projectLifecycle';
+import { isTravelProjectName, sanitizeSplitProjects } from '../../../services/projectDefinitions';
 
 /** 自動預設時間軸：排除日常專案，避免一進來被佔滿 */
 const AUTO_EXCLUDE_NAMES = new Set(['正常開銷', '共同開銷']);

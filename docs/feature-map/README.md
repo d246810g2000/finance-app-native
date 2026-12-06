@@ -8,13 +8,17 @@
 |------|--------|------------|------|
 | 總覽 Dashboard | 底部 Tab「總覽」 | 看到本期收支／資產 KPI；可開帳戶明細 | [dashboard.md](./dashboard.md) |
 | 明細 Records | 漢堡選單 → 明細（隱藏 tab） | 依日／週／月瀏覽；搜尋可過濾 | [records.md](./records.md) |
+| 搜尋 Search | 漢堡選單 → 搜尋 | 條件過濾後進明細 | [search.md](./search.md) |
 | 匯入 Upload | 漢堡選單 → 匯入 | 選 AndroMoney CSV 後合併成功 | [upload.md](./upload.md) |
 | 財務健檢 Health | Tab「健檢」 | KPI／Sankey／洞察可點進明細 | [health.md](./health.md) |
 | 預算 Budget | Tab「預算」 | 分類進度與固定支出合理 | [budget.md](./budget.md) |
 | 投資 Investment | Tab「投資」 | 持股／損益／時間線可讀 | [investment.md](./investment.md) |
+| 專案 Project | Tab「專案」 | 專案花費／生命週期／設定 | [project.md](./project.md) |
+| 對帳 Reconciliation | 帳戶明細／漢堡選單 | 信用卡帳單期對帳 | [reconciliation.md](./reconciliation.md) |
 | 旅遊 Travel | Tab「旅遊」 | 年度旅遊專案與日明細 | [travel.md](./travel.md) |
 | AI 助手 | 漢堡選單 → 助手 | 只依彙總回答，不洩漏逐筆 | [assistant.md](./assistant.md) |
 | Services 地圖 | — | 該 import 哪個模組 | [services.md](./services.md) |
+| v1 上線驗收 | — | 實機 10 分鐘 checklist | [launch-checklist.md](./launch-checklist.md) |
 
 ## 產品不變式（驗證時必守）
 

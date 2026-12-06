@@ -4,13 +4,13 @@ import { View, Text, StyleSheet, Modal, TextInput, ScrollView, Pressable, useWin
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS } from 'react-native-reanimated';
-import { useAppTheme } from '../context/ThemeContext';
-import { useFinanceRecords, buildSearchMetadata, type SearchFilters } from '../context/FinanceContext';
-import { useFinanceUI } from '../context/FinanceUIContext';
-import { AppColors, RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../theme';
-import HeaderMenuButton from './layout/HeaderMenuButton';
-import { DrumDatePicker } from './search/DrumDatePicker';
-import { MOTION_DURATION } from './ui/motion';
+import { useAppTheme } from '../../context/ThemeContext';
+import { useFinanceRecords, buildSearchMetadata, type SearchFilters } from '../../context/FinanceContext';
+import { useFinanceUI } from '../../context/FinanceUIContext';
+import { AppColors, RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
+import HeaderMenuButton from '../../components/layout/HeaderMenuButton';
+import { DrumDatePicker } from './DrumDatePicker';
+import { MOTION_DURATION } from '../../components/ui/motion';
 
 interface SearchModalProps {
     visible: boolean;

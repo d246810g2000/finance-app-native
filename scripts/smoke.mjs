@@ -27,10 +27,14 @@ const featureMapFiles = [
   'docs/feature-map/upload.md',
   'docs/feature-map/health.md',
   'docs/feature-map/records.md',
+  'docs/feature-map/search.md',
   'docs/feature-map/budget.md',
   'docs/feature-map/investment.md',
+  'docs/feature-map/project.md',
+  'docs/feature-map/reconciliation.md',
   'docs/feature-map/travel.md',
   'docs/feature-map/assistant.md',
+  'docs/feature-map/launch-checklist.md',
 ];
 
 const featureRoots = [
@@ -40,6 +44,14 @@ const featureRoots = [
   'features/health/HealthScreen.tsx',
   'features/investment/index.ts',
   'features/investment/InvestmentScreen.tsx',
+  'features/project/index.ts',
+  'features/project/ProjectScreen.tsx',
+  'features/reconciliation/index.ts',
+  'features/reconciliation/components/ReconciliationModal.tsx',
+  'features/search/index.ts',
+  'features/search/SearchModal.tsx',
+  'features/travel/index.ts',
+  'features/travel/TravelScreen.tsx',
 ];
 
 const checks = [];
@@ -63,10 +75,18 @@ const missingFeatures = featureRoots.filter((f) => !fs.existsSync(path.join(ROOT
 checks.push({
   id: 'feature-colocation',
   ok: missingFeatures.length === 0,
-  detail: missingFeatures.length === 0 ? 'upload + health + investment feature packages present' : `missing: ${missingFeatures.join(', ')}`,
+  detail: missingFeatures.length === 0
+    ? 'core feature packages present (upload/health/investment/project/reconciliation/search/travel)'
+    : `missing: ${missingFeatures.join(', ')}`,
 });
 
-const thinRoutes = ['app/(tabs)/upload.tsx', 'app/(tabs)/health.tsx', 'app/(tabs)/investment.tsx'];
+const thinRoutes = [
+  'app/(tabs)/upload.tsx',
+  'app/(tabs)/health.tsx',
+  'app/(tabs)/investment.tsx',
+  'app/(tabs)/project.tsx',
+  'app/(tabs)/travel.tsx',
+];
 const thick = [];
 for (const f of thinRoutes) {
   const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -77,7 +97,9 @@ for (const f of thinRoutes) {
 checks.push({
   id: 'thin-routes',
   ok: thick.length === 0,
-  detail: thick.length === 0 ? 'upload/health/investment routes are thin re-exports' : `thick routes: ${thick.join(', ')}`,
+  detail: thick.length === 0
+    ? 'main tab routes are thin re-exports'
+    : `thick routes: ${thick.join(', ')}`,
 });
 
 const ok = checks.every((c) => c.ok);

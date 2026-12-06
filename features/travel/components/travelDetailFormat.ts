@@ -1,7 +1,7 @@
-import { formatInteger } from '../../utils/format';
-import { TransformedRecord } from '../../types';
+import { formatInteger } from '../../../utils/format';
+import { TransformedRecord } from '../../../types';
 
-export { buildCategoryBreakdown } from '../../viewModels/travelDetailViewModel';
+export { buildCategoryBreakdown } from '../travelDetailViewModel';
 
 export const formatNT = (amount: number) => `NT$${formatInteger(amount)}`;
 

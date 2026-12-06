@@ -1,8 +1,8 @@
 import React, { memo, useMemo } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { AppColors } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { TransformedRecord } from '../../types';
+import { AppColors } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { TransformedRecord } from '../../../types';
 import { formatNT, getRecordTitle } from './travelDetailFormat';
 
 interface TravelExpenseRowProps {

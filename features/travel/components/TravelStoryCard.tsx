@@ -3,8 +3,8 @@ import { View, Text, StyleSheet, TextProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PieChart } from 'react-native-gifted-charts';
-import { withContinuousRadius } from '../../theme';
-import { TravelProject } from '../../services/shared';
+import { withContinuousRadius } from '../../../theme';
+import { TravelProject } from '../../../services/shared';
 import {
     buildStoryCategories,
     buildStoryTopExpenses,
@@ -15,7 +15,7 @@ import {
     peakStoryDay,
     storyDayAxisLabel,
     storyRankDetail,
-} from '../../viewModels/travelStory';
+} from '../travelStory';
 
 /** 邏輯畫布 9:16；截圖輸出 1080×1920 */
 export const STORY_WIDTH = 360;
