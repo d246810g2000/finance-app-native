@@ -1,4 +1,5 @@
 import { applyBuiltInSplitProjects, calculateBudgetStatus } from './budgetService';
+import { buildRecordIndex } from '../core/recordIndex';
 import { RawRecord, BudgetRule, BudgetGlobalConfig } from '../../types';
 
 describe('applyBuiltInSplitProjects', () => {
@@ -147,24 +148,67 @@ describe('budgetService - calculation logic', () => {
       } as any,
     ];
 
-    const march = calculateBudgetStatus(
+    const assertHistorical = (recordIndex?: ReturnType<typeof buildRecordIndex>) => {
+      const march = calculateBudgetStatus(
+        records,
+        mockBudgets,
+        new Date(2026, 2, 1),
+        mockConfig,
+        recordIndex,
+      );
+      expect(march.nextFixedExpense?.name).toBe('住家支出');
+      expect(march.nextFixedExpense?.amount).toBe(12000);
+
+      // 9 月尚未繳：最近一筆 ≤ 8 月底應為 15k
+      const september = calculateBudgetStatus(
+        records,
+        mockBudgets,
+        new Date(2026, 8, 1),
+        mockConfig,
+        recordIndex,
+      );
+      expect(september.nextFixedExpense?.name).toBe('住家支出');
+      expect(september.nextFixedExpense?.amount).toBe(15000);
+    };
+
+    // 無 index（舊路徑）與 BudgetScreen 實際使用的 RecordIndex 路徑都要一致
+    assertHistorical();
+    assertHistorical(buildRecordIndex(records));
+  });
+
+  test('SYSTEM rows do not inflate budget spend (with RecordIndex)', () => {
+    const records: RawRecord[] = [
+      {
+        '日期': '20260305',
+        '分類': '餐飲食品',
+        '子分類': '午餐',
+        '專案': '正常開銷',
+        '金額': '200',
+        '幣別': 'TWD',
+        '付款(轉出)': 'Cash',
+        '收款(轉入)': '',
+      } as RawRecord,
+      {
+        '日期': '20260301',
+        '分類': 'SYSTEM',
+        '子分類': 'INIT_AMOUNT',
+        '專案': '',
+        '金額': '999999',
+        '幣別': 'TWD',
+        '付款(轉出)': '',
+        '收款(轉入)': 'Cash',
+      } as RawRecord,
+    ];
+    const index = buildRecordIndex(records);
+    const result = calculateBudgetStatus(
       records,
       mockBudgets,
       new Date(2026, 2, 1),
       mockConfig,
+      index,
     );
-    expect(march.nextFixedExpense?.name).toBe('住家支出');
-    expect(march.nextFixedExpense?.amount).toBe(12000);
-
-    // 9 月尚未繳：最近一筆 ≤ 8 月底應為 15k
-    const september = calculateBudgetStatus(
-      records,
-      mockBudgets,
-      new Date(2026, 8, 1),
-      mockConfig,
-    );
-    expect(september.nextFixedExpense?.name).toBe('住家支出');
-    expect(september.nextFixedExpense?.amount).toBe(15000);
+    expect(result.totalDailySpent).toBe(200);
+    expect(result.totalSpent).toBe(200);
   });
 
   test('rounds each expense and skips 其他/代付', () => {
