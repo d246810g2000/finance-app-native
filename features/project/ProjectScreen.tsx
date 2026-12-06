@@ -84,7 +84,7 @@ export default function ProjectScreen() {
     const navigation = useNavigation();
     const { colors, isDark } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { records, recordIndex } = useFinanceRecords();
+    const { records, recordIndex, ledgerEpoch } = useFinanceRecords();
     const {
         globalExcludeTravel,
         setGlobalExcludeTravel,
@@ -123,18 +123,18 @@ export default function ProjectScreen() {
 
     const allLifecycles = useFocusedMemo(
         isFocused,
-        () => computeProjectLifecycles(records, true),
-        [records],
+        () => computeProjectLifecycles(recordIndex.records, true),
+        [ledgerEpoch, recordIndex],
     );
 
     const projectsData = useMemo(() => buildProjectList({
-        records,
+        records: recordIndex.records,
         recordIndex,
         startDate,
         endDate,
         globalExcludeTravel,
         sortKey,
-    }), [records, recordIndex, startDate, endDate, globalExcludeTravel, sortKey]);
+    }), [ledgerEpoch, recordIndex, startDate, endDate, globalExcludeTravel, sortKey]);
 
     const totalExpenseAll = useMemo(
         () => projectsData.reduce((sum, p) => sum + p.totalExpense, 0),
@@ -147,8 +147,8 @@ export default function ProjectScreen() {
     );
 
     const uniqueCategories = useMemo(
-        () => listExpenseCategories(records),
-        [records],
+        () => listExpenseCategories(recordIndex.records),
+        [ledgerEpoch, recordIndex],
     );
 
     const largeProjectNames = useMemo(
@@ -168,7 +168,7 @@ export default function ProjectScreen() {
     const openPeriodDetail = useCallback(
         (projectName: string) => {
             const data = buildProjectPeriodDetail(
-                records,
+                recordIndex.records,
                 projectName,
                 startDate,
                 endDate,
@@ -177,7 +177,7 @@ export default function ProjectScreen() {
             setLifecycleModal(null);
             openDetailModal(`${projectName}（篩選區間）`, data);
         },
-        [records, recordIndex, startDate, endDate, openDetailModal]
+        [ledgerEpoch, recordIndex, startDate, endDate, openDetailModal]
     );
 
     /** 時間軸：點某月開該月明細 */
@@ -194,7 +194,7 @@ export default function ProjectScreen() {
             if (monthStart.getTime() > monthEnd.getTime()) return;
 
             const data = buildProjectPeriodDetail(
-                records,
+                recordIndex.records,
                 projectName,
                 monthStart,
                 monthEnd,
@@ -204,7 +204,7 @@ export default function ProjectScreen() {
             setLifecycleModal(null);
             openDetailModal(`${projectName} · ${yStr}.${mStr}`, data);
         },
-        [records, recordIndex, openDetailModal]
+        [ledgerEpoch, recordIndex, openDetailModal]
     );
 
     const monthsNewestFirst = useMemo(() => {

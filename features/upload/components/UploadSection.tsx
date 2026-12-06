@@ -290,7 +290,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                         )}
                         {importReport.unknownCurrencies.length > 0 ? (
                             <Text style={styles.reportWarn}>
-                                未支援匯率（已自加總排除）{importReport.unknownCurrencies.length} 種：
+                                無匯率幣別 {importReport.unknownCurrencies.length} 種（保留原幣、未當 0 元加總）：
                                 {importReport.unknownCurrencies.slice(0, 5).join('、')}
                                 {importReport.unknownCurrencies.length > 5 ? '…' : ''}
                             </Text>

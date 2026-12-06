@@ -6,10 +6,13 @@
  */
 export {
   convertAmountToTwd,
+  describeAmountConversion,
   getExchangeRate,
   isKnownCurrency,
   resolveExchangeRate,
+  EXCHANGE_RATES_AS_OF,
   type ExchangeRateResolution,
+  type AmountConversion,
 } from './parsing';
 
 export { splitFactor, isSharedAccount } from '../ledger/incomeScope';

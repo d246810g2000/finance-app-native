@@ -1,6 +1,8 @@
-import { EXCHANGE_RATES } from '../../config/constants';
+import { EXCHANGE_RATES, EXCHANGE_RATES_AS_OF } from '../../config/constants';
 import { parseFormattedDate } from '../../utils/dateUtils';
 import type { RawRecord } from '../../types';
+
+export { EXCHANGE_RATES_AS_OF };
 
 const CURRENCY_SYMBOLS = /[,￥$€£]/g;
 
@@ -49,6 +51,44 @@ export const convertAmountToTwd = (
   if (!known) return 0;
   return parseAmount(value) * rate;
 };
+
+export type AmountConversion = {
+  original: number;
+  currency: string;
+  twd: number;
+  known: boolean;
+  /** 有匯率時說明；未知時提示勿當成 0 元 */
+  displayHint: string;
+};
+
+/** UI／報告用：未知幣別保留原幣金額並標警告，加總仍排除 */
+export function describeAmountConversion(
+  value: RawRecord['金額'] | number | null | undefined,
+  currency: RawRecord['幣別'],
+): AmountConversion {
+  const resolved = resolveExchangeRate(currency);
+  const original = parseAmount(value);
+  if (!resolved.known) {
+    return {
+      original,
+      currency: resolved.currency || '???',
+      twd: 0,
+      known: false,
+      displayHint: `${resolved.currency || '未知幣別'} ${original}（無匯率，未納入台幣加總）`,
+    };
+  }
+  const twd = original * resolved.rate;
+  return {
+    original,
+    currency: resolved.currency,
+    twd,
+    known: true,
+    displayHint:
+      resolved.currency === 'TWD'
+        ? `TWD ${twd}`
+        : `${resolved.currency} ${original} ≈ TWD ${Math.round(twd)}（匯率基準 ${EXCHANGE_RATES_AS_OF}）`,
+  };
+}
 
 export const normalizeDate = (value: unknown): Date => parseFormattedDate(String(value ?? ''));
 export const isValidDate = (value: Date | null | undefined): value is Date =>

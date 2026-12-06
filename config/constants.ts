@@ -1,9 +1,20 @@
+/**
+ * 台幣換算匯率（近似即期）。
+ * 實際 CSV 目前主要出現：TWD / MYR / PHP / VND / USD。
+ * JPY／EUR 預留給旅遊場景；歷史交易與資產估值目前共用同一組常數（尚未做歷史匯率曲線）。
+ */
+export const EXCHANGE_RATES_AS_OF = '2026-03-01';
+
 export const EXCHANGE_RATES: { [key: string]: number } = {
-  'MYR': 6.87285,
-  'USD': 32.2755,
-  'PHP': 0.565,
-  'VND': 0.00128,
-  'TWD': 1,
+  TWD: 1,
+  USD: 32.2755,
+  MYR: 6.87285,
+  PHP: 0.565,
+  VND: 0.00128,
+  /** ~0.215 TWD per JPY（約 1 USD = 150 JPY 時） */
+  JPY: 0.215,
+  /** ~35 TWD per EUR */
+  EUR: 35.0,
 };
 
 export const PERSONAL_ACCOUNT_CATEGORIES: { [key: string]: string[] } = {

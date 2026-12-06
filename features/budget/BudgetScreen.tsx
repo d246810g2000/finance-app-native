@@ -36,7 +36,7 @@ import {
 export default function BudgetScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { records, recordIndex } = useFinanceRecords();
+    const { records, recordIndex, ledgerEpoch } = useFinanceRecords();
     const {
         budgets,
         saveBudgets,
@@ -70,8 +70,8 @@ export default function BudgetScreen() {
 
     const budgetCalc = useFocusedMemo(
         isFocused,
-        () => calculateBudgetStatus(records, budgets, targetMonth, config),
-        [records, budgets, targetMonth, config],
+        () => calculateBudgetStatus(records, budgets, targetMonth, config, recordIndex),
+        [ledgerEpoch, recordIndex, budgets, targetMonth, config],
     );
 
     const dailyRows = useMemo(
@@ -115,11 +115,11 @@ export default function BudgetScreen() {
             config.splitProjects,
             recordIndex,
         );
-    }, [records, recordIndex, targetMonth, config, customMappings]);
+    }, [ledgerEpoch, recordIndex, targetMonth, config, customMappings]);
 
     const uniqueCategories = useMemo(
-        () => (isModalOpen ? collectBudgetCategories(records) : []),
-        [isModalOpen, records],
+        () => (isModalOpen ? collectBudgetCategories(recordIndex.records) : []),
+        [isModalOpen, ledgerEpoch, recordIndex],
     );
 
     const openModal = useCallback((rule?: BudgetRule) => {

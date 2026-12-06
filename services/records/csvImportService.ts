@@ -200,6 +200,7 @@ export const parseCsvData = (csvText: string): RawRecord[] => {
 
 export type ImportReport = {
   totalRows: number;
+  /** CSV 仍保留；財務分析不納入（非刪除） */
   systemSkipped: number;
   importableRows: number;
   merchantFromField: number;
