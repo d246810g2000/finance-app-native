@@ -133,7 +133,7 @@ features/<name>/
 
 | 路徑 | 用途 |
 |------|------|
-| `types/` | 跨層型別（`RawRecord`…；`import from '…/types'`） |
+| `types/` | 跨層型別 barrel（`records`／`account`／`budget`／`ledger`／`chart`；`import from '…/types'`） |
 | `config/constants.ts` | 帳戶分類、匯率、資產類別 |
 | `theme.ts` | M3 視覺 token |
 | `context/` | Finance／UI／Theme |
