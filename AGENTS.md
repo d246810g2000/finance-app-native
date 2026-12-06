@@ -23,6 +23,7 @@ npm start
 | 文件 | 用途 |
 |------|------|
 | **[docs/architecture.md](docs/architecture.md)** | **分層、路由樹、同名資料夾、新功能放哪**（先讀） |
+| [docs/architecture-refactoring-spec.md](docs/architecture-refactoring-spec.md) | 分 Phase 重構規格（P0 資料正確性 → 效能 → VM → UI） |
 | [docs/feature-map/README.md](docs/feature-map/README.md) | 使用者表面 → 怎麼進、成功長怎樣 |
 | [docs/feature-map/services.md](docs/feature-map/services.md) | 該 `import` 哪個 service |
 | [app/README.md](app/README.md) | 為何有 `app/travel/`、隱藏 Tab |
@@ -41,7 +42,8 @@ npm start
 - Mutation 只經 `context/FinanceContext.tsx`；UI 不碰 persistence／sqlite。
 - **禁止** `import financeService`（檔案已移除）。用 `records/*`、`ledger/*`、`health/*`、`project/*`、`investment/*`、`merchant/*`、`core/*`。
 - 金額：`convertAmountToTwd`。日期：`parseFormattedDate`／`Date(y,m,d)`（禁字串 `new Date('YYYY…')`）。
-- 分帳只看 `config.splitProjects`。AI 助手只送彙總、不送逐筆。
+- 分帳只准走 `splitFactor`／`resolveExpenseSplitFactor`（同一實作；旅遊不折、投資股票看共享帳戶）。AI 助手只送彙總、不送逐筆。
+- 未知幣別不可當 1:1；經 `convertAmountToTwd`／`resolveExchangeRate`，未知則排除加總。
 
 ## 架構速覽
 

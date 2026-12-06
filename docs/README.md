@@ -3,6 +3,7 @@
 | 文件 | 用途 |
 |------|------|
 | [architecture.md](./architecture.md) | **先讀**：分層、路由、新功能放哪 |
+| [architecture-refactoring-spec.md](./architecture-refactoring-spec.md) | 分 Phase 重構規格（資料正確性優先；含禁止事項與驗收） |
 | [feature-map/](./feature-map/) | 使用者表面（Tab／Stack／Modal）→ 怎麼進、成功長怎樣 |
 | [project-definitions.md](./project-definitions.md) | AndroMoney 專案語意 |
 | [record-tuning-guide.md](./record-tuning-guide.md) | 記帳優化／稽核指引 |

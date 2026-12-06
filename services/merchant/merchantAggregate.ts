@@ -1,6 +1,5 @@
 import type { RawRecord } from '../../types';
-import { EXCHANGE_RATES } from '../../config/constants';
-import { convertAmountToTwd } from '../core/parsing';
+import { convertAmountToTwd, resolveExchangeRate } from '../core/parsing';
 import type { RecordIndex } from '../core/recordIndex';
 import { filterAndSortRecords } from '../ledger/aggregationService';
 import { extractMerchantName, normalizeNoteLines } from './merchantParse';
@@ -139,13 +138,10 @@ export const aggregateInvoiceProducts = (
 
     const products = parseInvoiceProducts(row['備註'] || '');
     products.forEach((p) => {
-      // 外幣發票少見：品項金額已是發票幣列，此處用列金額比例不處理；以 lineTotal 為準
-      // 若幣別非 TWD，用匯率換算品項
-      let line = Math.abs(p.lineTotal);
-      const currency = row['幣別'];
-      if (currency && currency !== 'TWD' && EXCHANGE_RATES[currency]) {
-        line *= EXCHANGE_RATES[currency];
-      }
+      // 外幣發票少見：品項金額已是發票幣列；未知幣別排除，避免 1:1 汙染。
+      const resolved = resolveExchangeRate(row['幣別']);
+      if (!resolved.known) return;
+      const line = Math.abs(p.lineTotal) * resolved.rate;
       if (!map[p.name]) map[p.name] = { total: 0, count: 0 };
       map[p.name].total += line;
       map[p.name].count += 1;

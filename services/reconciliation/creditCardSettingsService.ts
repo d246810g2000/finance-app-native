@@ -141,9 +141,5 @@ export const loadCreditCardSettings = async (): Promise<CreditCardSettingsMap> =
 };
 
 export const saveCreditCardSettings = async (settings: CreditCardSettingsMap): Promise<void> => {
-  try {
-    await writeStoredJson(FILE_NAME, settings);
-  } catch (e) {
-    console.error('Failed to save credit card settings', e);
-  }
+  await writeStoredJson(FILE_NAME, settings);
 };

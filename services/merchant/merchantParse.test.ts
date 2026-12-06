@@ -56,6 +56,18 @@ describe('resolveExpenseSplitFactor', () => {
     });
     expect(factor).toBe(1);
   });
+
+  it('matches splitFactor: travel never halves; stock halves only on shared account', () => {
+    expect(resolveExpenseSplitFactor('251201-東京', '共享樂天帳戶', {
+      splitProjects: ['251201-東京', '共同開銷'],
+    })).toBe(1);
+    expect(resolveExpenseSplitFactor('投資股票', '共享股票帳戶', {
+      splitProjects: [],
+    })).toBe(0.5);
+    expect(resolveExpenseSplitFactor('投資股票', '股票', {
+      splitProjects: [],
+    })).toBe(1);
+  });
 });
 
 describe('parseCsvData + upsertRecordsById', () => {
@@ -67,6 +79,21 @@ describe('parseCsvData + upsertRecordsById', () => {
     ].join('\n');
     const rows = parseCsvData(csv);
     expect(rows[0].id).toBe('UID-AAA');
+  });
+
+  it('keeps quoted multiline notes as a single record', () => {
+    const withRealNewline = [
+      '"meta","AndroMoney","20260101"',
+      '"Id","幣別","金額","分類","子分類","日期","付款(轉出)","收款(轉入)","備註","Periodic","專案","商家(公司)","uid","時間"',
+      '"1","TWD","100","餐飲食品","午餐","20260101","現金","","買入:2330\n100股@500","","正常開銷","","UID-ML","1200"',
+      '"2","TWD","50","餐飲食品","晚餐","20260102","現金","","簡短","","正常開銷","","UID-B","1800"',
+    ].join('\n');
+    const rows = parseCsvData(withRealNewline);
+    expect(rows).toHaveLength(2);
+    expect(rows[0].id).toBe('UID-ML');
+    expect(String(rows[0]['備註'])).toContain('買入:2330');
+    expect(String(rows[0]['備註'])).toContain('100股@500');
+    expect(rows[1].id).toBe('UID-B');
   });
 
   it('merges by id without dropping local-only rows', () => {

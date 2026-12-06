@@ -4,6 +4,7 @@ import {
   SHARED_ACCOUNTS,
 } from '../../config/constants';
 import type { CustomAccountMappings, RawRecord } from '../../types';
+import { splitFactor } from '../ledger/incomeScope';
 
 export interface AttributionOptions {
   splitProjects?: string[] | null;
@@ -36,16 +37,18 @@ export const isSharedAccountName = (
 };
 
 /**
- * 只有列在分帳專案裡的支出折半。共享帳戶本身不折，避免和專案分帳搞成兩套規則。
+ * 分帳係數唯一入口（委派 ledger.splitFactor）。
+ * 旅遊不折半；投資股票依共享帳戶折半；其餘只看 splitProjects。
  */
 export const resolveExpenseSplitFactor = (
   project: string | undefined,
-  _payAccount: string | undefined,
+  payAccount: string | undefined,
   options: AttributionOptions = {},
-): number => {
-  if (project && options.splitProjects?.includes(project)) return 0.5;
-  return 1;
-};
+): number => splitFactor(
+  project || '',
+  options.splitProjects ?? [],
+  payAccount || '',
+);
 
 export const isSystemRecord = (record: RawRecord): boolean =>
   record['分類'] === 'SYSTEM' || record['主類別'] === 'SYSTEM';

@@ -11,15 +11,44 @@ export const parseAmount = (value: RawRecord['金額'] | number | null | undefin
   return Number.isFinite(parsed) ? parsed : 0;
 };
 
-export const getExchangeRate = (currency: RawRecord['幣別']): number => {
-  const rate = EXCHANGE_RATES[String(currency ?? '')];
-  return rate ?? 1;
+export type ExchangeRateResolution = {
+  currency: string;
+  rate: number;
+  /** false：表內無此幣別；金額加總應排除，不可靜默當 1:1 */
+  known: boolean;
 };
 
+/**
+ * TWD／空白 → 1；已知外幣 → 表內匯率；未知 → known:false（rate 0，排除加總）。
+ */
+export const resolveExchangeRate = (currency: RawRecord['幣別']): ExchangeRateResolution => {
+  const code = String(currency ?? '').trim();
+  if (!code || code === 'TWD') {
+    return { currency: code || 'TWD', rate: 1, known: true };
+  }
+  const rate = EXCHANGE_RATES[code];
+  if (typeof rate === 'number') {
+    return { currency: code, rate, known: true };
+  }
+  return { currency: code, rate: 0, known: false };
+};
+
+/** @deprecated 請優先用 resolveExchangeRate；未知幣別回傳 0（非 1） */
+export const getExchangeRate = (currency: RawRecord['幣別']): number =>
+  resolveExchangeRate(currency).rate;
+
+export const isKnownCurrency = (currency: RawRecord['幣別']): boolean =>
+  resolveExchangeRate(currency).known;
+
+/** 未知幣別回傳 0，避免以 1:1 汙染資產／支出。 */
 export const convertAmountToTwd = (
   value: RawRecord['金額'] | number | null | undefined,
   currency: RawRecord['幣別'],
-): number => parseAmount(value) * getExchangeRate(currency);
+): number => {
+  const { rate, known } = resolveExchangeRate(currency);
+  if (!known) return 0;
+  return parseAmount(value) * rate;
+};
 
 export const normalizeDate = (value: unknown): Date => parseFormattedDate(String(value ?? ''));
 export const isValidDate = (value: Date | null | undefined): value is Date =>

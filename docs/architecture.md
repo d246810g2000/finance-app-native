@@ -154,4 +154,6 @@ features/<name>/
 5. 更新 feature-map 該頁「相關模組」一行  
 6. 再跑 `npm run smoke`
 
+**跨表面重構／資料正確性修復**：依 [architecture-refactoring-spec.md](./architecture-refactoring-spec.md) 一次只做一個工作項（Phase 1 優先於檔案拆分）。
+
 產品不變式與禁令以 [AGENTS.md](../AGENTS.md) 與 `scripts/check-invariants.mjs` 為準。

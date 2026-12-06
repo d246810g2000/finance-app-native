@@ -15,11 +15,7 @@ export const loadExcludedAccounts = async (): Promise<string[]> => {
 };
 
 export const saveExcludedAccounts = async (excludedAccounts: string[]): Promise<void> => {
-    try {
-        await writeStoredJson(ACCOUNT_CONFIG_FILE_NAME, excludedAccounts);
-    } catch (e) {
-        console.error('Failed to save account config', e);
-    }
+    await writeStoredJson(ACCOUNT_CONFIG_FILE_NAME, excludedAccounts);
 };
 
 export const loadCustomAccountMappings = async (): Promise<CustomAccountMappings> => {
@@ -33,9 +29,5 @@ export const loadCustomAccountMappings = async (): Promise<CustomAccountMappings
 };
 
 export const saveCustomAccountMappings = async (mappings: CustomAccountMappings): Promise<void> => {
-    try {
-        await writeStoredJson(CUSTOM_MAPPINGS_FILE_NAME, mappings);
-    } catch (e) {
-        console.error('Failed to save custom account mappings', e);
-    }
+    await writeStoredJson(CUSTOM_MAPPINGS_FILE_NAME, mappings);
 };

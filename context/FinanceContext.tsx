@@ -195,28 +195,68 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const saveCustomMappings = useCallback(async (newMappings: CustomAccountMappings) => {
-    setCustomMappings(newMappings);
-    await saveCustomAccountMappings(newMappings);
+    try {
+      await saveCustomAccountMappings(newMappings);
+      setCustomMappings(newMappings);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save custom account mappings', error);
+      showPersistenceIssueAlert('無法儲存帳戶對應。');
+      setPersistenceError('無法儲存帳戶對應。');
+      throw error;
+    }
   }, []);
 
   const saveExcludedAccounts = useCallback(async (exclusions: string[]) => {
-    setExcludedAccounts(exclusions);
-    await saveExcludedAccountsService(exclusions);
+    try {
+      await saveExcludedAccountsService(exclusions);
+      setExcludedAccounts(exclusions);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save excluded accounts', error);
+      showPersistenceIssueAlert('無法儲存排除帳戶。');
+      setPersistenceError('無法儲存排除帳戶。');
+      throw error;
+    }
   }, []);
 
   const saveBudgetConfig = useCallback(async (newConfig: BudgetGlobalConfig) => {
-    setBudgetConfig(newConfig);
-    await saveBudgetConfigService(newConfig);
+    try {
+      await saveBudgetConfigService(newConfig);
+      setBudgetConfig(newConfig);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save budget config', error);
+      showPersistenceIssueAlert('無法儲存預算設定。');
+      setPersistenceError('無法儲存預算設定。');
+      throw error;
+    }
   }, []);
 
   const saveBudgets = useCallback(async (newBudgets: BudgetRule[]) => {
-    setBudgets(newBudgets);
-    await saveBudgetsService(newBudgets);
+    try {
+      await saveBudgetsService(newBudgets);
+      setBudgets(newBudgets);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save budgets', error);
+      showPersistenceIssueAlert('無法儲存預算。');
+      setPersistenceError('無法儲存預算。');
+      throw error;
+    }
   }, []);
 
   const saveCreditCardSettings = useCallback(async (newSettings: CreditCardSettingsMap) => {
-    setCreditCardSettings(newSettings);
-    await saveCreditCardSettingsService(newSettings);
+    try {
+      await saveCreditCardSettingsService(newSettings);
+      setCreditCardSettings(newSettings);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save credit card settings', error);
+      showPersistenceIssueAlert('無法儲存信用卡設定。');
+      setPersistenceError('無法儲存信用卡設定。');
+      throw error;
+    }
   }, []);
 
   const setGlobalExcludeTravelStable = useCallback((value: boolean) => {
@@ -320,12 +360,10 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
 
   const mergeRecords = useCallback(
     (incoming: RawRecord[], options?: { syncDelete?: boolean }): UpsertResult => {
-      let result: UpsertResult = { records: [], added: 0, updated: 0, kept: 0, removed: 0 };
-      setRecords((prev) => {
-        result = upsertRecordsById(prev, incoming, options);
-        enqueueSave(result.records, true);
-        return result.records;
-      });
+      // 計算與 enqueue 不進 setState updater，避免 Strict Mode 雙呼叫造成重複寫入。
+      const result = upsertRecordsById(recordsRef.current, incoming, options);
+      setRecords(result.records);
+      enqueueSave(result.records, true);
       return result;
     },
     [enqueueSave],

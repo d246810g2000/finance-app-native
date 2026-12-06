@@ -153,8 +153,12 @@ export default function BudgetScreen() {
                 monthlyLimit: limit
             }];
         }
-        await saveBudgets(updated);
-        setIsModalOpen(false);
+        try {
+            await saveBudgets(updated);
+            setIsModalOpen(false);
+        } catch {
+            // FinanceContext 已 Alert；保留 Modal 讓使用者可重試
+        }
     };
 
     const handleDeleteBudget = useCallback((id: string) => {
@@ -162,7 +166,11 @@ export default function BudgetScreen() {
             { text: '取消', style: 'cancel' },
             { text: '刪除', style: 'destructive', onPress: async () => {
                 const updated = budgets.filter(b => b.id !== id);
-                await saveBudgets(updated);
+                try {
+                    await saveBudgets(updated);
+                } catch {
+                    // FinanceContext 已 Alert
+                }
             }}
         ]);
     }, [budgets, saveBudgets]);

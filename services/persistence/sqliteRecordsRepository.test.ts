@@ -69,6 +69,48 @@ describe('SQLite records repository seam', () => {
     expect(await repository.load()).toEqual(rows);
     expect(await repository.load()).toEqual(rows);
     expect(legacy.load).toHaveBeenCalledTimes(1);
+    expect(legacy.clear).toHaveBeenCalled();
+  });
+
+  it('does not re-migrate legacy JSON after clear', async () => {
+    const fake = createFakeDatabase();
+    let legacyRows: RawRecord[] = [...rows];
+    const legacy = {
+      fileUri: 'legacy://records',
+      load: jest.fn(async () => legacyRows),
+      save: jest.fn(async () => undefined),
+      clear: jest.fn(async () => {
+        legacyRows = [];
+      }),
+    };
+    const repository = createSQLiteRecordsRepository({ database: fake.database, legacyRepository: legacy });
+
+    expect(await repository.load()).toEqual(rows);
+    await repository.clear();
+    // 若誤刪遷移標記且 JSON 未清，舊列會幽靈復現；此處應維持空。
+    legacyRows = [...rows];
+    expect(await repository.load()).toEqual([]);
+    expect(legacy.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('save with sync-replace keeps SQLite as source and clears legacy', async () => {
+    const fake = createFakeDatabase();
+    const smaller: RawRecord[] = [{
+      id: 'only', 日期: '20260301', 金額: '10', 幣別: 'TWD', 分類: '餐飲食品',
+      '付款(轉出)': '現金', 專案: '正常開銷',
+    }];
+    const legacy = {
+      fileUri: 'legacy://records',
+      load: jest.fn(async () => rows),
+      save: jest.fn(async () => undefined),
+      clear: jest.fn(async () => undefined),
+    };
+    const repository = createSQLiteRecordsRepository({ database: fake.database, legacyRepository: legacy });
+
+    await repository.load();
+    await repository.save(smaller);
+    expect(await repository.load()).toEqual(smaller);
+    expect(legacy.clear).toHaveBeenCalled();
   });
 
   it('sanitizes ephemeral fields on save and v2 migration', async () => {

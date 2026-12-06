@@ -347,6 +347,13 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                         ) : (
                             <Text style={styles.reportOk}>帳戶皆已對應</Text>
                         )}
+                        {importReport.unknownCurrencies.length > 0 ? (
+                            <Text style={styles.reportWarn}>
+                                未支援匯率（已自加總排除）{importReport.unknownCurrencies.length} 種：
+                                {importReport.unknownCurrencies.slice(0, 5).join('、')}
+                                {importReport.unknownCurrencies.length > 5 ? '…' : ''}
+                            </Text>
+                        ) : null}
                         {mergeStats ? (
                             <Text style={styles.reportLine}>
                                 合併：新增 {mergeStats.added}　·　更新 {mergeStats.updated}

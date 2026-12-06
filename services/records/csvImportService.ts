@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import type { RawRecord, CustomAccountMappings } from '../../types';
 import * as FileSystem from 'expo-file-system/legacy';
 import { findUnmappedAccounts } from '../core/attribution';
+import { isKnownCurrency } from '../core/parsing';
 import { sanitizeRawRecord } from '../core/rawRecord';
 import { auditRecordsForImport, type RecordAuditFinding } from './recordAuditService';
 import { extractMerchantName, normalizeNoteLines } from '../merchant/merchantParse';
@@ -107,39 +108,68 @@ export const readFileContent = async (fileObjOrUri: unknown, encoding: string): 
   }
 };
 
+/** 僅在引號外換行才切列，保留備註等多行欄位。 */
+export const splitCsvRecords = (csvText: string): string[] => {
+  const records: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < csvText.length; i += 1) {
+    const char = csvText[i];
+    if (char === '"') {
+      if (inQuotes && csvText[i + 1] === '"') {
+        current += '""';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+        current += char;
+      }
+      continue;
+    }
+    if ((char === '\n' || char === '\r') && !inQuotes) {
+      if (char === '\r' && csvText[i + 1] === '\n') i += 1;
+      if (current.trim() !== '') records.push(current);
+      current = '';
+      continue;
+    }
+    current += char;
+  }
+  if (current.trim() !== '') records.push(current);
+  return records;
+};
+
+const parseCsvLine = (line: string): string[] => {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < line.length; i += 1) {
+    const char = line[i];
+    if (char === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (char === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += char;
+    }
+  }
+  result.push(current.trim());
+  return result;
+};
+
 // 輔助函數：解析 CSV 數據，處理引號並移除多餘空白
 export const parseCsvData = (csvText: string): RawRecord[] => {
-  const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
+  const lines = splitCsvRecords(csvText);
 
   if (lines.length < 3) {
     throw new Error('CSV 檔案的格式不符合預期 (至少需要 3 行數據，包含標題)。');
   }
-
-  // 處理 CSV 行的正規表達式，正確解析帶引號的欄位
-  const parseCsvLine = (line: string): string[] => {
-    const result: string[] = [];
-    let current = '';
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        if (inQuotes && line[i + 1] === '"') {
-          current += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (char === ',' && !inQuotes) {
-        result.push(current.trim());
-        current = '';
-      } else {
-        current += char;
-      }
-    }
-    result.push(current.trim());
-    return result;
-  };
 
   const headers = parseCsvLine(lines[1]);
 
@@ -147,10 +177,11 @@ export const parseCsvData = (csvText: string): RawRecord[] => {
     const values = parseCsvLine(line);
     const rowObject: Record<string, string> = {};
     headers.forEach((header, index) => {
-      // 移除引號與 BOM (Byte Order Mark)
+      // 移除引號與 BOM (Byte Order Mark)；備註等欄位保留內部換行。
       const cleanHeader = header.replace(/^"|"$/g, '').replace(/^\uFEFF/, '').trim();
-      const cleanValue = values[index] ? values[index].replace(/^"|"$/g, '').trim() : '';
-      rowObject[cleanHeader] = cleanValue;
+      const rawValue = values[index] ?? '';
+      const unquoted = rawValue.replace(/^"|"$/g, '');
+      rowObject[cleanHeader] = cleanHeader === '備註' ? unquoted : unquoted.trim();
     });
 
     // 兼容性映射：AndroMoney 常用 '主類別'，程式碼常用 '分類'
@@ -176,6 +207,8 @@ export type ImportReport = {
   merchantFallback: number;
   merchantEmpty: number;
   unmappedAccounts: string[];
+  /** 匯率表未支援、加總時會排除的幣別 */
+  unknownCurrencies: string[];
   uniqueProjects: number;
   dateMin: string | null;
   dateMax: string | null;
@@ -195,6 +228,7 @@ export const analyzeImport = (
   let merchantFallback = 0;
   let merchantEmpty = 0;
   const projects = new Set<string>();
+  const unknownCurrencySet = new Set<string>();
   let dateMin: string | null = null;
   let dateMax: string | null = null;
 
@@ -209,6 +243,10 @@ export const analyzeImport = (
       if (!dateMax || date > dateMax) dateMax = date;
     }
     if (r['專案']) projects.add(r['專案']);
+    const currency = String(r['幣別'] ?? '').trim();
+    if (currency && !isKnownCurrency(currency)) {
+      unknownCurrencySet.add(currency);
+    }
 
     const field = (r['商家(公司)'] || '').trim();
     if (field) {
@@ -242,6 +280,7 @@ export const analyzeImport = (
     merchantFallback,
     merchantEmpty,
     unmappedAccounts: findUnmappedAccounts(rawRecords, customMappings),
+    unknownCurrencies: Array.from(unknownCurrencySet).sort(),
     uniqueProjects: projects.size,
     dateMin,
     dateMax,

@@ -7,6 +7,8 @@ import type { RecordsRepository } from './recordsRepository';
 const DATABASE_NAME = 'finance_records.db';
 /** v2：消毒 raw_json（剔除 parsedDate／postponedToPeriod）並重算索引欄。 */
 export const RECORDS_SCHEMA_VERSION = 2;
+/** 曾完成 JSON→SQLite 遷移（或已確立 SQLite 為唯一來源）。clear 後仍保留，避免幽靈重灌。 */
+export const LEGACY_MIGRATED_KEY = 'legacy_records_migrated';
 
 type SQLiteClient = Pick<SQLiteDatabase, 'execAsync' | 'runAsync' | 'getAllAsync' | 'withTransactionAsync'>;
 
@@ -148,13 +150,35 @@ export function createSQLiteRecordsRepository(
     return initialized;
   };
 
-  const migrateLegacyRecords = async (database: SQLiteClient): Promise<void> => {
-    if (!legacyRepository) return;
+  const hasLegacyMigratedMarker = async (database: SQLiteClient): Promise<boolean> => {
     const marker = await database.getAllAsync<{ value: string }>(
       'SELECT value FROM metadata WHERE key = ?',
-      'legacy_records_migrated',
+      LEGACY_MIGRATED_KEY,
     );
-    if (marker.length > 0) return;
+    return marker.length > 0;
+  };
+
+  const markLegacyMigrated = async (database: SQLiteClient): Promise<void> => {
+    await database.runAsync(
+      'INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)',
+      LEGACY_MIGRATED_KEY,
+      new Date().toISOString(),
+    );
+  };
+
+  /** SQLite 已是來源後清掉 JSON，避免 clear／完全取代後幽靈復現。 */
+  const clearLegacyStore = async (): Promise<void> => {
+    if (!legacyRepository) return;
+    try {
+      await legacyRepository.clear();
+    } catch (error) {
+      console.error('Failed to clear legacy records store', error);
+    }
+  };
+
+  const migrateLegacyRecords = async (database: SQLiteClient): Promise<void> => {
+    if (!legacyRepository) return;
+    if (await hasLegacyMigratedMarker(database)) return;
 
     const legacyRecords = await legacyRepository.load();
     if (legacyRecords.length > 0) {
@@ -164,11 +188,8 @@ export function createSQLiteRecordsRepository(
         }
       });
     }
-    await database.runAsync(
-      'INSERT OR REPLACE INTO metadata (key, value) VALUES (?, ?)',
-      'legacy_records_migrated',
-      new Date().toISOString(),
-    );
+    await markLegacyMigrated(database);
+    await clearLegacyStore();
   };
 
   return {
@@ -182,8 +203,16 @@ export function createSQLiteRecordsRepository(
         );
         return parseRows(rows);
       } catch (error) {
-        if (legacyRepository) return legacyRepository.load();
-        throw error;
+        if (!legacyRepository) throw error;
+        // 僅在「尚未遷移」時允許 JSON fallback；已遷移則不可讓舊 JSON 復活。
+        try {
+          const database = await getDatabase();
+          if (await hasLegacyMigratedMarker(database)) throw error;
+          return await legacyRepository.load();
+        } catch (probeError) {
+          if (probeError === error) throw error;
+          throw error;
+        }
       }
     },
     async save(records) {
@@ -211,6 +240,8 @@ export function createSQLiteRecordsRepository(
             );
           }
         });
+        await markLegacyMigrated(database);
+        await clearLegacyStore();
       } catch (error) {
         if (legacyRepository) return legacyRepository.save(records);
         throw error;
@@ -221,8 +252,10 @@ export function createSQLiteRecordsRepository(
         const database = await getDatabase();
         await database.withTransactionAsync(async () => {
           await database.runAsync('DELETE FROM records');
-          await database.runAsync('DELETE FROM metadata WHERE key = ?', 'legacy_records_migrated');
+          // 保留／寫入遷移標記：清空後不得再從 legacy JSON 重灌。
+          await markLegacyMigrated(database);
         });
+        await clearLegacyStore();
       } catch (error) {
         if (legacyRepository) return legacyRepository.clear();
         throw error;

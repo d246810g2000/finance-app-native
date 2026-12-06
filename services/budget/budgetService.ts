@@ -75,11 +75,7 @@ export const loadBudgets = async (): Promise<BudgetRule[]> => {
 };
 
 export const saveBudgets = async (budgets: BudgetRule[]): Promise<void> => {
-  try {
-    await writeStoredJson(BUDGET_FILE_NAME, budgets);
-  } catch (e) {
-    console.error('Failed to save budgets', e);
-  }
+  await writeStoredJson(BUDGET_FILE_NAME, budgets);
 };
 
 function stripLegacyBudgetConfigFields(
@@ -115,11 +111,7 @@ export const loadBudgetConfig = async (): Promise<BudgetGlobalConfig> => {
 };
 
 export const saveBudgetConfig = async (config: BudgetGlobalConfig): Promise<void> => {
-  try {
-    await writeStoredJson(CONFIG_FILE_NAME, stripLegacyBudgetConfigFields(config));
-  } catch (e) {
-    console.error('Failed to save budget config', e);
-  }
+  await writeStoredJson(CONFIG_FILE_NAME, stripLegacyBudgetConfigFields(config));
 };
 
 /**
