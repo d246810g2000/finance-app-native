@@ -7,7 +7,7 @@ import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS } fro
 import { RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { useFinanceUI, type PageAction } from '../../../context/FinanceUIContext';
-import { useFinance } from '../../../context/FinanceContext';
+import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceContext';
 import { SettingsModal } from '../../settings';
 import { AccountMappingModal } from '../../account';
 import { MOTION_DURATION } from '../../../components/ui/motion';
@@ -70,7 +70,8 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
     const { colors } = useAppTheme();
     const insets = useSafeAreaInsets();
     const { setSearchModalVisible, menuVisible: propVisible, setMenuVisible, requestPageAction } = useFinanceUI();
-    const { records, customMappings, saveCustomMappings } = useFinance();
+    const { records } = useFinanceRecords();
+    const { customMappings, saveCustomMappings } = useFinanceSettings();
 
     const actualVisible = visible !== undefined ? visible : propVisible;
     const actualOnClose = onClose || (() => setMenuVisible(false));

@@ -2,7 +2,7 @@ import type { SQLiteDatabase } from 'expo-sqlite';
 import type { RawRecord } from '../../types';
 import { buildRecordIndex, normalizeRecord } from '../core/recordIndex';
 import { sanitizeRawRecord, sanitizeRawRecords } from '../core/rawRecord';
-import type { RecordsRepository } from './recordsRepository';
+import type { RecordsRepository, ReconciliationWrite } from './recordsRepository';
 
 const DATABASE_NAME = 'finance_records.db';
 /** v2：消毒 raw_json（剔除 parsedDate／postponedToPeriod）並重算索引欄。 */
@@ -260,6 +260,35 @@ export function createSQLiteRecordsRepository(
         if (legacyRepository) return legacyRepository.clear();
         throw error;
       }
+    },
+    async patchReconciled(updates: ReconciliationWrite[]) {
+      if (!updates.length) return;
+      const database = await getDatabase();
+      await database.withTransactionAsync(async () => {
+        for (const update of updates) {
+          const id = String(update.id || '');
+          if (!id) continue;
+          const rows = await database.getAllAsync<RecordRow>(
+            'SELECT id, raw_json FROM records WHERE id = ?',
+            id,
+          );
+          if (!rows.length) continue;
+          let parsed: RawRecord;
+          try {
+            parsed = JSON.parse(rows[0].raw_json) as RawRecord;
+          } catch {
+            continue;
+          }
+          const next: RawRecord = { ...parsed, id };
+          if (update.isReconciled === true) next.isReconciled = true;
+          else delete next.isReconciled;
+          await database.runAsync(
+            'UPDATE records SET raw_json = ? WHERE id = ?',
+            persistedPayload(next, id),
+            id,
+          );
+        }
+      });
     },
   };
 }

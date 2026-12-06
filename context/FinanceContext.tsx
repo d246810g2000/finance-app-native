@@ -42,7 +42,7 @@ import { createSQLiteRecordsRepository } from '../services/persistence/sqliteRec
 import { showPersistenceIssueAlert } from '../services/persistence/persistenceFeedback';
 import { createRecordSynchronizer } from '../services/records/recordSyncService';
 import { buildRecordIndex, type RecordIndex } from '../services/core/recordIndex';
-import { sanitizeRawRecord } from '../services/core/rawRecord';
+import { applyReconciliationPatches } from '../services/core/reconciliationState';
 import { parseFormattedDate } from '../utils/dateUtils';
 import { FinanceUIProvider, useFinanceUI } from './FinanceUIContext';
 import type { SearchFilters } from './FinanceUIContext';
@@ -54,8 +54,18 @@ export { useFinanceUI };
 export interface FinanceRecordsContextType {
   records: RawRecord[];
   recordIndex: RecordIndex;
-  /** 全量轉換結果（轉帳拆成轉入／轉出）；隨 records 變更一次計算 */
+  /**
+   * 全量轉換結果（轉帳拆成轉入／轉出）。
+   * 只在帳務內容變更時重建；純對帳勾選不重算。
+   */
   transformedRecords: TransformedRecord[];
+  /**
+   * 帳務內容世代：匯入／合併／清空／重整時遞增。
+   * 財務聚合請依賴此值或 `recordIndex`，勿只依賴 `records`（對帳也會換新陣列）。
+   */
+  ledgerEpoch: number;
+  /** 對帳勾選世代；僅對帳 UI 需要追蹤。 */
+  reconciliationRevision: number;
   isLoading: boolean;
   persistenceError: string | null;
   loadRecords: (records: RawRecord[]) => void;
@@ -140,6 +150,8 @@ export function buildSearchMetadata(records: RawRecord[]): SearchMetadata {
 
 function FinanceDataProvider({ children }: { children: ReactNode }) {
   const [records, setRecords] = useState<RawRecord[]>([]);
+  const [ledgerEpoch, setLedgerEpoch] = useState(0);
+  const [reconciliationRevision, setReconciliationRevision] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [globalExcludeTravel, setGlobalExcludeTravel] = useState(false);
@@ -155,7 +167,15 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
 
   const pendingSaveRef = useRef<RawRecord[] | null>(null);
   const recordsRef = useRef<RawRecord[]>([]);
+  const ledgerRecordsRef = useRef<RawRecord[]>([]);
   recordsRef.current = records;
+
+  const commitLedger = useCallback((next: RawRecord[]) => {
+    ledgerRecordsRef.current = next;
+    recordsRef.current = next;
+    setRecords(next);
+    setLedgerEpoch((epoch) => epoch + 1);
+  }, []);
 
   const [recordsRepository] = useState(() => createSQLiteRecordsRepository({
     legacyRepository: createFileSystemRecordsRepository(),
@@ -289,8 +309,15 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
     return base;
   }, [customMappings]);
 
-  const transformedRecords = useMemo(() => transformRecordsForExport(records), [records]);
-  const recordIndex = useMemo(() => buildRecordIndex(records), [records]);
+  // 對帳不bump ledgerEpoch → 資產／投資／月支衍生不重算。
+  const transformedRecords = useMemo(
+    () => transformRecordsForExport(ledgerRecordsRef.current),
+    [ledgerEpoch],
+  );
+  const recordIndex = useMemo(
+    () => buildRecordIndex(ledgerRecordsRef.current),
+    [ledgerEpoch],
+  );
 
   const enqueueSave = useCallback((recordsToSave: RawRecord[], immediate = false) => {
     pendingSaveRef.current = recordsToSave;
@@ -305,7 +332,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
         ...r,
         id: r.id || Math.random().toString(36).substring(2, 11) + Date.now().toString(36),
       }));
-      setRecords(withIds);
+      commitLedger(withIds);
       recordSynchronizer.sync(withIds).catch((error: unknown) => {
         console.error('Failed to synchronize notifications', error);
       });
@@ -316,7 +343,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [commitLedger]);
 
   useEffect(() => {
     refreshRecords();
@@ -352,54 +379,66 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
         ...r,
         id: r.id || Math.random().toString(36).substr(2, 9) + Date.now().toString(36),
       }));
-      setRecords(withIds);
+      commitLedger(withIds);
       enqueueSave(withIds, true);
     },
-    [enqueueSave],
+    [commitLedger, enqueueSave],
   );
 
   const mergeRecords = useCallback(
     (incoming: RawRecord[], options?: { syncDelete?: boolean }): UpsertResult => {
       // 計算與 enqueue 不進 setState updater，避免 Strict Mode 雙呼叫造成重複寫入。
       const result = upsertRecordsById(recordsRef.current, incoming, options);
-      setRecords(result.records);
+      commitLedger(result.records);
       enqueueSave(result.records, true);
       return result;
     },
-    [enqueueSave],
+    [commitLedger, enqueueSave],
   );
 
   const clearRecords = useCallback(() => {
-    setRecords([]);
+    commitLedger([]);
     pendingSaveRef.current = null;
     persistenceQueue.clear();
-  }, []);
+  }, [commitLedger]);
 
   const updateRecords = useCallback(
     (updates: Array<{ id: string; patch: { isReconciled?: boolean } }>) => {
       if (!updates.length) return;
-      const patchMap = new Map(updates.map((u) => [u.id, u.patch]));
-      setRecords((prev) => {
-        let changed = false;
-        const updated = prev.map((r) => {
-          const id = String(r.id || '');
-          const patch = patchMap.get(id);
-          if (!patch || !('isReconciled' in patch)) return r;
-          changed = true;
-          const next: RawRecord = { ...r, id: r.id };
-          if (patch.isReconciled === undefined) {
-            delete next.isReconciled;
-          } else {
-            next.isReconciled = patch.isReconciled;
-          }
-          return sanitizeRawRecord(next);
-        });
-        if (!changed) return prev;
-        enqueueSave(updated, false);
-        return updated;
+      const { records: next, changed, applied } = applyReconciliationPatches(
+        recordsRef.current,
+        updates,
+      );
+      if (!changed) return;
+
+      // 只更新 records／對帳世代；不 bump ledgerEpoch，避免重建 index／資產聚合。
+      recordsRef.current = next;
+      setRecords(next);
+      setReconciliationRevision((revision) => revision + 1);
+
+      const writes = applied.map((item) => ({
+        id: item.id,
+        isReconciled: item.patch.isReconciled,
+      }));
+
+      // 若已有待寫全量 snapshot，併入最新 records，避免之後全量寫覆蓋對帳。
+      if (persistenceQueue.hasPending() || !recordsRepository.patchReconciled) {
+        enqueueSave(next, false);
+        return;
+      }
+
+      persistenceQueue.runExclusive(async () => {
+        try {
+          await recordsRepository.patchReconciled!(writes);
+        } catch (error) {
+          console.error('Failed to patch reconciliation flags', error);
+          showPersistenceIssueAlert('無法儲存對帳狀態。');
+          setPersistenceError('無法儲存對帳狀態。');
+          throw error;
+        }
       });
     },
-    [enqueueSave],
+    [enqueueSave, persistenceQueue, recordsRepository],
   );
 
   const recordsValue = useMemo<FinanceRecordsContextType>(
@@ -407,6 +446,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       records,
       recordIndex,
       transformedRecords,
+      ledgerEpoch,
+      reconciliationRevision,
       isLoading,
       persistenceError,
       loadRecords,
@@ -419,6 +460,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       records,
       recordIndex,
       transformedRecords,
+      ledgerEpoch,
+      reconciliationRevision,
       isLoading,
       persistenceError,
       loadRecords,

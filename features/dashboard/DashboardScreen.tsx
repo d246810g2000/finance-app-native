@@ -45,7 +45,7 @@ const ACCOUNT_VIEW_OPTIONS: SegmentOption<'list' | 'ratio'>[] = [
 ];
 
 export default function DashboardScreen() {
-    const { records, recordIndex } = useFinanceRecords();
+    const { records, recordIndex, ledgerEpoch } = useFinanceRecords();
     const { budgetConfig, excludedAccounts, saveExcludedAccounts } = useFinanceSettings();
     const { colors, typography, assetClassColors } = useAppTheme();
     const isFocused = useIsFocused();
@@ -128,7 +128,7 @@ export default function DashboardScreen() {
             splitProjects: budgetConfig.splitProjects,
             recordIndex,
         }),
-        [records, recordIndex, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects],
+        [ledgerEpoch, recordIndex, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects],
     );
 
     const currentSavingsRate = periodSummary.totalIncome > 0

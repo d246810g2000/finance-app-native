@@ -21,6 +21,11 @@ function createFakeDatabase(initialVersion = 0) {
         const id = String(params[0]);
         tables.set(id, JSON.parse(String(params[7])) as RawRecord);
       }
+      if (sql.startsWith('UPDATE records SET raw_json')) {
+        const payload = JSON.parse(String(params[0])) as RawRecord;
+        const id = String(params[1]);
+        tables.set(id, payload);
+      }
       return { changes: 1, lastInsertRowId: 1 };
     },
     async getAllAsync<T>(sql: string, ...params: unknown[]): Promise<T[]> {
@@ -30,6 +35,11 @@ function createFakeDatabase(initialVersion = 0) {
       if (sql.includes('FROM metadata')) {
         const value = metadata.get(String(params[0]));
         return value ? [{ value }] as T[] : [];
+      }
+      if (sql.includes('FROM records WHERE id = ?')) {
+        const id = String(params[0]);
+        const raw = tables.get(id);
+        return raw ? [{ id, raw_json: JSON.stringify(raw) }] as T[] : [];
       }
       return Array.from(tables.entries()).map(([id, raw]) => ({ id, raw_json: JSON.stringify(raw) })) as T[];
     },
@@ -91,6 +101,21 @@ describe('SQLite records repository seam', () => {
     legacyRows = [...rows];
     expect(await repository.load()).toEqual([]);
     expect(legacy.load).toHaveBeenCalledTimes(1);
+  });
+
+  it('patchReconciled updates raw_json without deleting the table', async () => {
+    const fake = createFakeDatabase();
+    const repository = createSQLiteRecordsRepository({ database: fake.database });
+    await repository.save(rows);
+    fake.statements.length = 0;
+
+    await repository.patchReconciled!([{ id: 'r1', isReconciled: true }]);
+    expect(fake.statements.some((sql) => sql.startsWith('DELETE FROM records'))).toBe(false);
+    expect(fake.statements.some((sql) => sql.startsWith('UPDATE records SET raw_json'))).toBe(true);
+    expect(fake.tables.get('r1')?.isReconciled).toBe(true);
+
+    const loaded = await repository.load();
+    expect(loaded[0].isReconciled).toBe(true);
   });
 
   it('save with sync-replace keeps SQLite as source and clears legacy', async () => {

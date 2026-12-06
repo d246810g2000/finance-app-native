@@ -13,7 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
-import { useFinance } from '../../../context/FinanceContext';
+import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceContext';
 import { useFinanceUI } from '../../../context/FinanceUIContext';
 import { getCategoryForAccount } from '../../../services/core/attribution';
 import {
@@ -45,14 +45,14 @@ export default function CreditCardManagementModal({
   const { colors, typography } = useAppTheme();
   const insets = useSafeAreaInsets();
   const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+  const { records } = useFinanceRecords();
   const {
-    records,
     personalAccounts,
     sharedAccounts,
     customMappings,
     creditCardSettings,
     saveCreditCardSettings,
-  } = useFinance();
+  } = useFinanceSettings();
   const { openReconciliation } = useFinanceUI();
   const [editingCard, setEditingCard] = useState<string | null>(null);
   const [editingGroup, setEditingGroup] = useState<string | null>(null);

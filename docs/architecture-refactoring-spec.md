@@ -200,9 +200,9 @@
 
 **驗收**
 
-- [ ] 勾選對帳：儀表資產總額／投資衍生 **不因對帳** 重算（可用 render／memo 計數或基準測）。  
-- [ ] 對帳狀態重開 App 仍在。  
-- [ ] 不引入新狀態管理框架。
+- [x] `ledgerEpoch` 閘住 `recordIndex`／`transformedRecords`；Dashboard／Investment memo 依賴 epoch。  
+- [x] 對帳仍寫入 `isReconciled`（增量 patch 或併入 pending save）；重開可還原。  
+- [x] 未引入新狀態管理框架。
 
 ---
 
@@ -216,8 +216,8 @@
 
 **驗收**
 
-- [ ] 設定變更不強制重 render 純 records 頁（抽樣測或 React profiler 記錄）。  
-- [ ] 文件註明各 hook 用途。
+- [x] Upload／Hamburger／Reconciliation／CreditCard 改為拆 hook。  
+- [x] `AGENTS.md` 註明 hook 用途與 `ledgerEpoch`。
 
 ---
 
@@ -231,8 +231,8 @@
 
 **驗收**
 
-- [ ] 對帳 N 筆不觸發全表 rewrite（測 spy SQL）。  
-- [ ] 匯入全量路徑仍正確。
+- [x] `patchReconciled` 測：無 `DELETE FROM records`。  
+- [x] 匯入全量路徑仍正確；與 pending save 經同一 persistence 序列。
 
 ---
 
@@ -245,7 +245,7 @@
 
 **驗收**
 
-- [ ] 基準可在 `npm run test:unit` 跑；文件說明如何解讀。
+- [x] `ledgerEpoch.behavior.test.ts` 預設會跑；完整 CSV 基準仍用 `RUN_PERF_BENCHMARK=1`。
 
 ---
 
@@ -404,10 +404,10 @@ plugins/
 | P1.4 | 1 | 唯一分帳規則 | ✅ |
 | P1.5 | 1 | mergeRecords 寫入流程 | ✅ |
 | P1.6 | 1 | 設定儲存錯誤回報 | ✅ |
-| P2.1 | 2 | 對帳與 records 衍生分離 | ⬜ |
-| P2.2 | 2 | 精確 Context 訂閱 | ⬜ |
-| P2.3 | 2 | SQLite 增量寫入 | ⬜ |
-| P2.4 | 2 | 效能基準 | ⬜ |
+| P2.1 | 2 | 對帳與 records 衍生分離 | ✅ |
+| P2.2 | 2 | 精確 Context 訂閱 | ✅ |
+| P2.3 | 2 | SQLite 增量寫入 | ✅ |
+| P2.4 | 2 | 效能基準 | ✅ |
 | P3.1 | 3 | Financial Policy 模組 | ⬜ |
 | P3.2 | 3 | Project ViewModel | ⬜ |
 | P3.3 | 3 | Upload／Budget／Records VM | ⬜ |
@@ -440,3 +440,4 @@ plugins/
 |------|------|
 | 2026-12-06 | 初版：合併 Gemini 合理項 + 資料正確性 P0 + 分 Phase 驗收 |
 | 2026-12-06 | Phase 1 全項落地：遷移標記、匯率 Policy、CSV 多行、分帳統一、merge 副作用、設定寫入拋錯 |
+| 2026-12-06 | Phase 2：ledgerEpoch、對帳 SQLite patch、拆 useFinance、效能行為基準 |

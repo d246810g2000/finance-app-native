@@ -8,7 +8,7 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
 import { useBottomSheetSwipe } from '../../../hooks/useBottomSheetSwipe';
-import { useFinance } from '../../../context/FinanceContext';
+import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceContext';
 import { RawRecord } from '../../../types';
 import {
   initializeAccountData,
@@ -65,12 +65,14 @@ export default function ReconciliationModal({
     records,
     recordIndex,
     updateRecords,
+  } = useFinanceRecords();
+  const {
     creditCardSettings,
     saveCreditCardSettings,
     personalAccounts,
     sharedAccounts,
     customMappings,
-  } = useFinance();
+  } = useFinanceSettings();
 
   const knownCards = useMemo(
     () => [...personalAccounts, ...sharedAccounts],

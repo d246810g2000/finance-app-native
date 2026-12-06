@@ -2,7 +2,7 @@ import React, { useState, useCallback, useMemo } from 'react';
 import { formatInteger } from '../../../utils/format';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Switch, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { useFinance } from '../../../context/FinanceContext';
+import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceContext';
 import {
     readFileContent,
     parseCsvData,
@@ -28,7 +28,8 @@ type ImportMode = 'merge' | 'replace';
 export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
     const { colors, typography } = useAppTheme();
     const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
-    const { loadRecords, mergeRecords, clearRecords, records, customMappings, saveCustomMappings } = useFinance();
+    const { loadRecords, mergeRecords, clearRecords, records } = useFinanceRecords();
+    const { customMappings, saveCustomMappings } = useFinanceSettings();
     const [selectedFileName, setSelectedFileName] = useState<string | null>(null);
     const [selectedFileUri, setSelectedFileUri] = useState<string | null>(null);
     const [selectedFileObj, setSelectedFileObj] = useState<any>(null);

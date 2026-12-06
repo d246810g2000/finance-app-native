@@ -12,10 +12,14 @@ export interface FileSystemRecordsClient {
   deleteAsync(fileUri: string, options?: { idempotent?: boolean }): Promise<void>;
 }
 
+export type ReconciliationWrite = { id: string; isReconciled?: boolean };
+
 export interface RecordsRepository {
   load: () => Promise<RawRecord[]>;
   save: (records: RawRecord[]) => Promise<void>;
   clear: () => Promise<void>;
+  /** 對帳增量寫入；未實作時呼叫端應改走全量 save。 */
+  patchReconciled?: (updates: ReconciliationWrite[]) => Promise<void>;
   fileUri: string;
 }
 

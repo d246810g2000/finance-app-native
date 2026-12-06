@@ -76,7 +76,7 @@ const DETAIL_TITLES: Record<DetailPanel, string> = {
 export default function InvestmentScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const { records } = useFinanceRecords();
+  const { records, ledgerEpoch } = useFinanceRecords();
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const { account: accountParam } = useLocalSearchParams<{ account?: string }>();
@@ -130,7 +130,7 @@ export default function InvestmentScreen() {
     priceCache,
     startDate,
     endDate,
-  }), [records, ownership, accountFilter, infoCache, priceCache, startDate, endDate]);
+  }), [ledgerEpoch, ownership, accountFilter, infoCache, priceCache, startDate, endDate]);
 
   const chartsReady = useIdleReady(isFocused);
 

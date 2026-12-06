@@ -7,6 +7,10 @@ export interface PersistenceQueueOptions<T> {
 
 export interface PersistenceQueue<T> {
   enqueue: (value: T, immediate?: boolean) => void;
+  /** 與 enqueue 共用序列，避免對帳 patch 與全量 save 互相覆蓋。 */
+  runExclusive: (operation: () => Promise<void>) => void;
+  /** 目前是否有尚未寫出的全量 snapshot。 */
+  hasPending: () => boolean;
   flush: () => Promise<void>;
   clear: () => void;
   dispose: () => Promise<void>;
@@ -81,6 +85,10 @@ export function createPersistenceQueue<T>(
 
   return {
     enqueue,
+    runExclusive: (operation) => {
+      runOperation(operation);
+    },
+    hasPending: () => hasPendingValue,
     flush,
     clear,
     dispose: flush,
