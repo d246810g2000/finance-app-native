@@ -13,8 +13,9 @@ features/<name>/
   *.test.ts             # 可選：與 ViewModel 共置
 ```
 
-子元件勿堆在 feature 根層（例如 `DrumDatePicker`、`UploadSection` 應在 `components/`）。
+子元件勿堆在 feature 根層（例如 `DrumDatePicker`、`UploadSection`、`HamburgerMenu` 應在 `components/`）。
 對帳等「只有 Modal」的表面：根層保留薄 re-export，實作可在 `components/`。
+Shell：`TabLayout` 留在根當入口；選單等 UI 進 `components/`。
 
 ## 放這裡 vs `services/`
 

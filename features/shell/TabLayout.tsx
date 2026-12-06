@@ -4,7 +4,7 @@ import { Suspense, lazy, useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SCREEN_EDGE_MIN } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import HamburgerMenu from './HamburgerMenu';
+import HamburgerMenu from './components/HamburgerMenu';
 import HeaderMenuButton from '../../components/layout/HeaderMenuButton';
 import TabBarIcon from '../../components/layout/TabBarIcon';
 import { SearchFilters } from '../../context/FinanceContext';

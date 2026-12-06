@@ -82,7 +82,7 @@ const featureRoots = [
   'features/settings/SettingsModal.tsx',
   'features/shell/index.ts',
   'features/shell/TabLayout.tsx',
-  'features/shell/HamburgerMenu.tsx',
+  'features/shell/components/HamburgerMenu.tsx',
   'features/travel/TravelDetailRoute.tsx',
   'services/travel/index.ts',
   'services/travel/travelAggregate.ts',
@@ -207,6 +207,19 @@ checks.push({
     : `move/delete dumps: ${docsDump.join(', ')}`,
   next: 'Write analysis outputs to data/ (gitignored)',
 });
+
+const constantsText = fs.existsSync(path.join(ROOT, 'config/constants.ts'))
+  ? fs.readFileSync(path.join(ROOT, 'config/constants.ts'), 'utf8')
+  : '';
+checks.push({
+  id: 'config-no-theme-reexport',
+  ok: !/from\s+['"]\.\.\/theme['"]/.test(constantsText),
+  detail: !/from\s+['"]\.\.\/theme['"]/.test(constantsText)
+    ? 'config/constants does not re-export theme colors'
+    : 'config/constants.ts still imports ../theme — keep visual tokens in theme.ts',
+  next: 'Import getAssetClassColors from theme / useAppTheme instead',
+});
+
 
 const travelDetail = path.join(ROOT, 'app/travel/[name].tsx');
 const travelDetailText = fs.existsSync(travelDetail) ? fs.readFileSync(travelDetail, 'utf8') : '';

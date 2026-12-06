@@ -46,9 +46,6 @@ export const ASSET_CLASSES: { [key: string]: string[] } = {
   '其他資產': [],
 };
 
-/** @deprecated Prefer getAssetClassColors(isDark) / useAppTheme().assetClassColors for dark-mode tonal variants. */
-export { ASSET_CLASS_COLORS_LIGHT as ASSET_CLASS_COLORS, getAssetClassColors } from '../theme';
-
 export const getAssetClass = (category: string): string => {
   for (const [assetClass, subCategories] of Object.entries(ASSET_CLASSES)) {
     if (subCategories.includes(category)) {

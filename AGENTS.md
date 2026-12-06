@@ -31,7 +31,7 @@ npm start
 | 驗證 skill | `.agents/skills/verify-app/` |
 | AndroMoney 專案語意 | `.cursor/skills/andro-money-projects/` |
 
-本 repo **優先** skill：`verify-app`、`andro-money-projects`、`vercel-react-native-skills`。其餘 banner／slides／多數 Vercel web skill 與此 App 無關，可忽略。
+本 repo **優先** skill：`verify-app`、`andro-money-projects`、`vercel-react-native-skills`（見 `skills-lock.json` 僅保留 RN／寫作相關；本機 verify／andro 技能不在 lock 內）。
 
 不變式以 `scripts/check-invariants.mjs` 為準。
 

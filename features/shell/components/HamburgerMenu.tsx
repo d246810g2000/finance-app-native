@@ -4,16 +4,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import Reanimated, { useSharedValue, useAnimatedStyle, withTiming, runOnJS } from 'react-native-reanimated';
-import { RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import { useFinanceUI, type PageAction } from '../../context/FinanceUIContext';
-import { useFinance } from '../../context/FinanceContext';
-import { SettingsModal } from '../settings';
-import { AccountMappingModal } from '../account';
-import { MOTION_DURATION } from '../../components/ui/motion';
+import { RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { useFinanceUI, type PageAction } from '../../../context/FinanceUIContext';
+import { useFinance } from '../../../context/FinanceContext';
+import { SettingsModal } from '../../settings';
+import { AccountMappingModal } from '../../account';
+import { MOTION_DURATION } from '../../../components/ui/motion';
 
 const CreditCardManagementModal = lazy(() =>
-  import('../reconciliation').then((m) => ({ default: m.CreditCardManagementModal })),
+  import('../../reconciliation').then((m) => ({ default: m.CreditCardManagementModal })),
 );
 
 const MENU_MAX_WIDTH = 320;
