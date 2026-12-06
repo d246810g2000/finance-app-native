@@ -1,25 +1,26 @@
 
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, Pressable, Modal, TouchableWithoutFeedback, useWindowDimensions } from 'react-native';
+import { View, Text, ScrollView, Modal, TouchableWithoutFeedback, useWindowDimensions } from 'react-native';
 import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
 import { BarChart, LineChartBicolor } from 'react-native-gifted-charts';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useDateRange } from '../../hooks/useDateRange';
+import { useDetailModal } from '../../hooks/useDetailModal';
 import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS, ASSET_CLASSES } from '../../constants';
-import { TransformedRecord } from '../../types';
 import { SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import DateRangeSelector from '../../components/DateRangeSelector';
 import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
 import { formatInteger, formatNumber } from '../../utils/format';
-import DetailModal from '../../components/DetailModal';
+import { RangePageHeader } from '../../components/layout/PageDateHeader';
+import HeaderActionButton from '../../components/layout/HeaderActionButton';
+import DetailModalHost from '../../components/DetailModalHost';
 import AccountDetailModal from '../../components/AccountDetailModal';
 import SegmentedControl from '../../components/ui/SegmentedControl';
 import IconCircle from '../../components/ui/IconCircle';
 import ModalBackdrop from '../../components/ui/ModalBackdrop';
 import EmptyState from '../../components/ui/EmptyState';
 import SheetHeader from '../../components/ui/SheetHeader';
-import PageChrome from '../../components/layout/PageChrome';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useIsFocused } from 'expo-router/react-navigation';
 import { buildHistoricalPeriods } from '../../viewModels/assetViewModel';
@@ -68,18 +69,14 @@ export default function DashboardScreen() {
     React.useLayoutEffect(() => {
         navigation.setOptions({
             headerRight: () => (
-                <Pressable
+                <HeaderActionButton
+                    icon="settings-outline"
                     onPress={() => setIsAccountSettingsVisible(true)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={({ pressed }) => [{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }, pressed && { opacity: 0.5 }]}
-                    accessibilityRole="button"
                     accessibilityLabel="帳戶顯示設定"
-                >
-                    <Ionicons name="settings-outline" size={22} color={colors.textSecondary} />
-                </Pressable>
+                />
             ),
         });
-    }, [navigation, colors.textSecondary]);
+    }, [navigation]);
 
     useEffect(() => {
         if (!isFocused || pageAction?.kind !== 'account-settings') return;
@@ -106,12 +103,9 @@ export default function DashboardScreen() {
         }));
     }, []);
 
-    const [startDate, setStartDate] = useState(() => startOfMonth());
-    const [endDate, setEndDate] = useState(() => endOfMonth());
+    const { startDate, endDate, handleDateChange } = useDateRange(startOfMonth, endOfMonth);
 
-    const [detailModal, setDetailModal] = useState<{
-        visible: boolean; title: string; data: TransformedRecord[]; subtitle?: string;
-    }>({ visible: false, title: '', data: [] });
+    const { detailModal, openDetailModal, closeDetailModal } = useDetailModal();
 
     const [accountDetailModal, setAccountDetailModal] = useState<{
         visible: boolean; accountName: string;
@@ -146,11 +140,6 @@ export default function DashboardScreen() {
     const prevSavingsRate = previousPeriodSummary.totalIncome > 0
         ? ((previousPeriodSummary.totalIncome - previousPeriodSummary.totalExpense) / previousPeriodSummary.totalIncome) * 100 : 0;
 
-    const handleDateChange = useCallback((start: Date, end: Date) => {
-        setStartDate(start);
-        setEndDate(end);
-    }, []);
-
     const handleSummaryCardClick = useCallback((type: 'income' | 'expense') => {
         const transformed = buildKpiRecords({
             records,
@@ -164,15 +153,14 @@ export default function DashboardScreen() {
         const splitNote = budgetConfig.splitProjects && budgetConfig.splitProjects.length > 0
             ? '；共同專案以 50% 顯示'
             : '';
-        setDetailModal({
-            visible: true,
-            title: `${type === 'income' ? '收入' : '支出'}明細`,
-            data: transformed,
-            subtitle: type === 'income'
+        openDetailModal(
+            `${type === 'income' ? '收入' : '支出'}明細`,
+            transformed,
+            type === 'income'
                 ? `已排除代付回款、期初與轉帳${splitNote}`
                 : `已排除代付與轉帳${splitNote}`,
-        });
-    }, [records, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects]);
+        );
+    }, [records, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects, openDetailModal]);
 
     const handleAccountClick = useCallback((accountName: string) => {
         setAccountDetailModal({ visible: true, accountName });
@@ -291,14 +279,12 @@ export default function DashboardScreen() {
     return (
         <ScrollView style={styles.container} contentContainerStyle={{ paddingBottom: 30 }}>
             {/* Date Range Selector */}
-            <PageChrome>
-                <DateRangeSelector
-                    startDate={startDate}
-                    endDate={endDate}
-                    onDateChange={handleDateChange}
-                    subLabel={`淨存額 $${formatNumber(periodSummary.totalIncome - periodSummary.totalExpense)}`}
-                />
-            </PageChrome>
+            <RangePageHeader
+                startDate={startDate}
+                endDate={endDate}
+                onDateChange={handleDateChange}
+                subLabel={`淨存額 $${formatNumber(periodSummary.totalIncome - periodSummary.totalExpense)}`}
+            />
 
             <View style={styles.filterSection}>
                 <Text style={styles.controlLabel}>帳戶範圍</Text>
@@ -379,15 +365,7 @@ export default function DashboardScreen() {
             }
 
             {/* Detail Modal (shared component) — 僅開啟時掛載 */}
-            {detailModal.visible ? (
-                <DetailModal
-                    visible
-                    title={detailModal.title}
-                    subtitle={detailModal.subtitle}
-                    records={detailModal.data}
-                    onClose={() => setDetailModal({ ...detailModal, visible: false })}
-                />
-            ) : null}
+            <DetailModalHost modal={detailModal} onClose={closeDetailModal} />
 
             {isAccountSettingsVisible ? (
                 <AccountSettingsModal

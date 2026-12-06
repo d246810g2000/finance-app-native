@@ -5,17 +5,18 @@ import { useRouter } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useFinanceRecords } from '../../context/FinanceContext';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useSortKey } from '../../hooks/useSortKey';
+import { useDateRange } from '../../hooks/useDateRange';
 import { AppColors, CATEGORY_COLORS, RADIUS } from '../../theme';
 import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
+import { RangePageHeader } from '../../components/layout/PageDateHeader';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import SectionHeader from '../../components/ui/SectionHeader';
-import PageChrome from '../../components/layout/PageChrome';
 import { aggregateTravelProjects, rankTravelSpendByYear, TravelProject } from '../../services/shared';
-import DateRangeSelector from '../../components/DateRangeSelector';
 import { endOfYear, parseFormattedDate, startOfYear } from '../../utils/dateUtils';
 
 const travelProjectKeyExtractor = (item: TravelProject) => item.name;
@@ -23,7 +24,14 @@ const travelProjectKeyExtractor = (item: TravelProject) => item.name;
 const TRAVEL_LIST_CONTENT = { paddingHorizontal: 16, paddingBottom: 24 } as const;
 
 type SortKey = 'date_desc' | 'date_asc' | 'expense_desc' | 'expense_asc' | 'duration_desc' | 'duration_asc' | 'dailyAvg_desc' | 'dailyAvg_asc';
-type TravelStyles = ReturnType<typeof createStyles>;
+
+
+const TRAVEL_SORT_OPTIONS: { key: string; label: string }[] = [
+    { key: 'date', label: '日期' },
+    { key: 'expense', label: '總花費' },
+    { key: 'duration', label: '天數' },
+    { key: 'dailyAvg', label: '日均消費' },
+];type TravelStyles = ReturnType<typeof createStyles>;
 
 const TravelProjectCard = memo(function TravelProjectCard({
     item,
@@ -82,25 +90,13 @@ export default function TravelScreen() {
     const { records } = useFinanceRecords();
     const router = useRouter();
     const isFocused = useIsFocused();
-    const [sortKey, setSortKey] = useState<SortKey>('date_desc');
-    const handleSortChange = useCallback(
-        (key: string, direction: 'asc' | 'desc') => {
-            setSortKey(`${key}_${direction}` as SortKey);
-        },
-        [],
-    );
+    const { sortKey, activeKey, direction, handleSortChange } = useSortKey<SortKey>('date_desc');
     const [yearFilter, setYearFilter] = useState<number | null>(null);
 
-    const [startDate, setStartDate] = useState(() => startOfYear());
-    const [endDate, setEndDate] = useState(() => endOfYear());
+    const clearYearFilter = useCallback(() => setYearFilter(null), []);
+    const { startDate, endDate, handleDateChange } = useDateRange(startOfYear, endOfYear, clearYearFilter);
 
     const listRef = useRef<any>(null);
-
-    const handleDateChange = useCallback((start: Date, end: Date) => {
-        setStartDate(start);
-        setEndDate(end);
-        setYearFilter(null);
-    }, []);
 
     const allProjects = useFocusedMemo(
         isFocused,
@@ -205,14 +201,9 @@ export default function TravelScreen() {
             <SectionHeader title="旅程總覽" accent={colors.blue} style={styles.sectionHeader} />
             <View style={styles.sortContainer}>
                 <SortChips
-                    options={[
-                        { key: 'date', label: '日期' },
-                        { key: 'expense', label: '總花費' },
-                        { key: 'duration', label: '天數' },
-                        { key: 'dailyAvg', label: '日均消費' },
-                    ]}
-                    activeKey={sortKey.replace(/_(asc|desc)$/, '')}
-                    direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
+                    options={TRAVEL_SORT_OPTIONS}
+                    activeKey={activeKey}
+                    direction={direction}
                     onChange={handleSortChange}
                 />
             </View>
@@ -221,14 +212,12 @@ export default function TravelScreen() {
 
     return (
         <View style={styles.container}>
-            <PageChrome>
-                <DateRangeSelector
-                    startDate={startDate}
-                    endDate={endDate}
-                    onDateChange={handleDateChange}
-                    subLabel={`${travelProjects.length} 次旅行${yearFilter ? ` · ${yearFilter}` : ''}`}
-                />
-            </PageChrome>
+            <RangePageHeader
+                startDate={startDate}
+                endDate={endDate}
+                onDateChange={handleDateChange}
+                subLabel={`${travelProjects.length} 次旅行${yearFilter ? ` · ${yearFilter}` : ''}`}
+            />
 
             <FlashList
                 ref={listRef}

@@ -8,20 +8,22 @@ import { useFinance } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { filterAndSortRecords, transformRecordsForExport, computeProjectLifecycles, ProjectLifecycle } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useSortKey } from '../../hooks/useSortKey';
+import { useDateRange } from '../../hooks/useDateRange';
+import { useDetailModal } from '../../hooks/useDetailModal';
 import { AppColors, RADIUS } from '../../theme';
 import { formatCompactAmount, formatNumber, formatYearMonthShort } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
-import DateRangeSelector from '../../components/DateRangeSelector';
 import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
-import DetailModal from '../../components/DetailModal';
+import { RangePageHeader } from '../../components/layout/PageDateHeader';
+import HeaderActionButton from '../../components/layout/HeaderActionButton';
+import DetailModalHost from '../../components/DetailModalHost';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import SectionHeader from '../../components/ui/SectionHeader';
-import PageChrome from '../../components/layout/PageChrome';
 import ProjectSettingsModal, { getAutoTimelineProjectNames } from '../../components/project/ProjectSettingsModal';
-import { TransformedRecord } from '../../types';
 import { TRAVEL_PROJECT_REGEX, ProjectData } from '../../services/shared';
 import { Ionicons } from '@expo/vector-icons';
 import ModalBackdrop from '../../components/ui/ModalBackdrop';
@@ -30,6 +32,13 @@ const projectKeyExtractor = (item: ProjectData) => item.name;
 
 type SortKey = 'expense_desc' | 'expense_asc' | 'count_desc' | 'count_asc' | 'avg_desc' | 'avg_asc' | 'name_asc' | 'name_desc';
 
+
+const PROJECT_SORT_OPTIONS: { key: string; label: string }[] = [
+    { key: 'expense', label: '總花費' },
+    { key: 'count', label: '記錄數' },
+    { key: 'avg', label: '單筆平均' },
+    { key: 'name', label: '名稱' },
+];
 /** 日常專案不進長期時間軸（自動門檻邏輯在 ProjectSettingsModal） */
 
 const ProjectRow = memo(function ProjectRow({
@@ -84,51 +93,30 @@ export default function ProjectScreen() {
     const isFocused = useIsFocused();
     const { pageAction, clearPageAction } = useFinanceUI();
 
-    const [startDate, setStartDate] = useState(() => startOfMonth());
-    const [endDate, setEndDate] = useState(() => endOfMonth());
-    const [detailModal, setDetailModal] = useState<{ visible: boolean; title: string; data: TransformedRecord[] }>({
-        visible: false, title: '', data: [],
-    });
+    const { startDate, endDate, handleDateChange } = useDateRange(startOfMonth, endOfMonth);
+    const { detailModal, openDetailModal, closeDetailModal } = useDetailModal();
     const [lifecycleModal, setLifecycleModal] = useState<ProjectLifecycle | null>(null);
     const [settingsVisible, setSettingsVisible] = useState(false);
-    const [sortKey, setSortKey] = useState<SortKey>('expense_desc');
-    const handleSortChange = useCallback(
-        (key: string, direction: 'asc' | 'desc') => {
-            setSortKey(`${key}_${direction}` as SortKey);
-        },
-        [],
-    );
+    const { sortKey, activeKey, direction, handleSortChange } = useSortKey<SortKey>('expense_desc');
     const listRef = useRef<any>(null);
 
     React.useLayoutEffect(() => {
         navigation.setOptions({
             headerRight: () => (
-                <Pressable
+                <HeaderActionButton
+                    icon="settings-outline"
                     onPress={() => setSettingsVisible(true)}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={({ pressed }) => [
-                        { minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
-                        pressed && { opacity: 0.5 },
-                    ]}
-                    accessibilityRole="button"
                     accessibilityLabel="專案與預算設定"
-                >
-                    <Ionicons name="settings-outline" size={22} color={colors.textSecondary} />
-                </Pressable>
+                />
             ),
         });
-    }, [navigation, colors.textSecondary]);
+    }, [navigation]);
 
     useEffect(() => {
         if (!isFocused || pageAction?.kind !== 'project-settings') return;
         setSettingsVisible(true);
         clearPageAction();
     }, [isFocused, pageAction, clearPageAction]);
-
-    const handleDateChange = useCallback((start: Date, end: Date) => {
-        setStartDate(start);
-        setEndDate(end);
-    }, []);
 
     const allLifecycles = useFocusedMemo(
         isFocused,
@@ -243,13 +231,9 @@ export default function ProjectScreen() {
                 (r) => r['專案'] === projectName && r['記錄類型'] === '支出'
             );
             setLifecycleModal(null);
-            setDetailModal({
-                visible: true,
-                title: `${projectName}（篩選區間）`,
-                data: transformed,
-            });
+            openDetailModal(`${projectName}（篩選區間）`, transformed);
         },
-        [records, startDate, endDate]
+        [records, startDate, endDate, openDetailModal]
     );
 
     /** 時間軸：點某月開該月明細 */
@@ -271,13 +255,9 @@ export default function ProjectScreen() {
             );
 
             setLifecycleModal(null);
-            setDetailModal({
-                visible: true,
-                title: `${projectName} · ${yStr}.${mStr}`,
-                data,
-            });
+            openDetailModal(`${projectName} · ${yStr}.${mStr}`, data);
         },
-        [records]
+        [records, openDetailModal]
     );
 
     const monthsNewestFirst = useMemo(() => {
@@ -368,14 +348,9 @@ export default function ProjectScreen() {
 
                 <View style={styles.sortContainer}>
                     <SortChips
-                        options={[
-                            { key: 'expense', label: '總花費' },
-                            { key: 'count', label: '記錄數' },
-                            { key: 'avg', label: '單筆平均' },
-                            { key: 'name', label: '名稱' },
-                        ]}
-                        activeKey={sortKey.replace(/_(asc|desc)$/, '')}
-                        direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
+                        options={PROJECT_SORT_OPTIONS}
+                        activeKey={activeKey}
+                        direction={direction}
                         onChange={handleSortChange}
                     />
                 </View>
@@ -386,14 +361,12 @@ export default function ProjectScreen() {
 
     return (
         <View style={styles.container}>
-            <PageChrome>
-                <DateRangeSelector
-                    startDate={startDate}
-                    endDate={endDate}
-                    onDateChange={handleDateChange}
-                    subLabel={`${projectsData.length} 個專案`}
-                />
-            </PageChrome>
+            <RangePageHeader
+                startDate={startDate}
+                endDate={endDate}
+                onDateChange={handleDateChange}
+                subLabel={`${projectsData.length} 個專案`}
+            />
 
             <FlashList
                 ref={listRef}
@@ -412,12 +385,7 @@ export default function ProjectScreen() {
                 extraData={largeProjectNames}
             />
 
-            <DetailModal
-                visible={detailModal.visible}
-                title={detailModal.title}
-                records={detailModal.data}
-                onClose={() => setDetailModal({ ...detailModal, visible: false })}
-            />
+            <DetailModalHost modal={detailModal} onClose={closeDetailModal} />
 
             <Modal
                 visible={!!lifecycleModal}

@@ -6,6 +6,7 @@ import Animated, { FadeInDown, FadeOutUp } from 'react-native-reanimated';
 import { useFinanceRecords } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useRefreshableRecords } from '../../hooks/useRefreshableRecords';
 import { TransformedRecord } from '../../types';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -98,10 +99,10 @@ export default function CalendarScreen() {
     const { colors, typography } = useAppTheme();
     const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
     const typeColors = useMemo(() => getTypeColors(colors), [colors]);
-    const { records, transformedRecords, deleteRecord, refreshRecords } = useFinanceRecords();
+    const { refreshing, onRefresh } = useRefreshableRecords();
+    const { records, transformedRecords, deleteRecord } = useFinanceRecords();
     const { searchFilters, setSearchFilters, setSearchModalVisible, setMenuVisible } = useFinanceUI();
     const isFocused = useIsFocused();
-    const [refreshing, setRefreshing] = useState(false);
 
     // View Mode & Date State
     const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'year'>('day');
@@ -402,11 +403,6 @@ export default function CalendarScreen() {
         );
     }, [colors, typeColors, styles, handleRecordPress]);
 
-    const onRefresh = useCallback(async () => {
-        setRefreshing(true);
-        if (refreshRecords) await refreshRecords();
-        setRefreshing(false);
-    }, [refreshRecords]);
 
     return (
         <View style={styles.container}>

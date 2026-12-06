@@ -44,8 +44,7 @@ import { buildInvestmentValuation, formatValuationDate } from '../../services/in
 import { loadStockInfoCache, type StockInfoCache } from '../../services/stockInfoService';
 import { loadStockPriceCache, type StockPriceCache } from '../../services/stockPriceService';
 import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
-import PageChrome from '../../components/layout/PageChrome';
-import UnifiedDateNavigator from '../../components/layout/UnifiedDateNavigator';
+import { MonthPageHeader } from '../../components/layout/PageDateHeader';
 import MonthPickerModal from '../../components/layout/MonthPickerModal';
 import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
 import EmptyState from '../../components/ui/EmptyState';
@@ -374,15 +373,13 @@ export default function HealthScreen() {
 
     return (
         <View style={styles.root}>
-            <PageChrome>
-                <UnifiedDateNavigator
-                    dateLabel={monthLabel}
-                    subLabel={scopeLabel}
-                    onPrev={goPrev}
-                    onNext={goNext}
-                    onCenterPress={openMonthPicker}
-                />
-            </PageChrome>
+            <MonthPageHeader
+                dateLabel={monthLabel}
+                subLabel={scopeLabel}
+                onPrev={goPrev}
+                onNext={goNext}
+                onCenterPress={openMonthPicker}
+            />
             <MonthPickerModal
                 visible={showMonthPicker}
                 selected={targetMonth}

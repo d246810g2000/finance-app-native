@@ -1,14 +1,18 @@
-import { formatInteger, formatSignedMoney } from './format';
+import {
+    formatInteger,
+    formatMoney as formatPlainMoney,
+    formatSignedMoney,
+} from './format';
 import type { AppColors } from '../theme';
 
 /**
  * 投資相關畫面（投資分頁、持股表、明細面板）共用的格式化與損益配色。
  * 這裡的規則全 App 一致：金額整數、百分比固定兩位小數、日期 YYYY/MM/DD。
+ * `formatMoney` 是 utils/format 的薄包裝：`signed` 為 true 時顯示 +／-。
  */
 
 export function formatMoney(value: number, signed = false): string {
-    if (signed) return formatSignedMoney(value);
-    return `${value < 0 ? '-' : ''}$${formatInteger(Math.abs(value))}`;
+    return signed ? formatSignedMoney(value) : formatPlainMoney(value);
 }
 
 export function formatPercent(value: number, signed = false): string {

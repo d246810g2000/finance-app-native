@@ -6,26 +6,36 @@ import { useNavigation } from 'expo-router/react-navigation';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { calculateBudgetStatus } from '../../services/budgetService';
-import { BudgetRule, TransformedRecord, BudgetStatus } from '../../types';
+import { BudgetRule, BudgetStatus } from '../../types';
 import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
 import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import { BudgetProgressCard, OtherExpensesCard } from '../../components/budget/BudgetProgressCard';
 import HealthCheckCard from '../../components/budget/HealthCheckCard';
 import BudgetSettingModal from '../../components/budget/BudgetSettingModal';
-import DetailModal from '../../components/DetailModal';
+import DetailModalHost from '../../components/DetailModalHost';
 import { detectExpenseSpikes } from '../../services/financeService';
 import { expensesInMonth, presentCountedExpense } from '../../services/monthExpenseLedger';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useSortKey } from '../../hooks/useSortKey';
 import { useMonthNavigator } from '../../hooks/useMonthNavigator';
+import { useRefreshableRecords } from '../../hooks/useRefreshableRecords';
+import { useDetailModal } from '../../hooks/useDetailModal';
+
+const BUDGET_SORT_OPTIONS: { key: string; label: string }[] = [
+    { key: 'pct', label: '使用率' },
+    { key: 'spent', label: '已支出' },
+    { key: 'remaining', label: '剩餘' },
+    { key: 'limit', label: '預算額' },
+    { key: 'name', label: '名稱' },
+];
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import UnifiedDateNavigator from '../../components/layout/UnifiedDateNavigator';
 import MonthPickerModal from '../../components/layout/MonthPickerModal';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
 import SectionHeader from '../../components/ui/SectionHeader';
-import PageChrome from '../../components/layout/PageChrome';
+import { MonthPageHeader } from '../../components/layout/PageDateHeader';
 import AppPressable from '../../components/ui/AppPressable';
 
 type DailyRow =
@@ -35,7 +45,7 @@ type DailyRow =
 export default function BudgetScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { records, refreshRecords } = useFinanceRecords();
+    const { records } = useFinanceRecords();
     const {
         budgets,
         saveBudgets,
@@ -45,7 +55,6 @@ export default function BudgetScreen() {
     const navigation = useNavigation();
     const isFocused = useIsFocused();
     const { pageAction, clearPageAction } = useFinanceUI();
-    const [refreshing, setRefreshing] = useState(false);
 
     // Budget State
     const {
@@ -64,23 +73,13 @@ export default function BudgetScreen() {
 
     // Sort State
     type BudgetSortKey = 'spent_desc' | 'spent_asc' | 'limit_desc' | 'limit_asc' | 'pct_desc' | 'pct_asc' | 'remaining_desc' | 'remaining_asc' | 'name_asc' | 'name_desc';
-    const [sortKey, setSortKey] = useState<BudgetSortKey>('pct_desc');
-    const handleSortChange = useCallback(
-        (key: string, direction: 'asc' | 'desc') => {
-            setSortKey(`${key}_${direction}` as BudgetSortKey);
-        },
-        [],
-    );
+    const { sortKey, activeKey, direction, handleSortChange } = useSortKey<BudgetSortKey>('pct_desc');
 
     const [editingId, setEditingId] = useState<string | null>(null);
     const [formCategory, setFormCategory] = useState('');
     const [formLimit, setFormLimit] = useState('');
 
-    const onRefresh = useCallback(async () => {
-        setRefreshing(true);
-        await refreshRecords();
-        setRefreshing(false);
-    }, [refreshRecords]);
+    const { refreshing, onRefresh } = useRefreshableRecords();
 
     // Calculations
     const budgetCalc = useFocusedMemo(
@@ -206,11 +205,7 @@ export default function BudgetScreen() {
         ]);
     }, [budgets, saveBudgets]);
 
-    // Detail Modal State
-    const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
-    const [detailModalTitle, setDetailModalTitle] = useState('');
-    const [detailModalSubtitle, setDetailModalSubtitle] = useState('');
-    const [detailModalData, setDetailModalData] = useState<TransformedRecord[]>([]);
+    const { detailModal, openDetailModal, closeDetailModal } = useDetailModal();
 
     const handleCardClick = useCallback((categoryName: string, isOther: boolean = false) => {
         const budgetedCats = new Set(budgets.map(b => b.category));
@@ -221,11 +216,12 @@ export default function BudgetScreen() {
         });
         const transformedData = matched.map(presentCountedExpense);
         const total = Math.round(matched.reduce((sum, expense) => sum + expense.amount, 0));
-        setDetailModalTitle(`${isOther ? '其他 (未歸類)' : categoryName} 支出明細`);
-        setDetailModalSubtitle(`${transformedData.length} 筆 · $${formatNumber(total)}`);
-        setDetailModalData(transformedData);
-        setIsDetailModalOpen(true);
-    }, [budgets, records, targetMonth, config]);
+        openDetailModal(
+            `${isOther ? '其他 (未歸類)' : categoryName} 支出明細`,
+            transformedData,
+            `${transformedData.length} 筆 · $${formatNumber(total)}`,
+        );
+    }, [budgets, records, targetMonth, config, openDetailModal]);
 
     // 固定支出專案點擊 → 顯示該專案的明細
     const handleFixedProjectClick = useCallback((projectName: string) => {
@@ -233,11 +229,12 @@ export default function BudgetScreen() {
             .filter((expense) => expense.inBudget && expense.project === projectName);
         const transformedData = matched.map(presentCountedExpense);
         const total = Math.round(matched.reduce((sum, expense) => sum + expense.amount, 0));
-        setDetailModalTitle(`${projectName} 固定支出明細`);
-        setDetailModalSubtitle(`${transformedData.length} 筆 · $${formatNumber(total)}`);
-        setDetailModalData(transformedData);
-        setIsDetailModalOpen(true);
-    }, [records, targetMonth, config]);
+        openDetailModal(
+            `${projectName} 固定支出明細`,
+            transformedData,
+            `${transformedData.length} 筆 · $${formatNumber(total)}`,
+        );
+    }, [records, targetMonth, config, openDetailModal]);
 
     // Set header right buttons
     useLayoutEffect(() => {
@@ -401,15 +398,9 @@ export default function BudgetScreen() {
                 {/* Sort Chips (only for daily) */}
                 <View style={styles.sortContainer}>
                     <SortChips
-                        options={[
-                            { key: 'pct', label: '使用率' },
-                            { key: 'spent', label: '已支出' },
-                            { key: 'remaining', label: '剩餘' },
-                            { key: 'limit', label: '預算額' },
-                            { key: 'name', label: '名稱' },
-                        ]}
-                        activeKey={sortKey.replace(/_(asc|desc)$/, '')}
-                        direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
+                        options={BUDGET_SORT_OPTIONS}
+                        activeKey={activeKey}
+                        direction={direction}
                         onChange={handleSortChange}
                     />
                 </View>
@@ -479,10 +470,7 @@ export default function BudgetScreen() {
                                         description={description}
                                         badge={badge}
                                         onPress={() => {
-                                            setDetailModalTitle(`${spike.category} 異常消費明細 (Top 5)`);
-                                            setDetailModalSubtitle('');
-                                            setDetailModalData(spike.topTransactions);
-                                            setIsDetailModalOpen(true);
+                                            openDetailModal(`${spike.category} 異常消費明細 (Top 5)`, spike.topTransactions);
                                         }}
                                     />
                                 </View>
@@ -492,7 +480,7 @@ export default function BudgetScreen() {
                 )}
             </View>
         </View>
-    ), [showEmptyState, styles, spikes, colors.red, colors.green]);
+    ), [showEmptyState, styles, spikes, colors.red, colors.green, openDetailModal]);
 
     const handleBudgetCardClick = useCallback(
         (rule: BudgetRule) => handleCardClick(rule.category),
@@ -530,15 +518,13 @@ export default function BudgetScreen() {
     return (
         <View style={styles.container}>
             {/* Header / Month Navigator */}
-            <PageChrome>
-                <UnifiedDateNavigator
-                    dateLabel={monthLabel}
-                    subLabel={`總預算 $${formatNumber(totalBudget)}`}
-                    onPrev={goPrev}
-                    onNext={goNext}
-                    onCenterPress={openMonthPicker}
-                />
-            </PageChrome>
+            <MonthPageHeader
+                dateLabel={monthLabel}
+                subLabel={`總預算 $${formatNumber(totalBudget)}`}
+                onPrev={goPrev}
+                onNext={goNext}
+                onCenterPress={openMonthPicker}
+            />
 
             <FlashList
                 data={dailyRows}
@@ -573,15 +559,7 @@ export default function BudgetScreen() {
                 onSelect={selectMonth}
             />
 
-            {isDetailModalOpen && (
-                <DetailModal
-                    visible={isDetailModalOpen}
-                    onClose={() => setIsDetailModalOpen(false)}
-                    title={detailModalTitle}
-                    subtitle={detailModalSubtitle || undefined}
-                    records={detailModalData}
-                />
-            )}
+            <DetailModalHost modal={detailModal} onClose={closeDetailModal} />
         </View>
     );
 }

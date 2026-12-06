@@ -15,15 +15,15 @@ import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFinanceRecords } from '../../context/FinanceContext';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useDateRange } from '../../hooks/useDateRange';
 import { useIdleReady } from '../../hooks/useIdleReady';
 import { useAppTheme } from '../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { LinearGradient } from 'expo-linear-gradient';
-import PageChrome from '../../components/layout/PageChrome';
+import { RangePageHeader } from '../../components/layout/PageDateHeader';
 import SectionHeader from '../../components/ui/SectionHeader';
 import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
 import EmptyState from '../../components/ui/EmptyState';
-import DateRangeSelector from '../../components/DateRangeSelector';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import InvestmentDetailSheet, {
   InvestmentSheetContent,
@@ -178,17 +178,11 @@ export default function InvestmentScreen() {
   const [sheetVisible, setSheetVisible] = useState(false);
   const syncStartedRef = useRef(false);
   const defaultRange = useMemo(() => createDefaultInvestmentDateRange(), []);
-  const [startDate, setStartDate] = useState(defaultRange.startDate);
-  const [endDate, setEndDate] = useState(defaultRange.endDate);
+  const { startDate, endDate, handleDateChange } = useDateRange(defaultRange.startDate, defaultRange.endDate);
 
   useEffect(() => {
     setAccountFilter(typeof accountParam === 'string' && accountParam.length > 0 ? accountParam : null);
   }, [accountParam]);
-
-  const handleDateChange = useCallback((start: Date, end: Date) => {
-    setStartDate(start);
-    setEndDate(end);
-  }, []);
 
   const openSheet = useCallback((content: InvestmentSheetContent) => {
     setSheetContent(content);
@@ -553,14 +547,12 @@ export default function InvestmentScreen() {
 
   return (
     <View style={styles.container}>
-      <PageChrome>
-        <DateRangeSelector
-          startDate={startDate}
-          endDate={endDate}
-          onDateChange={handleDateChange}
-          subLabel={chromeSubLabel}
-        />
-      </PageChrome>
+      <RangePageHeader
+        startDate={startDate}
+        endDate={endDate}
+        onDateChange={handleDateChange}
+        subLabel={chromeSubLabel}
+      />
 
       {ownershipFilter}
 

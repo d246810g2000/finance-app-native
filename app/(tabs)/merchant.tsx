@@ -13,19 +13,20 @@ import {
     extractMerchantName,
 } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useSortKey } from '../../hooks/useSortKey';
+import { useDateRange } from '../../hooks/useDateRange';
+import { useDetailModal } from '../../hooks/useDetailModal';
 import { AppColors } from '../../theme';
 import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
-import DateRangeSelector from '../../components/DateRangeSelector';
-import DetailModal from '../../components/DetailModal';
+import { RangePageHeader } from '../../components/layout/PageDateHeader';
+import DetailModalHost from '../../components/DetailModalHost';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import SectionHeader from '../../components/ui/SectionHeader';
-import PageChrome from '../../components/layout/PageChrome';
 import SegmentedControl from '../../components/ui/SegmentedControl';
-import { TransformedRecord } from '../../types';
 
 type TabKey = 'merchant' | 'product';
 
@@ -38,6 +39,13 @@ const productKeyExtractor = (item: ProductAggregate) => item.name;
 
 type SortKey = 'expense_desc' | 'expense_asc' | 'count_desc' | 'count_asc' | 'avg_desc' | 'avg_asc' | 'name_asc' | 'name_desc';
 
+
+const MERCHANT_SORT_OPTIONS: { key: string; label: string }[] = [
+    { key: 'expense', label: '總花費' },
+    { key: 'count', label: '次數' },
+    { key: 'avg', label: '平均' },
+    { key: 'name', label: '名稱' },
+];
 const MerchantRow = memo(function MerchantRow({
     item,
     onPress,
@@ -87,28 +95,17 @@ export default function MerchantScreen() {
     const isFocused = useIsFocused();
 
     const [tab, setTab] = useState<TabKey>('merchant');
-    const [startDate, setStartDate] = useState(() => {
-        const d = new Date(); d.setDate(d.getDate() - 29); d.setHours(0, 0, 0, 0); return d;
-    });
-    const [endDate, setEndDate] = useState(() => {
-        const d = new Date(); d.setHours(23, 59, 59, 999); return d;
-    });
-    const [sortKey, setSortKey] = useState<SortKey>('expense_desc');
-    const handleSortChange = useCallback(
-        (key: string, direction: 'asc' | 'desc') => {
-            setSortKey(`${key}_${direction}` as SortKey);
+    const { startDate, endDate, handleDateChange } = useDateRange(
+        () => {
+            const d = new Date(); d.setDate(d.getDate() - 29); d.setHours(0, 0, 0, 0); return d;
         },
-        [],
+        () => {
+            const d = new Date(); d.setHours(23, 59, 59, 999); return d;
+        },
     );
-    const [detailModal, setDetailModal] = useState<{ visible: boolean; title: string; data: TransformedRecord[] }>({
-        visible: false, title: '', data: [],
-    });
+    const { sortKey, activeKey, direction, handleSortChange } = useSortKey<SortKey>('expense_desc');
+    const { detailModal, openDetailModal, closeDetailModal } = useDetailModal();
     const listRef = useRef<any>(null);
-
-    const handleDateChange = useCallback((start: Date, end: Date) => {
-        setStartDate(start);
-        setEndDate(end);
-    }, []);
 
     const merchants = useFocusedMemo(isFocused, () => {
         const list = aggregateMerchants(records, startDate, endDate);
@@ -167,12 +164,8 @@ export default function MerchantScreen() {
             return extractMerchantName(row) === m.name;
         });
         const fromRaw = transformRecordsForExport(rawMatched).filter((r) => r['記錄類型'] === '支出');
-        setDetailModal({
-            visible: true,
-            title: m.shortName,
-            data: fromRaw.length > 0 ? fromRaw : data,
-        });
-    }, [records, startDate, endDate]);
+        openDetailModal(m.shortName, fromRaw.length > 0 ? fromRaw : data);
+    }, [records, startDate, endDate, openDetailModal]);
 
     const openProductDetail = useCallback((p: ProductAggregate) => {
         const filtered = filterAndSortRecords(records, startDate, endDate);
@@ -181,8 +174,8 @@ export default function MerchantScreen() {
             return note.includes(p.name);
         });
         const data = transformRecordsForExport(matched).filter((r) => r['記錄類型'] === '支出');
-        setDetailModal({ visible: true, title: p.name, data });
-    }, [records, startDate, endDate]);
+        openDetailModal(p.name, data);
+    }, [records, startDate, endDate, openDetailModal]);
 
     const renderMerchant = useCallback(({ item }: { item: MerchantAggregate }) => (
         <MerchantRow item={item} onPress={openMerchantDetail} />
@@ -212,14 +205,9 @@ export default function MerchantScreen() {
             <SectionHeader title={tab === 'merchant' ? '消費商家' : '熱門品項'} style={styles.sectionHeader} />
             <View style={styles.sortContainer}>
                 <SortChips
-                    options={[
-                        { key: 'expense', label: '總花費' },
-                        { key: 'count', label: '次數' },
-                        { key: 'avg', label: '平均' },
-                        { key: 'name', label: '名稱' },
-                    ]}
-                    activeKey={sortKey.replace(/_(asc|desc)$/, '')}
-                    direction={sortKey.endsWith('_asc') ? 'asc' : 'desc'}
+                    options={MERCHANT_SORT_OPTIONS}
+                    activeKey={activeKey}
+                    direction={direction}
                     onChange={handleSortChange}
                 />
             </View>
@@ -228,14 +216,12 @@ export default function MerchantScreen() {
 
     return (
         <View style={styles.container}>
-            <PageChrome>
-                <DateRangeSelector
-                    startDate={startDate}
-                    endDate={endDate}
-                    onDateChange={handleDateChange}
-                    subLabel={tab === 'merchant' ? `${merchants.length} 家商家` : `${products.length} 項商品`}
-                />
-            </PageChrome>
+            <RangePageHeader
+                startDate={startDate}
+                endDate={endDate}
+                onDateChange={handleDateChange}
+                subLabel={tab === 'merchant' ? `${merchants.length} 家商家` : `${products.length} 項商品`}
+            />
 
             {tab === 'merchant' ? (
                 <FlashList
@@ -263,12 +249,7 @@ export default function MerchantScreen() {
                 />
             )}
 
-            <DetailModal
-                visible={detailModal.visible}
-                title={detailModal.title}
-                records={detailModal.data}
-                onClose={() => setDetailModal({ ...detailModal, visible: false })}
-            />
+            <DetailModalHost modal={detailModal} onClose={closeDetailModal} />
         </View>
     );
 }
