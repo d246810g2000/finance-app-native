@@ -18,12 +18,11 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import { hapticSuccess, hapticLight } from '../../../utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountMappingModal } from '../../account';
+import { resolveImportMode, type ImportMode } from '../uploadViewModel';
 
 interface UploadSectionProps {
     onUploadSuccess?: () => void;
 }
-
-type ImportMode = 'merge' | 'replace';
 
 export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
     const { colors, typography } = useAppTheme();
@@ -97,7 +96,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
             const report = analyzeImport(parsedRecords, customMappings);
             setImportReport(report);
 
-            const mode = hasExistingData ? importMode : 'replace';
+            const mode = resolveImportMode(hasExistingData, importMode);
             if (mode === 'merge' && hasExistingData) {
                 const stats = mergeRecords(parsedRecords, { syncDelete });
                 setMergeStats(stats);

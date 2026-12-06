@@ -26,7 +26,12 @@ import BudgetListHeader from './components/BudgetListHeader';
 import BudgetListFooter from './components/BudgetListFooter';
 import BudgetHeaderAddButton from './components/BudgetHeaderAddButton';
 import { DailyRow } from './components/budgetListTypes';
-import { BudgetSortKey, sortBudgetStatuses } from './components/budgetSort';
+import { BudgetSortKey } from './components/budgetSort';
+import {
+    collectBudgetCategories,
+    buildBudgetDailyRows,
+    summarizeBudgetTotals,
+} from './budgetViewModel';
 
 export default function BudgetScreen() {
     const { colors } = useAppTheme();
@@ -69,22 +74,24 @@ export default function BudgetScreen() {
         [records, budgets, targetMonth, config],
     );
 
-    const sortedDailyStatuses = useMemo(
-        () => sortBudgetStatuses(budgetCalc.dailyStatuses, sortKey),
-        [budgetCalc.dailyStatuses, sortKey],
+    const dailyRows = useMemo(
+        () => buildBudgetDailyRows(
+            budgetCalc.dailyStatuses,
+            sortKey,
+            budgetCalc.dailyUnbudgetedSpent,
+        ),
+        [budgetCalc.dailyStatuses, sortKey, budgetCalc.dailyUnbudgetedSpent],
     );
 
-    const dailyRows = useMemo(() => {
-        const rows: DailyRow[] = sortedDailyStatuses.map(status => ({ kind: 'status', status }));
-        if (budgetCalc.dailyUnbudgetedSpent > 0) {
-            rows.push({ kind: 'other', amount: budgetCalc.dailyUnbudgetedSpent });
-        }
-        return rows;
-    }, [sortedDailyStatuses, budgetCalc.dailyUnbudgetedSpent]);
-
     const totalBudget = budgetCalc.totalDailyBudget;
-    const disposableDailyBudget = totalBudget - budgetCalc.totalFixedSpent;
-    const dailyRemaining = disposableDailyBudget - budgetCalc.totalDailySpent;
+    const { disposableDailyBudget, dailyRemaining } = useMemo(
+        () => summarizeBudgetTotals({
+            totalDailyBudget: budgetCalc.totalDailyBudget,
+            totalFixedSpent: budgetCalc.totalFixedSpent,
+            totalDailySpent: budgetCalc.totalDailySpent,
+        }),
+        [budgetCalc.totalDailyBudget, budgetCalc.totalFixedSpent, budgetCalc.totalDailySpent],
+    );
     const fixedColor = colors.textSecondary;
     const dailyColor = colors.primary;
 
@@ -110,19 +117,9 @@ export default function BudgetScreen() {
         );
     }, [records, recordIndex, targetMonth, config, customMappings]);
 
-    const computeUniqueCategories = useCallback(() => {
-        const cats = new Set<string>();
-        records.forEach(r => {
-            if (r['付款(轉出)'] && !r['收款(轉入)'] && r['分類'] && r['分類'] !== 'SYSTEM' && r['分類'] !== '代付') {
-                cats.add(r['分類']);
-            }
-        });
-        return Array.from(cats).sort();
-    }, [records]);
-
     const uniqueCategories = useMemo(
-        () => (isModalOpen ? computeUniqueCategories() : []),
-        [isModalOpen, computeUniqueCategories]
+        () => (isModalOpen ? collectBudgetCategories(records) : []),
+        [isModalOpen, records],
     );
 
     const openModal = useCallback((rule?: BudgetRule) => {
@@ -132,11 +129,11 @@ export default function BudgetScreen() {
             setFormLimit(rule.monthlyLimit.toString());
         } else {
             setEditingId(null);
-            setFormCategory(computeUniqueCategories()[0] || '');
+            setFormCategory(collectBudgetCategories(records)[0] || '');
             setFormLimit('');
         }
         setIsModalOpen(true);
-    }, [computeUniqueCategories]);
+    }, [records]);
 
     const handleSaveBudget = async (category: string, limit: number, isEdit: boolean) => {
         let updated: BudgetRule[] = [];

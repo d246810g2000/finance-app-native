@@ -411,12 +411,12 @@ plugins/
 | P2.4 | 2 | 效能基準 | ✅ |
 | P3.1 | 3 | Financial Policy 模組 | ✅ |
 | P3.2 | 3 | Project ViewModel | ✅ |
-| P3.3 | 3 | Upload／Budget／Records VM | ⬜（按痛點，本 Phase 未強做） |
+| P3.3 | 3 | Upload／Budget／Records VM | ✅ |
 | P3.4 | 3 | HuiQian Service | ✅ |
 | P3.5 | 3 | AI context-builders | ✅ |
 | P4.1 | 4 | 選擇性 Modal→Stack | ✅ |
 | P4.2 | 4 | Menu／Account／Search 瘦身 | ✅（MenuRow 抽出；Search 未強拆） |
-| P5.1 | 5 | Context／計算回歸測 | ✅（Phase 1–2 已補關鍵測；完整 Context 整合測可續） |
+| P5.1 | 5 | Context／計算回歸測 | ✅（含 buildSearchMetadata；完整 Provider 整合測可續） |
 | P5.2 | 5 | Widget 模板外提 | ✅ |
 | P5.3 | 5 | Assets 優化 | ⬜（四張 PNG blob SHA 相同，待重製正確尺寸） |
 | P5.4 | 5 | 文件去重（不合併） | ✅（本輪只更新入口／feature-map，未合併 README） |
@@ -445,3 +445,4 @@ plugins/
 | 2026-12-06 | Phase 3：financialPolicy、Project VM、HuiQian service、AI context-builders |
 | 2026-12-06 | Phase 4：帳戶／對帳改 Stack；Hamburger MenuRow 抽出；Settings／Search 仍 Modal |
 | 2026-12-06 | Phase 5：budget-widget 模板外提；assets 四圖相同 SHA 列為待辦 |
+| 2026-12-06 | 續：Records／Budget／Upload viewModel + buildSearchMetadata 測 |
