@@ -1,4 +1,4 @@
-import { buildAccountInvestmentSummary } from '../viewModels/accountInvestmentViewModel';
+import { buildAccountInvestmentSummary } from '../features/account/accountInvestmentViewModel';
 import type { RawRecord } from '../types';
 import { createEmptyStockPriceCache, mergeStockPriceCache } from '../services/stockPriceService';
 

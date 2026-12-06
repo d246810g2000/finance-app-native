@@ -20,7 +20,7 @@ import { AppColors } from '../../theme';
 import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import { RangePageHeader } from '../../components/layout/PageDateHeader';
-import DetailModalHost from '../../components/DetailModalHost';
+import { DetailModalHost } from '../detail';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';

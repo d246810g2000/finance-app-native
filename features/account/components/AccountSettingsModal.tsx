@@ -3,12 +3,12 @@ import { View, Text, StyleSheet, Modal, Pressable, ScrollView, Switch } from 're
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Animated, { FadeInDown } from 'react-native-reanimated';
-import { AppColors, RADIUS } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHandle from '../ui/SheetHandle';
-import { ACCOUNT_CATEGORIES } from '../../constants';
-import { hapticSuccess, hapticLight } from '../../utils/haptics';
+import { AppColors, RADIUS } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import SheetHandle from '../../../components/ui/SheetHandle';
+import { ACCOUNT_CATEGORIES } from '../../../constants';
+import { hapticSuccess, hapticLight } from '../../../utils/haptics';
 
 interface AccountSettingsModalProps {
     visible: boolean;

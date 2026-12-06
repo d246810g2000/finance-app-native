@@ -13,5 +13,6 @@
 
 ## 相關模組
 - `features/dashboard/`（畫面與元件）
+- `features/account/`（帳戶明細／帳戶顯示設定）
 - `viewModels/dashboardViewModel.ts`、`viewModels/assetViewModel.ts`
 - `services/aggregationService.ts`、`services/netWorthService.ts`

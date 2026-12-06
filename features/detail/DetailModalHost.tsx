@@ -1,6 +1,6 @@
 import React from 'react';
 import DetailModal from './DetailModal';
-import type { DetailModalState } from '../hooks/useDetailModal';
+import type { DetailModalState } from '../../hooks/useDetailModal';
 
 interface DetailModalHostProps {
     modal: DetailModalState;

@@ -17,7 +17,7 @@ import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { hapticSuccess, hapticLight } from '../../utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
-import AccountMappingModal from '../../components/account/AccountMappingModal';
+import { AccountMappingModal } from '../account';
 
 interface UploadSectionProps {
     onUploadSuccess?: () => void;

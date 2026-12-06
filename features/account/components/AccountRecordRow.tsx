@@ -1,10 +1,10 @@
 import React, { memo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { AppColors } from '../../theme';
-import { parseFormattedDate, zeroPadDate } from '../../utils/dateUtils';
-import { formatNumber } from '../../utils/format';
-import type { AccountDisplayRecord } from '../../viewModels/accountDetailViewModel';
+import type { AppColors } from '../../../theme';
+import { parseFormattedDate, zeroPadDate } from '../../../utils/dateUtils';
+import { formatNumber } from '../../../utils/format';
+import type { AccountDisplayRecord } from '../accountDetailViewModel';
 
 type Styles = {
   recordRow: object;

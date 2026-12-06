@@ -1,9 +1,9 @@
 import React, { memo } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import type { AppColors } from '../../theme';
-import { formatNumber } from '../../utils/format';
-import type { AccountInvestmentSummary } from '../../viewModels/accountInvestmentViewModel';
+import type { AppColors } from '../../../theme';
+import { formatNumber } from '../../../utils/format';
+import type { AccountInvestmentSummary } from '../accountInvestmentViewModel';
 
 type Styles = Record<string, object>;
 

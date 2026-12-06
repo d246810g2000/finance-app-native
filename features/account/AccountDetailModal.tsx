@@ -5,30 +5,30 @@ import {
 } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { AppColors, RADIUS } from '../theme';
-import { useAppTheme } from '../context/ThemeContext';
-import ModalBackdrop from './ui/ModalBackdrop';
-import SheetHandle from './ui/SheetHandle';
-import SegmentedControl from './ui/SegmentedControl';
-import { useBottomSheetSwipe } from './ui/useBottomSheetSwipe';
-import BottomSheetGestureWrapper from './ui/BottomSheetGestureWrapper';
-import { transformRecord } from '../services/recordTransform';
-import { getCategoryForAccount } from '../services/core/attribution';
+import { AppColors, RADIUS } from '../../theme';
+import { useAppTheme } from '../../context/ThemeContext';
+import ModalBackdrop from '../../components/ui/ModalBackdrop';
+import SheetHandle from '../../components/ui/SheetHandle';
+import SegmentedControl from '../../components/ui/SegmentedControl';
+import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
+import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
+import { transformRecord } from '../../services/recordTransform';
+import { getCategoryForAccount } from '../../services/core/attribution';
 import { Ionicons } from '@expo/vector-icons';
-import { useFinanceRecords, useFinanceSettings } from '../context/FinanceContext';
-import { useFinanceUI } from '../context/FinanceUIContext';
-import { formatNumber } from '../utils/format';
-import { getSettingsForCard } from '../services/creditCardSettingsService';
-import { buildAccountInvestmentSummary } from '../viewModels/accountInvestmentViewModel';
-import { loadStockPriceCache, type StockPriceCache } from '../services/stockPriceService';
-import { loadStockInfoCache, type StockInfoCache } from '../services/stockInfoService';
-import { useIdleReady } from '../hooks/useIdleReady';
+import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
+import { useFinanceUI } from '../../context/FinanceUIContext';
+import { formatNumber } from '../../utils/format';
+import { getSettingsForCard } from '../../services/creditCardSettingsService';
+import { buildAccountInvestmentSummary } from './accountInvestmentViewModel';
+import { loadStockPriceCache, type StockPriceCache } from '../../services/stockPriceService';
+import { loadStockInfoCache, type StockInfoCache } from '../../services/stockInfoService';
+import { useIdleReady } from '../../hooks/useIdleReady';
 import {
     buildAccountPeriodLedger,
     type AccountDisplayRecord,
-} from '../viewModels/accountDetailViewModel';
-import { AccountRecordRow, AccountRecordSeparator } from './account/AccountRecordRow';
-import AccountInvestmentSummaryCard from './account/AccountInvestmentSummaryCard';
+} from './accountDetailViewModel';
+import { AccountRecordRow, AccountRecordSeparator } from './components/AccountRecordRow';
+import AccountInvestmentSummaryCard from './components/AccountInvestmentSummaryCard';
 
 interface AccountDetailModalProps {
     visible: boolean;

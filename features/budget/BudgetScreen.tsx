@@ -12,7 +12,7 @@ import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import { BudgetProgressCard, OtherExpensesCard } from './components/BudgetProgressCard';
 import BudgetSettingModal from './components/BudgetSettingModal';
-import DetailModalHost from '../../components/DetailModalHost';
+import { DetailModalHost } from '../detail';
 import { detectExpenseSpikes } from '../../services/expenseSpikeService';
 import { expensesInMonth, presentCountedExpense } from '../../services/monthExpenseLedger';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';

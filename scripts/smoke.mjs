@@ -62,6 +62,12 @@ const featureRoots = [
   'features/assistant/AssistantScreen.tsx',
   'features/merchant/index.ts',
   'features/merchant/MerchantScreen.tsx',
+  'features/detail/index.ts',
+  'features/detail/DetailModal.tsx',
+  'features/account/index.ts',
+  'features/account/AccountDetailModal.tsx',
+  'features/settings/index.ts',
+  'features/settings/SettingsModal.tsx',
 ];
 
 const checks = [];

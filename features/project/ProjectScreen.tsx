@@ -19,7 +19,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
 import { RangePageHeader } from '../../components/layout/PageDateHeader';
 import HeaderActionButton from '../../components/layout/HeaderActionButton';
-import DetailModalHost from '../../components/DetailModalHost';
+import { DetailModalHost } from '../detail';
 import EmptyState from '../../components/ui/EmptyState';
 import SheetHandle from '../../components/ui/SheetHandle';
 import SortChips from '../../components/ui/SortChips';

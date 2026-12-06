@@ -19,4 +19,4 @@
 
 ## 可延後（v1.1）
 
-- Maestro 裝置 CI、帳戶／設定明細模態共置、列表再精修
+- Maestro 裝置 CI、列表再精修、投資 viewModels 再共置

@@ -26,13 +26,13 @@ npm start
 
 - **唯讀審視**：帳在 AndroMoney；這裡只審視。禁止在 App 內改金額／專案。允許寫入：對帳、匯入合併、設定。
 - Mutation 只經 `context/FinanceContext.tsx`；UI 不碰 persistence／sqlite。
-- **禁止** `import financeService`（含測試）。用 `csvImportService`、`recordTransform`、`aggregationService`、`merchantAggregate`、`projectLifecycle`、`expenseSpikeService`、`burdenService`、`core/attribution`、`androMoneyCsvExport`。
+- **禁止** `import financeService`（檔案已移除）。用 `csvImportService`、`recordTransform`、`aggregationService`、`merchantAggregate`、`projectLifecycle`、`expenseSpikeService`、`burdenService`、`core/attribution`、`androMoneyCsvExport`。
 - 金額：`convertAmountToTwd`。日期：`parseFormattedDate`／`Date(y,m,d)`（禁字串 `new Date('YYYY…')`）。
 - 分帳只看 `config.splitProjects`。AI 助手只送彙總、不送逐筆。
 
 ## 架構速覽
 
-- 路由 `app/` 保持**薄**；功能共置在 `features/<name>/`（`dashboard`、`records`、`budget`、`upload`、`health`、`investment`、`project`、`reconciliation`、`search`、`travel`、`assistant`、`merchant`）。新功能優先同形。
+- 路由 `app/` 保持**薄**；功能共置在 `features/<name>/`（含 `dashboard`／`records`／`budget`／`detail`／`account`／`settings` 等）。新功能優先同形；`components/ui`／`layout` 僅放跨 feature 共用 primitive。
 - v1 實機驗收：[docs/feature-map/launch-checklist.md](docs/feature-map/launch-checklist.md)
 - 商業邏輯 `services/`（pure）；跨 feature 的畫面聚合可留 `viewModels/`，feature 專用聚合放 `features/*/`.
 - 儲存：SQLite `finance_records.db`；`raw_json` 為來源。無 migration runner。

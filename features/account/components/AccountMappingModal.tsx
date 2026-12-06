@@ -3,15 +3,15 @@ import { View, Text, StyleSheet, Modal, Pressable, TouchableWithoutFeedback } fr
 import { ScrollView } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { AppColors, RADIUS } from '../../theme';
-import { useAppTheme } from '../../context/ThemeContext';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHandle from '../ui/SheetHandle';
-import SegmentedControl from '../ui/SegmentedControl';
-import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
-import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
-import { CustomAccountMappings, CustomAccountMapping } from '../../types';
-import { SHARED_ACCOUNTS, ACCOUNT_CATEGORIES } from '../../constants';
+import { AppColors, RADIUS } from '../../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import SheetHandle from '../../../components/ui/SheetHandle';
+import SegmentedControl from '../../../components/ui/SegmentedControl';
+import { useBottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
+import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
+import { CustomAccountMappings, CustomAccountMapping } from '../../../types';
+import { SHARED_ACCOUNTS, ACCOUNT_CATEGORIES } from '../../../constants';
 
 interface AccountMappingModalProps {
     visible: boolean;

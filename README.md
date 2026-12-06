@@ -58,33 +58,19 @@
 
 ```
 finance-app-native/
-├── app/
-│   ├── (tabs)/                 # Tab：資產／預算／記錄／專案／旅遊（+ 隱藏匯入）
-│   │   └── _layout.tsx
-│   ├── travel/[name].tsx       # 旅遊全頁明細
-│   └── _layout.tsx             # Theme → Finance → Stack
+├── app/                        # 薄路由（re-export features）
+│   ├── (tabs)/_layout.tsx      # Tab 殼／漢堡／lazy 模態
+│   └── travel/[name].tsx
+├── features/                   # 畫面共置（dashboard／budget／detail／account…）
 ├── components/
-│   ├── layout/                 # PageChrome、UnifiedDateNavigator、漢堡選單…
-│   ├── travel/                 # TravelDetailScreen、TravelStoryCard…
-│   ├── budget/ · settings/ · ui/
-│   └── …
+│   ├── layout/                 # PageChrome、漢堡選單、TabBarIcon…
+│   └── ui/                     # 共用 primitive
 ├── services/
-│   ├── core/recordIndex.ts     # 正規化資料與可重用索引
-│   ├── persistence/             # SQLite repository 與 JSON migration
-│   ├── financeService.ts       # 相容 facade；新功能使用 domain selector
-│   ├── budgetService.ts        # 預算規則／狀態
-│   ├── accountConfigService.ts # 帳戶對照／排除
-│   ├── shared.ts               # 旅遊／專案聚合
-│   ├── WidgetService.ts        # Android Widget 同步
-│   └── NotificationService.ts  # Android 常駐通知
-├── context/
-│   ├── FinanceContext.tsx      # 紀錄與預算等全域狀態
-│   └── ThemeContext.tsx        # light／dark／system
-├── plugins/
-│   └── withBudgetWidget.js     # Android Widget + 批次 SharedPreferences bridge
-├── scripts/
-│   └── build-apk.sh            # 一鍵 Release APK
-├── theme.ts · types.ts · constants.ts
+│   ├── core/                   # recordIndex、attribution、parsing
+│   ├── persistence/            # SQLite（僅經 FinanceContext）
+│   ├── csvImportService.ts · aggregationService.ts · …
+│   ├── WidgetService.ts · NotificationService.ts
+├── context/ · viewModels/ · scripts/ · theme.ts · types.ts
 └── app.json
 ```
 

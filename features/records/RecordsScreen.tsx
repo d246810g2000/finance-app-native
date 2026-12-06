@@ -10,7 +10,7 @@ import { TransformedRecord } from '../../types';
 import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { zeroPadDate, parseFormattedDate, getStartOfWeek } from '../../utils/dateUtils';
-import DetailModal from '../../components/DetailModal';
+import { DetailModal } from '../detail';
 import EmptyState from '../../components/ui/EmptyState';
 import SortChips from '../../components/ui/SortChips';
 import HeaderMenuButton from '../../components/layout/HeaderMenuButton';

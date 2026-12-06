@@ -1,12 +1,12 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet, Platform, View, type ColorValue } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
+import { StyleSheet, Platform } from 'react-native';
 import { Suspense, lazy, useMemo } from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
+import { SCREEN_EDGE_MIN } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import HamburgerMenu from '../../components/layout/HamburgerMenu';
 import HeaderMenuButton from '../../components/layout/HeaderMenuButton';
+import TabBarIcon from '../../components/layout/TabBarIcon';
 import { SearchFilters } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { useRouter } from 'expo-router';
@@ -18,56 +18,6 @@ const SearchModal = lazy(() =>
 const ReconciliationModal = lazy(() =>
   import('../../features/reconciliation').then((m) => ({ default: m.ReconciliationModal })),
 );
-
-type IoniconsName = React.ComponentProps<typeof Ionicons>['name'];
-
-const TAB_ICONS: Record<string, { focused: IoniconsName, default: IoniconsName }> = {
-    index: { focused: 'card', default: 'card-outline' },
-    budget: { focused: 'cash', default: 'cash-outline' },
-    health: { focused: 'heart', default: 'heart-outline' },
-    project: { focused: 'folder', default: 'folder-outline' },
-    travel: { focused: 'airplane', default: 'airplane-outline' },
-    investment: { focused: 'trending-up', default: 'trending-up-outline' },
-};
-
-function TabBarIcon({
-    routeName,
-    focused,
-    color,
-}: {
-    routeName: string;
-    focused: boolean;
-    color: ColorValue;
-}) {
-    const { colors } = useAppTheme();
-    const iconSet = TAB_ICONS[routeName];
-    if (!iconSet) return null;
-    const iconName = focused ? iconSet.focused : iconSet.default;
-
-    return (
-        <View
-            style={[
-                tabIconStyles.wrap,
-                focused && {
-                    backgroundColor: colors.primaryContainer,
-                    ...withContinuousRadius(RADIUS.full),
-                },
-            ]}
-        >
-            <Ionicons name={iconName} size={22} color={color} />
-        </View>
-    );
-}
-
-const tabIconStyles = StyleSheet.create({
-    wrap: {
-        minWidth: 56,
-        minHeight: 32,
-        alignItems: 'center',
-        justifyContent: 'center',
-        paddingHorizontal: 16,
-    },
-});
 
 export default function TabLayout() {
     const router = useRouter();

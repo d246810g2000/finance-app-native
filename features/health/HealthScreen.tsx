@@ -45,7 +45,7 @@ import MonthPickerModal from '../../components/layout/MonthPickerModal';
 import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
 import EmptyState from '../../components/ui/EmptyState';
 import CashflowSankeyChart from './components/CashflowSankeyChart';
-import DetailModal from '../../components/DetailModal';
+import { DetailModal } from '../detail';
 import HealthKpiCard from './components/HealthKpiCard';
 import HealthGlanceGrid from './components/HealthGlanceGrid';
 import RecurringChargesCard from './components/RecurringChargesCard';

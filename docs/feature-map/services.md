@@ -1,6 +1,6 @@
 # Services 模組地圖
 
-生產碼請直連下列模組；**不要** `import` `financeService`（僅相容 re-export）。
+生產碼請直連下列模組；**不要** `import` `financeService`（已移除）。
 
 | 需求 | 模組 |
 |------|------|
@@ -18,5 +18,7 @@
 | 預算狀態 | `budgetService` |
 | 財務健檢 | `financialHealthService` |
 | 持久化 | `persistence/*`（僅經 FinanceContext） |
-| Feature UI | `features/upload`、`health`、`investment`、`project`、`reconciliation`、`search`、`travel` |
-| 帳戶明細 ledger | `viewModels/accountDetailViewModel` |
+| Feature UI | `features/*`（畫面共置；路由薄 re-export） |
+| 交易明細模態 | `features/detail` |
+| 帳戶明細／對應／設定 | `features/account` |
+| App 設定 | `features/settings` |

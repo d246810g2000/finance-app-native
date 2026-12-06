@@ -5,11 +5,11 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors, RADIUS } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHeader from '../ui/SheetHeader';
-import SheetHandle from '../ui/SheetHandle';
-import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
-import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
+import ModalBackdrop from '../../components/ui/ModalBackdrop';
+import SheetHeader from '../../components/ui/SheetHeader';
+import SheetHandle from '../../components/ui/SheetHandle';
+import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
+import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
 import { useFinanceRecords } from '../../context/FinanceContext';
 import NotificationService from '../../services/NotificationService';
 

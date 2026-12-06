@@ -8,8 +8,8 @@ import { RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useFinanceUI, type PageAction } from '../../context/FinanceUIContext';
 import { useFinance } from '../../context/FinanceContext';
-import SettingsModal from '../settings/SettingsModal';
-import AccountMappingModal from '../account/AccountMappingModal';
+import { SettingsModal } from '../../features/settings';
+import { AccountMappingModal } from '../../features/account';
 import { MOTION_DURATION } from '../ui/motion';
 
 const CreditCardManagementModal = lazy(() =>

@@ -66,13 +66,13 @@ for (const file of files) {
     }
 
     // 2) UI 不得直接碰 persistence / sqlite
-    if (r.startsWith('app/') || r.startsWith('components/')) {
+    if (r.startsWith('app/') || r.startsWith('components/') || r.startsWith('features/')) {
       if (/from\s+['"][^'"]*services\/persistence/.test(line) || /from\s+['"]expo-sqlite['"]/.test(line)) {
         add(
           'no-ui-persistence',
           file,
           n,
-          'app／components 不得直接 import persistence 或 expo-sqlite；經 FinanceContext',
+          'app／components／features 不得直接 import persistence 或 expo-sqlite；經 FinanceContext',
         );
       }
     }
@@ -90,11 +90,9 @@ for (const file of files) {
   });
 }
 
-/** 禁止依賴 financeService facade（含測試；facade 僅相容 re-export）。 */
+/** 禁止依賴已移除的 financeService facade（含測試）。 */
 const facadeScan = [...files, ...walk(path.join(ROOT, '__tests__'))];
 for (const file of facadeScan) {
-  const r = rel(file);
-  if (r === 'services/financeService.ts') continue;
   const text = fs.readFileSync(file, 'utf8');
   if (!/from\s+['"][^'"]*financeService['"]/.test(text)) continue;
   add(
@@ -108,7 +106,7 @@ for (const file of facadeScan) {
 // 5) 產品唯讀：UI 不得出現「改金額／改專案」類 mutation API 命名（粗篩）
 for (const file of files) {
   const r = rel(file);
-  if (!r.startsWith('app/') && !r.startsWith('components/')) continue;
+  if (!r.startsWith('app/') && !r.startsWith('components/') && !r.startsWith('features/')) continue;
   const lines = linesOf(file);
   lines.forEach((line, idx) => {
     if (/\b(updateRecordAmount|setRecordProject|batchEditRecords|editRecordAmount)\b/.test(line)) {
