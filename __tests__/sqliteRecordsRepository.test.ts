@@ -1,12 +1,17 @@
 import { createSQLiteRecordsRepository } from '../services/persistence/sqliteRecordsRepository';
 import type { RawRecord } from '../types';
 
-function createFakeDatabase() {
+function createFakeDatabase(initialVersion = 0) {
   const tables = new Map<string, RawRecord>();
   const metadata = new Map<string, string>();
   const statements: string[] = [];
+  let userVersion = initialVersion;
   const database = {
-    async execAsync(sql: string) { statements.push(sql); },
+    async execAsync(sql: string) {
+      statements.push(sql);
+      const match = sql.match(/PRAGMA user_version\s*=\s*(\d+)/i);
+      if (match) userVersion = Number(match[1]);
+    },
     async runAsync(sql: string, ...params: unknown[]) {
       statements.push(sql);
       if (sql.startsWith('DELETE FROM records')) tables.clear();
@@ -19,6 +24,9 @@ function createFakeDatabase() {
       return { changes: 1, lastInsertRowId: 1 };
     },
     async getAllAsync<T>(sql: string, ...params: unknown[]): Promise<T[]> {
+      if (sql.includes('PRAGMA user_version')) {
+        return [{ user_version: userVersion }] as T[];
+      }
       if (sql.includes('FROM metadata')) {
         const value = metadata.get(String(params[0]));
         return value ? [{ value }] as T[] : [];
@@ -27,7 +35,7 @@ function createFakeDatabase() {
     },
     async withTransactionAsync(task: () => Promise<void>) { await task(); },
   };
-  return { database, statements };
+  return { database, statements, tables, getVersion: () => userVersion };
 }
 
 const rows: RawRecord[] = [
@@ -45,6 +53,7 @@ describe('SQLite records repository seam', () => {
     await repository.save(rows);
     expect(await repository.load()).toEqual(rows);
     expect(fake.statements.some(statement => statement.includes('CREATE INDEX IF NOT EXISTS idx_records_month_key'))).toBe(true);
+    expect(fake.getVersion()).toBe(2);
   });
 
   it('migrates legacy JSON records once', async () => {
@@ -61,5 +70,34 @@ describe('SQLite records repository seam', () => {
     expect(await repository.load()).toEqual(rows);
     expect(legacy.load).toHaveBeenCalledTimes(1);
   });
-});
 
+  it('sanitizes ephemeral fields on save and v2 migration', async () => {
+    const fake = createFakeDatabase(1);
+    fake.tables.set('dirty', {
+      id: 'dirty',
+      日期: '20260102',
+      金額: '50',
+      幣別: 'TWD',
+      分類: '餐飲食品',
+      '付款(轉出)': '現金',
+      postponedToPeriod: '2025-12',
+      parsedDate: new Date(2026, 0, 2),
+    } as RawRecord);
+
+    const repository = createSQLiteRecordsRepository({ database: fake.database });
+    const loaded = await repository.load();
+    expect(loaded).toHaveLength(1);
+    expect(loaded[0].postponedToPeriod).toBeUndefined();
+    expect(loaded[0].parsedDate).toBeUndefined();
+    expect(fake.getVersion()).toBe(2);
+
+    await repository.save([{
+      ...rows[0],
+      parsedDate: new Date(2026, 0, 1),
+      postponedToPeriod: 'old',
+    } as RawRecord]);
+    const stored = fake.tables.get('r1');
+    expect(stored?.parsedDate).toBeUndefined();
+    expect(stored?.postponedToPeriod).toBeUndefined();
+  });
+});

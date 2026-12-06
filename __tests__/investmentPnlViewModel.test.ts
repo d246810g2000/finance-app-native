@@ -1,5 +1,5 @@
 import { CurrentHolding, PositionMover } from '../services/portfolioService';
-import { buildInvestmentPnlViewModel } from '../viewModels/investmentPnlViewModel';
+import { buildInvestmentPnlViewModel } from '../features/investment/investmentPnlViewModel';
 
 function makeHolding(partial: Partial<CurrentHolding> & Pick<CurrentHolding, 'id' | 'name'>): CurrentHolding {
   return {

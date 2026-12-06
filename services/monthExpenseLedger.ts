@@ -1,4 +1,5 @@
 import type { BudgetGlobalConfig, RawRecord, TransformedRecord } from '../types';
+import { getRawRecordDate } from './core/rawRecord';
 import { countedExpenseAmount, isCountableExpense } from './expenseAccounting';
 import { transformRecord } from './recordTransform';
 import { projectBenefitSide } from './projectDefinitions';
@@ -35,21 +36,9 @@ const emptyConfig: ExpenseLedgerConfig = {
 };
 
 export function isRecordInMonth(record: RawRecord, year: number, monthIndex: number): boolean {
-  if (record.parsedDate) {
-    return record.parsedDate.getFullYear() === year && record.parsedDate.getMonth() === monthIndex;
-  }
-  const dateStr = record['日期'];
-  if (!dateStr || typeof dateStr !== 'string') return false;
-  if (dateStr.includes('/') || dateStr.includes('-')) {
-    const parts = dateStr.includes('/') ? dateStr.split('/') : dateStr.split('-');
-    if (parts.length !== 3) return false;
-    return parseInt(parts[0], 10) === year && parseInt(parts[1], 10) - 1 === monthIndex;
-  }
-  if (dateStr.length >= 8) {
-    return parseInt(dateStr.substring(0, 4), 10) === year
-      && parseInt(dateStr.substring(4, 6), 10) - 1 === monthIndex;
-  }
-  return false;
+  const date = getRawRecordDate(record);
+  if (!date) return false;
+  return date.getFullYear() === year && date.getMonth() === monthIndex;
 }
 
 function expenseDisplay(row: RawRecord, amount: number): TransformedRecord | null {

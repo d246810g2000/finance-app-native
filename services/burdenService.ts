@@ -1,5 +1,6 @@
 import type { RawRecord, TransformedRecord, CustomAccountMappings } from '../types';
 import { filterAndSortRecords } from './aggregationService';
+import type { RecordIndex } from './core/recordIndex';
 import { countExpenses, presentCountedExpense } from './monthExpenseLedger';
 
 export type BurdenSplitSummary = {
@@ -24,9 +25,9 @@ export const listBurdenExpenses = (
   rawRecords: RawRecord[],
   startDate: Date | null,
   endDate: Date | null,
-  options: { splitProjects?: string[] } = {}
+  options: { splitProjects?: string[]; recordIndex?: RecordIndex } = {}
 ): BurdenExpenseLists => {
-  const rows = countExpenses(filterAndSortRecords(rawRecords, startDate, endDate), {
+  const rows = countExpenses(filterAndSortRecords(rawRecords, startDate, endDate, options.recordIndex), {
     splitProjects: options.splitProjects ?? [],
     includedProjects: [],
     projectGroups: {},
@@ -46,6 +47,7 @@ export const summarizePersonalVsSharedBurden = (
   options: {
     splitProjects?: string[];
     customMappings?: CustomAccountMappings;
+    recordIndex?: RecordIndex;
   } = {}
 ): BurdenSplitSummary => {
   const { personal, shared, untagged } = listBurdenExpenses(rawRecords, startDate, endDate, options);

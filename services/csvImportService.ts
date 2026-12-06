@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import type { RawRecord, CustomAccountMappings } from '../types';
 import * as FileSystem from 'expo-file-system/legacy';
 import { findUnmappedAccounts } from './core/attribution';
+import { sanitizeRawRecord } from './core/rawRecord';
 import { auditRecordsForImport, type RecordAuditFinding } from './recordAuditService';
 import { extractMerchantName, normalizeNoteLines } from './merchantParse';
 
@@ -279,7 +280,7 @@ export const upsertRecordsById = (
     const id = String(r.id || '').trim();
     if (!id) {
       const gen = `gen_${Math.random().toString(36).slice(2, 11)}${Date.now().toString(36)}`;
-      map.set(gen, { ...r, id: gen });
+      map.set(gen, sanitizeRawRecord({ ...r, id: gen }));
       incomingIds.add(gen);
       added += 1;
       return;
@@ -292,12 +293,10 @@ export const upsertRecordsById = (
       if (r.isReconciled === undefined && prev.isReconciled !== undefined) {
         merged.isReconciled = prev.isReconciled;
       }
-      // 清理已廢棄的延後入帳欄位
-      delete merged.postponedToPeriod;
-      map.set(id, merged);
+      map.set(id, sanitizeRawRecord(merged));
       updated += 1;
     } else {
-      map.set(id, { ...r, id });
+      map.set(id, sanitizeRawRecord({ ...r, id }));
       added += 1;
     }
   });

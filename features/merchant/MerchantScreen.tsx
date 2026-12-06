@@ -91,7 +91,7 @@ const ProductRow = memo(function ProductRow({
 export default function MerchantScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { records } = useFinanceRecords();
+    const { records, recordIndex } = useFinanceRecords();
     const isFocused = useIsFocused();
 
     const [tab, setTab] = useState<TabKey>('merchant');
@@ -108,7 +108,7 @@ export default function MerchantScreen() {
     const listRef = useRef<any>(null);
 
     const merchants = useFocusedMemo(isFocused, () => {
-        const list = aggregateMerchants(records, startDate, endDate);
+        const list = aggregateMerchants(records, startDate, endDate, recordIndex);
         return [...list].sort((a, b) => {
             switch (sortKey) {
                 case 'expense_desc': return b.total - a.total;
@@ -122,10 +122,10 @@ export default function MerchantScreen() {
                 default: return b.total - a.total;
             }
         });
-    }, [records, startDate, endDate, sortKey]);
+    }, [records, recordIndex, startDate, endDate, sortKey]);
 
     const products = useMemo(() => {
-        const list = aggregateInvoiceProducts(records, startDate, endDate);
+        const list = aggregateInvoiceProducts(records, startDate, endDate, recordIndex);
         const sorted = [...list].sort((a, b) => {
             switch (sortKey) {
                 case 'expense_desc': return b.total - a.total;
@@ -140,7 +140,7 @@ export default function MerchantScreen() {
             }
         });
         return sorted;
-    }, [records, startDate, endDate, sortKey]);
+    }, [records, recordIndex, startDate, endDate, sortKey]);
 
     const totalExpense = useMemo(() => {
         if (tab === 'merchant') return merchants.reduce((s, m) => s + m.total, 0);
@@ -152,7 +152,7 @@ export default function MerchantScreen() {
     }, [sortKey, startDate, endDate, tab]);
 
     const openMerchantDetail = useCallback((m: MerchantAggregate) => {
-        const filtered = filterAndSortRecords(records, startDate, endDate);
+        const filtered = filterAndSortRecords(records, startDate, endDate, recordIndex);
         const data = transformRecordsForExport(filtered).filter(
             (r) => r['記錄類型'] === '支出' && (r['商家'] === m.name || r['商家']?.startsWith(m.name.slice(0, 20)))
         );
@@ -165,17 +165,17 @@ export default function MerchantScreen() {
         });
         const fromRaw = transformRecordsForExport(rawMatched).filter((r) => r['記錄類型'] === '支出');
         openDetailModal(m.shortName, fromRaw.length > 0 ? fromRaw : data);
-    }, [records, startDate, endDate, openDetailModal]);
+    }, [records, recordIndex, startDate, endDate, openDetailModal]);
 
     const openProductDetail = useCallback((p: ProductAggregate) => {
-        const filtered = filterAndSortRecords(records, startDate, endDate);
+        const filtered = filterAndSortRecords(records, startDate, endDate, recordIndex);
         const matched = filtered.filter((row) => {
             const note = row['備註'] || '';
             return note.includes(p.name);
         });
         const data = transformRecordsForExport(matched).filter((r) => r['記錄類型'] === '支出');
         openDetailModal(p.name, data);
-    }, [records, startDate, endDate, openDetailModal]);
+    }, [records, recordIndex, startDate, endDate, openDetailModal]);
 
     const renderMerchant = useCallback(({ item }: { item: MerchantAggregate }) => (
         <MerchantRow item={item} onPress={openMerchantDetail} />

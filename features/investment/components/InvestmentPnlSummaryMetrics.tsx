@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors } from '../../../theme';
 import { formatMoney, formatPercent, pnlColor } from '../../../utils/investmentFormat';
-import { InvestmentPnlViewModel } from '../../../viewModels/investmentPnlViewModel';
+import { InvestmentPnlViewModel } from '../investmentPnlViewModel';
 
 export type InvestmentPnlSummaryExpansion = 'pnl' | 'value' | null;
 

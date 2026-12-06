@@ -7,7 +7,7 @@ import {
 import {
   buildInvestmentPerformanceViewModel,
   sortInvestmentPositions,
-} from '../viewModels/investmentPerformanceViewModel';
+} from '../features/investment/investmentPerformanceViewModel';
 
 // syncStockPrices refreshes the on-disk cache; keep its optional network call offline.
 global.fetch = jest.fn().mockResolvedValue({

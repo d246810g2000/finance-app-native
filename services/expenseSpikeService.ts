@@ -1,5 +1,6 @@
 import type { RawRecord, TransformedRecord, BudgetGlobalConfig, CustomAccountMappings, ExpenseSpike } from '../types';
 import { filterAndSortRecords } from './aggregationService';
+import type { RecordIndex } from './core/recordIndex';
 import { countedExpenseAmount, isCountableExpense } from './expenseAccounting';
 import { resolveExpenseSplitFactor } from './core/attribution';
 import { transformRecord } from './recordTransform';
@@ -55,7 +56,8 @@ export const detectExpenseSpikes = (
   accountFilter: string[] | null = null,
   customMappings: CustomAccountMappings = {},
   projectFilter: string[] | null = null,
-  splitProjects: string[] | null = null
+  splitProjects: string[] | null = null,
+  recordIndex?: RecordIndex,
 ): ExpenseSpike[] => {
   // 1. 計算本期天數 (L)
   const durationMs = endDate.getTime() - startDate.getTime();
@@ -69,7 +71,7 @@ export const detectExpenseSpikes = (
   historyStartDate.setHours(0, 0, 0, 0);
 
   // 3. 統計本期各分類的支出
-  const currentRecords = filterAndSortRecords(rawRecords, startDate, endDate);
+  const currentRecords = filterAndSortRecords(rawRecords, startDate, endDate, recordIndex);
   const currentSpentByCategory: { [cat: string]: number } = {};
   const currentCategoryRecordsMap: { [cat: string]: RawRecord[] } = {};
 
@@ -93,7 +95,7 @@ export const detectExpenseSpikes = (
   currentRecords.forEach(row => processExpenseRow(row, currentSpentByCategory, currentCategoryRecordsMap));
 
   // 4. 統計歷史對照期各分類的支出
-  const historyRecords = filterAndSortRecords(rawRecords, historyStartDate, historyEndDate);
+  const historyRecords = filterAndSortRecords(rawRecords, historyStartDate, historyEndDate, recordIndex);
   const historySpentByCategory: { [cat: string]: number } = {};
   historyRecords.forEach(row => processExpenseRow(row, historySpentByCategory));
 

@@ -6,7 +6,7 @@ import { StockPosition, StockRealizedTrade } from '../../../services/portfolioSe
 import { StockOwnership, StockTrade } from '../../../services/stockTradeService';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
-import { InvestmentPnlRow } from '../../../viewModels/investmentPnlViewModel';
+import { InvestmentPnlRow } from '../investmentPnlViewModel';
 import RealizedTradesTable from './RealizedTradesTable';
 import StockTradesTable from './StockTradesTable';
 import { formatQuotePrice } from './investmentTablePrimitives';

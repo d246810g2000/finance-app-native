@@ -10,6 +10,7 @@ import {
   initializeAccountData,
   updateAccountBalancesAndSnapshots,
 } from './aggregationService';
+import type { RecordIndex } from './core/recordIndex';
 import { endOfDay, getDateKey } from './core/parsing';
 
 export interface NetWorthSnapshot {
@@ -37,6 +38,7 @@ export interface NetWorthOptions {
   customMappings?: CustomAccountMappings;
   /** 進行中的月份只算到這一天；預設今天。 */
   today?: Date;
+  recordIndex?: RecordIndex;
 }
 
 function snapshotAt(
@@ -52,7 +54,7 @@ function snapshotAt(
     options.customMappings ?? {},
   );
   updateAccountBalancesAndSnapshots(
-    filterAndSortRecords(records, null, asOf),
+    filterAndSortRecords(records, null, asOf, options.recordIndex),
     accountRunningBalances,
   );
 

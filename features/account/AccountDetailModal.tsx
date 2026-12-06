@@ -58,7 +58,7 @@ export default function AccountDetailModal({
     const { colors, typography } = useAppTheme();
     const insets = useSafeAreaInsets();
     const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
-    const { records: rawRecords } = useFinanceRecords();
+    const { records: rawRecords, recordIndex } = useFinanceRecords();
     const { customMappings, creditCardSettings } = useFinanceSettings();
     const { openReconciliation } = useFinanceUI();
     const [viewMode, setViewMode] = useState<'year' | 'month'>('month');
@@ -122,6 +122,7 @@ export default function AccountDetailModal({
                 accountName,
                 periodStart,
                 periodEnd,
+                recordIndex,
             });
             if (!cancelled) setAccountData(next);
         });
@@ -129,7 +130,7 @@ export default function AccountDetailModal({
             cancelled = true;
             task.cancel?.();
         };
-    }, [visible, rawRecords, accountName, periodStart, periodEnd]);
+    }, [visible, rawRecords, recordIndex, accountName, periodStart, periodEnd]);
 
     const { displayRecords, totalBalance } = accountData;
 

@@ -1,6 +1,7 @@
 import type { RawRecord } from '../types';
 import { EXCHANGE_RATES } from '../constants';
 import { convertAmountToTwd } from './core/parsing';
+import type { RecordIndex } from './core/recordIndex';
 import { filterAndSortRecords } from './aggregationService';
 import { extractMerchantName, normalizeNoteLines } from './merchantParse';
 
@@ -41,9 +42,10 @@ export type MerchantAggregate = {
 export const aggregateMerchants = (
   rawRecords: RawRecord[],
   startDate: Date | null,
-  endDate: Date | null
+  endDate: Date | null,
+  recordIndex?: RecordIndex,
 ): MerchantAggregate[] => {
-  const filtered = filterAndSortRecords(rawRecords, startDate, endDate);
+  const filtered = filterAndSortRecords(rawRecords, startDate, endDate, recordIndex);
   const map: { [name: string]: { total: number; count: number } } = {};
 
   filtered.forEach((row) => {
@@ -122,9 +124,10 @@ export type ProductAggregate = {
 export const aggregateInvoiceProducts = (
   rawRecords: RawRecord[],
   startDate: Date | null,
-  endDate: Date | null
+  endDate: Date | null,
+  recordIndex?: RecordIndex,
 ): ProductAggregate[] => {
-  const filtered = filterAndSortRecords(rawRecords, startDate, endDate);
+  const filtered = filterAndSortRecords(rawRecords, startDate, endDate, recordIndex);
   const map: { [name: string]: { total: number; count: number } } = {};
 
   filtered.forEach((row) => {

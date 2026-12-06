@@ -1,10 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { RawRecord } from '../../types';
 import { buildRecordIndex, normalizeRecord } from '../core/recordIndex';
+import { sanitizeRawRecord, sanitizeRawRecords } from '../core/rawRecord';
 import type { RecordsRepository } from './recordsRepository';
 
 const DATABASE_NAME = 'finance_records.db';
-const SCHEMA_VERSION = 1;
+/** v2：消毒 raw_json（剔除 parsedDate／postponedToPeriod）並重算索引欄。 */
+export const RECORDS_SCHEMA_VERSION = 2;
 
 type SQLiteClient = Pick<SQLiteDatabase, 'execAsync' | 'runAsync' | 'getAllAsync' | 'withTransactionAsync'>;
 
@@ -19,7 +21,7 @@ interface RecordRow {
   raw_json: string;
 }
 
-const SCHEMA_SQL = `
+const CREATE_SQL = `
   PRAGMA journal_mode = WAL;
   CREATE TABLE IF NOT EXISTS records (
     id TEXT PRIMARY KEY NOT NULL,
@@ -39,7 +41,6 @@ const SCHEMA_SQL = `
     key TEXT PRIMARY KEY NOT NULL,
     value TEXT NOT NULL
   );
-  PRAGMA user_version = ${SCHEMA_VERSION};
 `;
 
 function makeId(record: RawRecord, index: number): string {
@@ -47,14 +48,81 @@ function makeId(record: RawRecord, index: number): string {
 }
 
 function parseRows(rows: RecordRow[]): RawRecord[] {
-  return rows.flatMap(row => {
+  return sanitizeRawRecords(rows.flatMap(row => {
     try {
       const parsed = JSON.parse(row.raw_json);
       return parsed && typeof parsed === 'object' ? [parsed as RawRecord] : [];
     } catch {
       return [];
     }
+  }));
+}
+
+function persistedPayload(record: RawRecord, id: string): string {
+  return JSON.stringify({ ...sanitizeRawRecord(record), id });
+}
+
+async function readUserVersion(database: SQLiteClient): Promise<number> {
+  const rows = await database.getAllAsync<{ user_version: number }>('PRAGMA user_version');
+  return Number(rows[0]?.user_version ?? 0);
+}
+
+async function writeUserVersion(database: SQLiteClient, version: number): Promise<void> {
+  await database.execAsync(`PRAGMA user_version = ${version}`);
+}
+
+async function upsertNormalizedRecord(
+  database: SQLiteClient,
+  record: RawRecord,
+  index: number,
+): Promise<void> {
+  const id = makeId(record, index);
+  const sanitized = sanitizeRawRecord({ ...record, id });
+  const normalized = normalizeRecord(sanitized);
+  await database.runAsync(
+    `INSERT OR REPLACE INTO records
+      (id, date_ts, month_key, account, project, category, amount_twd, raw_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    id,
+    normalized.dateTs,
+    normalized.monthKey,
+    normalized.account,
+    normalized.project,
+    normalized.category,
+    normalized.amountTwd,
+    persistedPayload(sanitized, id),
+  );
+}
+
+/** 重寫全部 raw_json（消毒）並刷新索引欄。 */
+async function migrateSanitizeRawJson(database: SQLiteClient): Promise<void> {
+  const rows = await database.getAllAsync<RecordRow>('SELECT id, raw_json FROM records');
+  if (rows.length === 0) return;
+  await database.withTransactionAsync(async () => {
+    for (let index = 0; index < rows.length; index += 1) {
+      const row = rows[index];
+      try {
+        const parsed = JSON.parse(row.raw_json);
+        if (!parsed || typeof parsed !== 'object') continue;
+        await upsertNormalizedRecord(database, { ...(parsed as RawRecord), id: row.id }, index);
+      } catch {
+        // 壞列略過；下次 save 會整表重寫
+      }
+    }
   });
+}
+
+async function ensureSchema(database: SQLiteClient): Promise<void> {
+  await database.execAsync(CREATE_SQL);
+  const version = await readUserVersion(database);
+
+  if (version < 2) {
+    await migrateSanitizeRawJson(database);
+  }
+
+  if (version !== RECORDS_SCHEMA_VERSION) {
+    await writeUserVersion(database, RECORDS_SCHEMA_VERSION);
+  }
 }
 
 export function createSQLiteRecordsRepository(
@@ -73,7 +141,7 @@ export function createSQLiteRecordsRepository(
     }
     if (!initialized) {
       initialized = databasePromise.then(async database => {
-        await database.execAsync(SCHEMA_SQL);
+        await ensureSchema(database);
         return database;
       });
     }
@@ -92,21 +160,7 @@ export function createSQLiteRecordsRepository(
     if (legacyRecords.length > 0) {
       await database.withTransactionAsync(async () => {
         for (let index = 0; index < legacyRecords.length; index += 1) {
-          const record = legacyRecords[index];
-          const normalized = normalizeRecord(record);
-          await database.runAsync(
-            `INSERT OR REPLACE INTO records
-              (id, date_ts, month_key, account, project, category, amount_twd, raw_json)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-            makeId(record, index),
-            normalized.dateTs,
-            normalized.monthKey,
-            normalized.account,
-            normalized.project,
-            normalized.category,
-            normalized.amountTwd,
-            JSON.stringify({ ...record, id: makeId(record, index) }),
-          );
+          await upsertNormalizedRecord(database, legacyRecords[index], index);
         }
       });
     }
@@ -137,8 +191,10 @@ export function createSQLiteRecordsRepository(
         const database = await getDatabase();
         await database.withTransactionAsync(async () => {
           await database.runAsync('DELETE FROM records');
-          const index = buildRecordIndex(records);
-          for (const normalized of index.normalized) {
+          const sanitized = sanitizeRawRecords(records);
+          const index = buildRecordIndex(sanitized);
+          for (let i = 0; i < index.normalized.length; i += 1) {
+            const normalized = index.normalized[i];
             const id = normalized.id || `generated_${normalized.dateTs || Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
             await database.runAsync(
               `INSERT OR REPLACE INTO records
@@ -151,7 +207,7 @@ export function createSQLiteRecordsRepository(
               normalized.project,
               normalized.category,
               normalized.amountTwd,
-              JSON.stringify({ ...normalized.raw, id }),
+              persistedPayload(normalized.raw, id),
             );
           }
         });

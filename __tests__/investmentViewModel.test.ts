@@ -1,4 +1,4 @@
-import { buildInvestmentScreenData } from '../viewModels/investmentViewModel';
+import { buildInvestmentScreenData } from '../features/investment/investmentViewModel';
 import { RawRecord } from '../types';
 import { StockPriceCache } from '../services/stockPriceService';
 import type { StockInfoCache } from '../services/stockInfoService';

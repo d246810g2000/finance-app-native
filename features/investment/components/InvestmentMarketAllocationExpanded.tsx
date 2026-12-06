@@ -4,7 +4,7 @@ import { PieChart } from 'react-native-gifted-charts';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { formatMoney, formatPercent } from '../../../utils/investmentFormat';
-import { InvestmentPnlRow } from '../../../viewModels/investmentPnlViewModel';
+import { InvestmentPnlRow } from '../investmentPnlViewModel';
 
 interface InvestmentMarketAllocationExpandedProps {
   allocationRows: InvestmentPnlRow[];

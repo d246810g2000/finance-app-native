@@ -22,3 +22,7 @@
 | 交易明細模態 | `features/detail` |
 | 帳戶明細／對應／設定 | `features/account` |
 | App 設定 | `features/settings` |
+| 正規化讀取模型 | `core/recordIndex`（`NormalizedRecord`／`RecordIndex`／`selectLedgerRecords`） |
+| Raw 消毒／日期 | `core/rawRecord`（`sanitizeRawRecord`／`getRawRecordDate`） |
+| 區間篩選 | `aggregationService.filterAndSortRecords`（可傳入既有 `recordIndex`） |
+| SQLite 遷移 | `persistence/sqliteRecordsRepository`（`user_version`） |

@@ -7,7 +7,7 @@ import { formatMoney, formatPercent } from '../../../utils/investmentFormat';
 import {
   InvestmentPnlSplit,
   InvestmentPnlViewModel,
-} from '../../../viewModels/investmentPnlViewModel';
+} from '../investmentPnlViewModel';
 
 function splitColor(id: InvestmentPnlSplit['id'], colors: AppColors): string {
   if (id === 'profit') return colors.red;

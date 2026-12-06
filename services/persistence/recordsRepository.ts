@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import type { RawRecord } from '../../types';
+import { sanitizeRawRecords } from '../core/rawRecord';
 import { usesWebJsonStore } from './jsonFileStore';
 
 export interface FileSystemRecordsClient {
@@ -23,14 +24,9 @@ export type RecordsRepositoryOptions = {
   client?: FileSystemRecordsClient;
 };
 
-/** Derived dates and deprecated local-only fields never belong in storage. */
+/** @deprecated 改用 `sanitizeRawRecords`（`services/core/rawRecord`）。 */
 export function sanitizeRecordsForStorage(records: RawRecord[]): RawRecord[] {
-  return records.map(record => {
-    const persisted: RawRecord = { ...record };
-    delete persisted.parsedDate;
-    delete persisted.postponedToPeriod;
-    return persisted;
-  });
+  return sanitizeRawRecords(records);
 }
 
 function createBrowserStorageClient(fileName: string): FileSystemRecordsClient {
@@ -71,10 +67,10 @@ export function createFileSystemRecordsRepository(
       if (!content) return [];
       const parsed = JSON.parse(content);
       if (!Array.isArray(parsed)) throw new Error('Records file must contain an array');
-      return parsed as RawRecord[];
+      return sanitizeRawRecords(parsed as RawRecord[]);
     },
     async save(records) {
-      await client.writeAsStringAsync(fileUri, JSON.stringify(sanitizeRecordsForStorage(records)));
+      await client.writeAsStringAsync(fileUri, JSON.stringify(sanitizeRawRecords(records)));
     },
     async clear() {
       await client.deleteAsync(fileUri, { idempotent: true });

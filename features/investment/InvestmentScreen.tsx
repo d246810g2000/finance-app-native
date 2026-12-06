@@ -62,8 +62,8 @@ import {
 import {
   buildInvestmentScreenData,
   collectInvestmentSymbols,
-} from '../../viewModels/investmentViewModel';
-import type { InvestmentPnlRow } from '../../viewModels/investmentPnlViewModel';
+} from './investmentViewModel';
+import type { InvestmentPnlRow } from './investmentPnlViewModel';
 type DetailPanel = 'holdings' | 'realized' | 'trades' | 'issues';
 
 const DETAIL_TITLES: Record<DetailPanel, string> = {

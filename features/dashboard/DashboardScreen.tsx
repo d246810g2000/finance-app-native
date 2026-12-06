@@ -126,8 +126,9 @@ export default function DashboardScreen() {
             accountFilter,
             excludedAccounts,
             splitProjects: budgetConfig.splitProjects,
+            recordIndex,
         }),
-        [records, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects],
+        [records, recordIndex, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects],
     );
 
     const currentSavingsRate = periodSummary.totalIncome > 0
@@ -144,6 +145,7 @@ export default function DashboardScreen() {
             excludedAccounts,
             splitProjects: budgetConfig.splitProjects,
             kind: type,
+            recordIndex,
         });
         const splitNote = budgetConfig.splitProjects && budgetConfig.splitProjects.length > 0
             ? '；共同專案以 50% 顯示'
@@ -155,7 +157,7 @@ export default function DashboardScreen() {
                 ? `已排除代付回款、期初與轉帳${splitNote}`
                 : `已排除代付與轉帳${splitNote}`,
         );
-    }, [records, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects, openDetailModal]);
+    }, [records, recordIndex, startDate, endDate, accountFilter, excludedAccounts, budgetConfig.splitProjects, openDetailModal]);
 
     const handleAccountClick = useCallback((accountName: string) => {
         setAccountDetailModal({ visible: true, accountName });

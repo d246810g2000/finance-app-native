@@ -4,7 +4,9 @@ import {
   initializeAccountData,
   updateAccountBalancesAndSnapshots,
 } from '../../services/aggregationService';
+import type { RecordIndex } from '../../services/core/recordIndex';
 import { convertAmountToTwd } from '../../services/core/parsing';
+import { getRawRecordDate } from '../../services/core/rawRecord';
 
 export type AccountDisplayRecord = RawRecord & {
   isIncome: boolean;
@@ -26,18 +28,19 @@ export function buildAccountPeriodLedger(options: {
   accountName: string;
   periodStart: Date;
   periodEnd: Date;
+  recordIndex?: RecordIndex;
 }): AccountPeriodLedger {
-  const { records, accountName, periodStart, periodEnd } = options;
+  const { records, accountName, periodStart, periodEnd, recordIndex } = options;
 
   const today = new Date();
   today.setHours(23, 59, 59, 999);
   const { accountRunningBalances } = initializeAccountData(records);
   const balanceCopy = { ...accountRunningBalances };
-  const recordsUpToToday = filterAndSortRecords(records, null, today);
+  const recordsUpToToday = filterAndSortRecords(records, null, today, recordIndex);
   updateAccountBalancesAndSnapshots(recordsUpToToday, balanceCopy);
   const totalBalance = Math.round(balanceCopy[accountName] || 0);
 
-  const accountRecords = filterAndSortRecords(records).filter(
+  const accountRecords = filterAndSortRecords(records, null, null, recordIndex).filter(
     (r) => r['收款(轉入)'] === accountName || r['付款(轉出)'] === accountName,
   );
 
@@ -68,8 +71,8 @@ export function buildAccountPeriodLedger(options: {
 
   const displayRecords = processedRecords
     .filter((r) => {
-      if (!r.parsedDate) return false;
-      return r.parsedDate >= periodStart && r.parsedDate <= periodEnd;
+      const date = getRawRecordDate(r);
+      return !!date && date >= periodStart && date <= periodEnd;
     })
     .sort((a, b) => b.index - a.index);
 

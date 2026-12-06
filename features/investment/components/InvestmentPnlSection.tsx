@@ -6,7 +6,7 @@ import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import SectionHeader from '../../../components/ui/SectionHeader';
 import {
   InvestmentPnlViewModel,
-} from '../../../viewModels/investmentPnlViewModel';
+} from '../investmentPnlViewModel';
 import InvestmentMarketAllocationExpanded from './InvestmentMarketAllocationExpanded';
 import InvestmentPnlHoldingsTable from './InvestmentPnlHoldingsTable';
 import InvestmentPnlSplitExpanded from './InvestmentPnlSplitExpanded';

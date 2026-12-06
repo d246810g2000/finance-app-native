@@ -31,7 +31,7 @@ import { BudgetSortKey, sortBudgetStatuses } from './components/budgetSort';
 export default function BudgetScreen() {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { records } = useFinanceRecords();
+    const { records, recordIndex } = useFinanceRecords();
     const {
         budgets,
         saveBudgets,
@@ -105,9 +105,10 @@ export default function BudgetScreen() {
             null,
             customMappings || {},
             projectFilter,
-            config.splitProjects
+            config.splitProjects,
+            recordIndex,
         );
-    }, [records, targetMonth, config, customMappings]);
+    }, [records, recordIndex, targetMonth, config, customMappings]);
 
     const computeUniqueCategories = useCallback(() => {
         const cats = new Set<string>();

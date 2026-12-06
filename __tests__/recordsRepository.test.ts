@@ -35,4 +35,26 @@ describe('file records repository', () => {
       '金額': '100',
     }]);
   });
+
+  it('strips ephemeral fields on load', async () => {
+    const repository = createFileSystemRecordsRepository({
+      client: {
+        documentDirectory: '/docs/',
+        writeAsStringAsync: async () => undefined,
+        readAsStringAsync: async () => JSON.stringify([{
+          id: 'tx-2',
+          日期: '20260703',
+          postponedToPeriod: '2026-01',
+          parsedDate: '2026-07-03T00:00:00.000Z',
+        }]),
+        getInfoAsync: async () => ({ exists: true }),
+        deleteAsync: async () => undefined,
+      },
+    });
+
+    await expect(repository.load()).resolves.toEqual([{
+      id: 'tx-2',
+      日期: '20260703',
+    }]);
+  });
 });

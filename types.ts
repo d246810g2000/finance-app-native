@@ -1,5 +1,8 @@
-
-// A raw record directly from the parsed CSV
+/**
+ * AndroMoney CSV／SQLite `raw_json` 的來源列。
+ * 索引簽名保留是為了容許匯出檔多餘欄；持久化前必須經 `sanitizeRawRecord`。
+ * 查詢聚合請優先 `services/core/recordIndex` 的 `NormalizedRecord`。
+ */
 export interface RawRecord {
   [key: string]: unknown;
   id?: string;
@@ -16,11 +19,16 @@ export interface RawRecord {
   '專案'?: string;
   '備註'?: string;
   '摘要'?: string;
-  /** Derived at query time and never written to storage. */
+  /**
+   * 僅記憶體內查詢快取（如 `filterAndSortRecords`）。
+   * 禁止寫入 SQLite／JSON；讀日期請用 `getRawRecordDate` 或 `RecordIndex`。
+   */
   parsedDate?: Date;
-  /** Deprecated local-only field retained while cleaning older app versions. */
+  /**
+   * @deprecated 舊版本機欄位；讀寫皆由 `sanitizeRawRecord` 剔除。
+   */
   postponedToPeriod?: string;
-  /** 對帳模式：是否已確認對帳 */
+  /** 對帳模式：是否已確認對帳（允許持久化） */
   isReconciled?: boolean;
 }
 
@@ -133,7 +141,7 @@ export interface BudgetGlobalConfig {
   builtInSplitsVersion?: number;
   // 專案群組：'fixed' = 固定支出, 'daily' = 日常預算（預設 'daily'）
   projectGroups: { [project: string]: 'fixed' | 'daily' };
-  /** @deprecated 共享帳戶不再折半。舊檔可能仍有此欄，讀取時忽略。 */
+  /** @deprecated 共享帳戶不再折半；load／save 時剔除。 */
   isSplitEnabled?: boolean;
   healthCheckProjects?: string[];
   /** 專案頁長期時間軸要顯示的專案（未設定時用自動門檻） */

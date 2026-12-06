@@ -1,4 +1,4 @@
-import type { RawRecord } from '../types';
+import type { RawRecord } from '../../types';
 import {
   deriveStockData,
   StockNoteIssue,
@@ -6,27 +6,27 @@ import {
   StockTrade,
   withResolvedDividendSymbols,
   withResolvedSymbols,
-} from '../services/stockTradeService';
+} from '../../services/stockTradeService';
 import {
   buildCurrentHoldings,
   buildPortfolio,
   buildPortfolioInsights,
   type CurrentHolding,
-} from '../services/portfolioService';
+} from '../../services/portfolioService';
 import {
   filterByDateRange,
   sumRealizedPnl,
-} from '../services/investmentFilters';
+} from '../../services/investmentFilters';
 import {
   getLatestQuotes,
   getPreviousQuotes,
   StockPriceCache,
-} from '../services/stockPriceService';
-import { StockInfoCache } from '../services/stockInfoService';
-import { computeInvestmentAssetTimeline } from '../services/investmentTimelineService';
+} from '../../services/stockPriceService';
+import { StockInfoCache } from '../../services/stockInfoService';
+import { computeInvestmentAssetTimeline } from '../../services/investmentTimelineService';
 import { buildInvestmentPnlViewModel } from './investmentPnlViewModel';
 import { buildInvestmentPerformanceViewModel } from './investmentPerformanceViewModel';
-import { SHARED_ACCOUNTS } from '../constants';
+import { SHARED_ACCOUNTS } from '../../constants';
 
 export interface InvestmentViewModelInput {
   records: RawRecord[];

@@ -1,5 +1,6 @@
 import { RawRecord } from '../types';
 import { parseFormattedDate } from '../utils/dateUtils';
+import { getRawRecordDate } from './core/rawRecord';
 import { clampStatementDay, DEFAULT_STATEMENT_DAY } from './creditCardSettingsService';
 
 export const CREDIT_CARD_PAYMENT_SUBCATEGORY = '信用卡繳款';
@@ -100,8 +101,7 @@ export const belongsToCard = (r: RawRecord, cardName: string): boolean =>
   r['付款(轉出)'] === cardName || r['收款(轉入)'] === cardName;
 
 const getRecordDate = (r: RawRecord): Date => {
-  if (r.parsedDate && !isNaN(r.parsedDate.getTime())) return r.parsedDate;
-  return parseFormattedDate(String(r['日期'] || ''));
+  return getRawRecordDate(r) ?? parseFormattedDate(String(r['日期'] || ''));
 };
 
 /** 是否應出現在此帳單週期列表（依交易日期） */

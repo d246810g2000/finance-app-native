@@ -84,7 +84,7 @@ export default function ProjectScreen() {
     const navigation = useNavigation();
     const { colors, isDark } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
-    const { records } = useFinanceRecords();
+    const { records, recordIndex } = useFinanceRecords();
     const {
         globalExcludeTravel,
         setGlobalExcludeTravel,
@@ -134,7 +134,7 @@ export default function ProjectScreen() {
     }, [allLifecycles]);
 
     const projectsData = useMemo(() => {
-        const filtered = filterAndSortRecords(records, startDate, clampToToday(endDate));
+        const filtered = filterAndSortRecords(records, startDate, clampToToday(endDate), recordIndex);
         const transformed = transformRecordsForExport(filtered);
         const projectStats: { [key: string]: { count: number; expense: number } } = {};
 
@@ -167,7 +167,7 @@ export default function ProjectScreen() {
                 default: return b.totalExpense - a.totalExpense;
             }
         });
-    }, [records, startDate, endDate, globalExcludeTravel, sortKey]);
+    }, [records, recordIndex, startDate, endDate, globalExcludeTravel, sortKey]);
 
     const totalExpenseAll = useMemo(
         () => projectsData.reduce((sum, p) => sum + p.totalExpense, 0),
@@ -229,14 +229,14 @@ export default function ProjectScreen() {
     /** 下方列表：一律開目前日期區間明細 */
     const openPeriodDetail = useCallback(
         (projectName: string) => {
-            const filtered = filterAndSortRecords(records, startDate, clampToToday(endDate));
+            const filtered = filterAndSortRecords(records, startDate, clampToToday(endDate), recordIndex);
             const transformed = transformRecordsForExport(filtered).filter(
                 (r) => r['專案'] === projectName && r['記錄類型'] === '支出'
             );
             setLifecycleModal(null);
             openDetailModal(`${projectName}（篩選區間）`, transformed);
         },
-        [records, startDate, endDate, openDetailModal]
+        [records, recordIndex, startDate, endDate, openDetailModal]
     );
 
     /** 時間軸：點某月開該月明細 */
@@ -252,7 +252,7 @@ export default function ProjectScreen() {
             const monthEnd = clampToToday(new Date(y, m + 1, 0, 23, 59, 59, 999));
             if (monthStart.getTime() > monthEnd.getTime()) return;
 
-            const filtered = filterAndSortRecords(records, monthStart, monthEnd);
+            const filtered = filterAndSortRecords(records, monthStart, monthEnd, recordIndex);
             const data = transformRecordsForExport(filtered).filter(
                 (r) => r['專案'] === projectName && r['記錄類型'] === '支出'
             );
@@ -260,7 +260,7 @@ export default function ProjectScreen() {
             setLifecycleModal(null);
             openDetailModal(`${projectName} · ${yStr}.${mStr}`, data);
         },
-        [records, openDetailModal]
+        [records, recordIndex, openDetailModal]
     );
 
     const monthsNewestFirst = useMemo(() => {

@@ -27,7 +27,7 @@ import {
   StockRealizedTrade,
 } from '../../../services/portfolioService';
 import { StockTrade } from '../../../services/stockTradeService';
-import { InvestmentPnlRow } from '../../../viewModels/investmentPnlViewModel';
+import { InvestmentPnlRow } from '../investmentPnlViewModel';
 
 export type InvestmentSheetContent =
   | { kind: 'movers'; title: string; items: PositionMover[] }

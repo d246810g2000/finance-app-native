@@ -1,9 +1,12 @@
 import {
   buildRecordIndex,
   normalizeRecord,
+  selectLedgerRecords,
   selectMonthRecords,
   selectRecordsByPeriod,
+  toQueryRawRecords,
 } from '../services/core/recordIndex';
+import { filterAndSortRecords } from '../services/aggregationService';
 
 const expense = (id: string, date: string, amount: string, project = '') => ({
   id,
@@ -39,5 +42,22 @@ describe('record index seam', () => {
       .map(row => row.id)).toEqual(['a', 'c']);
     expect(selectMonthRecords(index, new Date(2026, 0, 10)).map(row => row.id))
       .toEqual(['a', 'c']);
+  });
+
+  it('selectLedgerRecords drops SYSTEM and matches filterAndSortRecords', () => {
+    const rows = [
+      expense('ok', '20260110', '1'),
+      {
+        ...expense('sys', '20260111', '2'),
+        分類: 'SYSTEM',
+      },
+    ];
+    const index = buildRecordIndex(rows);
+    const ledger = selectLedgerRecords(index, new Date(2026, 0, 1), new Date(2026, 0, 31));
+    expect(ledger.map(row => row.id)).toEqual(['ok']);
+
+    const viaFilter = filterAndSortRecords(rows, new Date(2026, 0, 1), new Date(2026, 0, 31), index);
+    expect(viaFilter.map(row => row.id)).toEqual(['ok']);
+    expect(toQueryRawRecords(ledger)[0].parsedDate).toBeInstanceOf(Date);
   });
 });

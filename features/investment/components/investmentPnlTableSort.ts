@@ -1,4 +1,4 @@
-import { InvestmentPnlRow } from '../../../viewModels/investmentPnlViewModel';
+import { InvestmentPnlRow } from '../investmentPnlViewModel';
 import type { SortDirection } from './investmentTablePrimitives';
 
 export type InvestmentPnlSortKey =

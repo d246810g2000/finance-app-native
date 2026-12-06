@@ -8,6 +8,7 @@ import {
   selectMonthRecords,
   type RecordIndex,
 } from './core/recordIndex';
+import { getRawRecordDate } from './core/rawRecord';
 
 const BUDGET_FILE_NAME = 'budget_rules.json';
 const CONFIG_FILE_NAME = 'budget_config.json';
@@ -81,19 +82,29 @@ export const saveBudgets = async (budgets: BudgetRule[]): Promise<void> => {
   }
 };
 
+function stripLegacyBudgetConfigFields(
+  config: BudgetGlobalConfig & { projectBudgets?: unknown; isSplitEnabled?: unknown },
+): BudgetGlobalConfig {
+  const { projectBudgets: _legacyProjectBudgets, isSplitEnabled: _legacySplit, ...rest } = config;
+  return {
+    ...rest,
+    splitProjects: rest.splitProjects || [],
+    includedProjects: rest.includedProjects || [],
+    projectGroups: rest.projectGroups || {},
+  };
+}
+
 export const loadBudgetConfig = async (): Promise<BudgetGlobalConfig> => {
   try {
     const parsed = await readStoredJson<BudgetGlobalConfig & { projectBudgets?: unknown }>(CONFIG_FILE_NAME);
     if (!parsed) return DEFAULT_CONFIG;
-    // 向下相容：若缺少 projectGroups 欄位，自動填入空物件
-    const { projectBudgets: _legacyProjectBudgets, ...rest } = parsed;
-    const normalized = applyBuiltInSplitProjects({
-      ...rest,
-      splitProjects: rest.splitProjects || [],
-      includedProjects: rest.includedProjects || [],
-      projectGroups: parsed.projectGroups || {},
-    });
-    if ((parsed.builtInSplitsVersion ?? 0) < BUILT_IN_SPLITS_VERSION) {
+    const cleaned = stripLegacyBudgetConfigFields(parsed);
+    const normalized = applyBuiltInSplitProjects(cleaned);
+    const shouldRewrite =
+      (parsed.builtInSplitsVersion ?? 0) < BUILT_IN_SPLITS_VERSION
+      || 'isSplitEnabled' in parsed
+      || 'projectBudgets' in parsed;
+    if (shouldRewrite) {
       await saveBudgetConfig(normalized);
     }
     return normalized;
@@ -105,7 +116,7 @@ export const loadBudgetConfig = async (): Promise<BudgetGlobalConfig> => {
 
 export const saveBudgetConfig = async (config: BudgetGlobalConfig): Promise<void> => {
   try {
-    await writeStoredJson(CONFIG_FILE_NAME, config);
+    await writeStoredJson(CONFIG_FILE_NAME, stripLegacyBudgetConfigFields(config));
   } catch (e) {
     console.error('Failed to save budget config', e);
   }
@@ -324,9 +335,9 @@ export const calculateBudgetStatus = (
       : records
         .filter(r => r['專案'] === project)
         .sort((a, b) => {
-          const dateA = a.parsedDate || new Date(0);
-          const dateB = b.parsedDate || new Date(0);
-          return dateB.getTime() - dateA.getTime();
+          const dateA = getRawRecordDate(a)?.getTime() || 0;
+          const dateB = getRawRecordDate(b)?.getTime() || 0;
+          return dateB - dateA;
         })[0];
 
     if (!lastRecord) return;

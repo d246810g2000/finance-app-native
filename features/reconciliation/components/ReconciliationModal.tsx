@@ -63,6 +63,7 @@ export default function ReconciliationModal({
   const swipe = useBottomSheetSwipe(onClose, visible, { disableSheetSwipe: true });
   const {
     records,
+    recordIndex,
     updateRecords,
     creditCardSettings,
     saveCreditCardSettings,
@@ -75,6 +76,10 @@ export default function ReconciliationModal({
     () => [...personalAccounts, ...sharedAccounts],
     [personalAccounts, sharedAccounts]
   );
+  const recordIndexRef = useRef(recordIndex);
+  useEffect(() => {
+    recordIndexRef.current = recordIndex;
+  }, [recordIndex]);
 
   const cardSettings = useMemo(
     () => getSettingsForCard(creditCardSettings, cardName),
@@ -154,7 +159,7 @@ export default function ReconciliationModal({
         customMappings
       );
       const balanceCopy = { ...accountRunningBalances };
-      const recordsUpToToday = filterAndSortRecords(currentRecords, null, today);
+      const recordsUpToToday = filterAndSortRecords(currentRecords, null, today, recordIndexRef.current);
       updateAccountBalancesAndSnapshots(recordsUpToToday, balanceCopy);
       const next: Record<string, number> = {};
       groupCards.forEach(name => {
@@ -166,7 +171,7 @@ export default function ReconciliationModal({
       cancelled = true;
       task.cancel?.();
     };
-  }, [visible, groupCardsKey, customMappings]);
+  }, [visible, groupCardsKey, customMappings, recordIndex]);
 
   const statementRecords = useMemo(() => {
     const filtered = filterStatementGroupRecords(records, groupCards, period);

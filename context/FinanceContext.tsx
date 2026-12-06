@@ -42,6 +42,7 @@ import { createSQLiteRecordsRepository } from '../services/persistence/sqliteRec
 import { showPersistenceIssueAlert } from '../services/persistence/persistenceFeedback';
 import { createRecordSynchronizer } from '../services/recordSyncService';
 import { buildRecordIndex, type RecordIndex } from '../services/core/recordIndex';
+import { sanitizeRawRecord } from '../services/core/rawRecord';
 import { parseFormattedDate } from '../utils/dateUtils';
 import { FinanceUIProvider, useFinanceUI } from './FinanceUIContext';
 import type { SearchFilters } from './FinanceUIContext';
@@ -353,8 +354,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
           } else {
             next.isReconciled = patch.isReconciled;
           }
-          delete next.postponedToPeriod;
-          return next;
+          return sanitizeRawRecord(next);
         });
         if (!changed) return prev;
         enqueueSave(updated, false);

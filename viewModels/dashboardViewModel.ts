@@ -5,6 +5,7 @@ import {
   initializeAccountData,
   processAndAggregateRecords,
 } from '../services/aggregationService';
+import type { RecordIndex } from '../services/core/recordIndex';
 import { transformRecord } from '../services/recordTransform';
 import {
   incomeRule,
@@ -28,6 +29,7 @@ export interface DashboardAggregationInput {
   excludedAccounts: string[];
   /** 共同專案折半設定；收支 KPI 與健檢共用，帳戶餘額不受影響。 */
   splitProjects?: string[];
+  recordIndex?: RecordIndex;
 }
 
 const EMPTY_AGGREGATION: DashboardAggregation = {
@@ -47,6 +49,7 @@ export function buildDashboardAggregation(input: DashboardAggregationInput): Das
     input.excludedAccounts,
     {},
     input.splitProjects ?? [],
+    input.recordIndex,
   );
 }
 
@@ -58,6 +61,7 @@ export interface KpiRecordsInput {
   excludedAccounts: string[];
   splitProjects?: string[];
   kind: 'income' | 'expense';
+  recordIndex?: RecordIndex;
 }
 
 /**
@@ -77,7 +81,7 @@ export function buildKpiRecords(input: KpiRecordsInput): TransformedRecord[] {
   );
 
   const result: TransformedRecord[] = [];
-  for (const row of filterAndSortRecords(input.records, input.startDate, input.endDate)) {
+  for (const row of filterAndSortRecords(input.records, input.startDate, input.endDate, input.recordIndex)) {
     const receive = String(row['收款(轉入)'] || '');
     const pay = String(row['付款(轉出)'] || '');
     const isIncome = inScope(receive) && !inScope(pay);

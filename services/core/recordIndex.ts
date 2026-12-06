@@ -118,3 +118,22 @@ export function selectMonthRecords(index: RecordIndex, targetMonth: Date): Norma
   return index.byMonth.get(monthKey(targetMonth)) || [];
 }
 
+/** 區間內非 SYSTEM 列（帳本／KPI 共用）。`endDate` 缺省時截到今天。 */
+export function selectLedgerRecords(
+  index: RecordIndex,
+  startDate: Date | null = null,
+  endDate: Date | null = null,
+): NormalizedRecord[] {
+  return selectRecordsByPeriod(index, startDate, endDate ?? new Date())
+    .filter(record => !record.isSystem && record.category !== 'SYSTEM');
+}
+
+/** 還原給仍吃 RawRecord 的呼叫端；附 in-memory `parsedDate` 僅供相容。 */
+export function toQueryRawRecords(rows: NormalizedRecord[]): RawRecord[] {
+  return rows.map(record => ({
+    ...record.raw,
+    '分類': record.category || String(record.raw['分類'] || record.raw['主類別'] || ''),
+    ...(record.date ? { parsedDate: record.date } : {}),
+  }));
+}
+
