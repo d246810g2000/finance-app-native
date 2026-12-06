@@ -66,10 +66,13 @@ finance-app-native/
 │   └── travel/[name].tsx       # Stack 明細（≠ Tab 列表）
 ├── features/                   # 畫面共置（見 features/README.md）
 ├── services/<domain>/          # 純邏輯（health／ledger／records／…）
+├── config/constants.ts         # 帳戶分類／匯率（非 theme）
+├── types/                      # 跨層型別 barrel（records／budget／…）
 ├── components/{ui,layout}/     # 跨 feature primitive
-├── context/ · hooks/ · utils/
-├── docs/architecture.md        # 架構地圖
-└── docs/feature-map/           # 表面地圖
+├── context/ · hooks/ · utils/ · theme.ts
+├── __tests__/fixtures/         # 本機 CSV 整合測；單元測共置於模組旁
+├── docs/architecture.md        # 架構地圖（先讀）
+└── docs/feature-map/           # 表面地圖（含 Modal）
 ```
 
 ### Tech Stack
@@ -90,12 +93,13 @@ finance-app-native/
 
 | 資料 | 機制 |
 |------|------|
-| 交易紀錄 | FileSystem → `finance_records.json` |
-| 預算規則／設定 | FileSystem → `budget_rules.json`、`budget_config.json` |
-| 帳戶對照／排除 | FileSystem → `custom_account_mappings.json`、`account_config.json` |
+| 交易紀錄 | SQLite `finance_records.db`（`raw_json` 為來源；讀取優先 `RecordIndex`） |
+| 預算／帳戶／信用卡等設定 | FileSystem JSON（經 `services/persistence`；僅 Context 寫入） |
 | 主題模式 | AsyncStorage → `@app_theme_mode` |
 | 通知開關 | AsyncStorage → `@budget_notification_enabled` |
 | Widget 資料 | Android SharedPreferences（native module） |
+
+驗證：`npm run doctor` → `npm run smoke`。單元測共置於 `services|features|utils`；CSV 相關見 `__tests__/fixtures/`。
 
 ---
 

@@ -21,6 +21,9 @@
 | 匯入 Upload | 隱藏 Tab | 漢堡 → 匯入 | CSV 合併成功 | [upload.md](./upload.md) |
 | AI 助手 | 隱藏 Tab | 漢堡 → 助手 | 只依彙總、不洩漏逐筆 | [assistant.md](./assistant.md) |
 | 搜尋 Search | Modal | 漢堡 → 搜尋 | 條件後進明細 | [search.md](./search.md) |
+| 設定 Settings | Modal | 漢堡 → 設定 | 主題／通知等 | [settings.md](./settings.md) |
+| 帳戶 Account | Modal | 總覽帳戶／漢堡對照 | 明細、顯示隱私、對照 | [account.md](./account.md) |
+| 交易明細 Detail | Modal | 各頁下鑽 | 篩選後交易列表 | [detail.md](./detail.md) |
 | 對帳 Reconciliation | Modal | 帳戶明細／漢堡 | 信用卡帳單期對帳 | [reconciliation.md](./reconciliation.md) |
 | App 殼 Shell | 殼層 | 所有 Tab／漢堡 | chrome 與跨表面導覽 | [shell.md](./shell.md) |
 | Services 地圖 | — | — | 該 import 哪個模組 | [services.md](./services.md) |
