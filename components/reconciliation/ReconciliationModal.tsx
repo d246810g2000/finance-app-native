@@ -1,14 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  View, Text, StyleSheet, Modal, Pressable, Alert, TextInput, InteractionManager,
+  StyleSheet, Modal, Pressable, Alert, InteractionManager,
 } from 'react-native';
-import { FlashList } from '@shopify/flash-list';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
+import { RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
-import SheetHandle from '../ui/SheetHandle';
 import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
 import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
 import { useFinance } from '../../context/FinanceContext';
@@ -22,7 +19,6 @@ import {
   getLatestClosedPeriod,
   getStatementPeriod,
   shiftStatementPeriod,
-  formatPeriodRangeLabel,
   filterStatementGroupRecords,
   sortStatementRecords,
   computeGroupReconMetrics,
@@ -39,15 +35,14 @@ import {
   getStatementGroupNames,
 } from '../../services/creditCardSettingsService';
 import ReconcileSwipeRow from './ReconcileSwipeRow';
-
-const reconKeyExtractor = (record: RawRecord, index: number) =>
-  record.id != null && String(record.id).length > 0
-    ? String(record.id)
-    : `recon-${record['日期']}-${record['金額']}-${index}`;
 import ReconFooterBar from './ReconFooterBar';
 import CreditCardSettingsSheet from './CreditCardSettingsSheet';
+import ReconciliationModalHeader from './ReconciliationModalHeader';
+import ReconciliationRecordList from './ReconciliationRecordList';
+import ReconciliationFilterMenu, { type ReconStatusFilter } from './ReconciliationFilterMenu';
+import ReconciliationActionMenu from './ReconciliationActionMenu';
 
-export type ReconStatusFilter = 'all' | 'open' | 'done';
+export type { ReconStatusFilter };
 
 interface ReconciliationModalProps {
   visible: boolean;
@@ -55,7 +50,6 @@ interface ReconciliationModalProps {
   onClose: () => void;
 }
 
-const LIST_CONTENT_STYLE = { paddingBottom: 8, flexGrow: 1 } as const;
 const EMPTY_BALANCE = 0;
 
 export default function ReconciliationModal({
@@ -63,9 +57,9 @@ export default function ReconciliationModal({
   cardName,
   onClose,
 }: ReconciliationModalProps) {
-  const { colors, typography, isDark } = useAppTheme();
+  const { colors, isDark } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const styles = useMemo(() => createStyles(colors, typography), [colors, typography]);
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const swipe = useBottomSheetSwipe(onClose, visible, { disableSheetSwipe: true });
   const {
     records,
@@ -302,6 +296,10 @@ export default function ReconciliationModal({
     setFilterMenuVisible(false);
   }, []);
 
+  const toggleSortOrder = useCallback(() => {
+    setSortOrder(value => (value === 'asc' ? 'desc' : 'asc'));
+  }, []);
+
   const cycleSummary = groupCards.length > 1
     ? `${groupCards.length} 張卡 · 每月 ${statementDay} 日結帳`
     : `每月 ${statementDay} 日結帳`;
@@ -329,155 +327,33 @@ export default function ReconciliationModal({
           swipe={swipe}
           style={[styles.container, { paddingBottom: insets.bottom }]}
           header={(
-            <>
-              <SheetHandle />
-              <View style={styles.header}>
-                <View style={styles.headerTop}>
-                  <Ionicons
-                    name="checkmark-done-outline"
-                    size={24}
-                    color={colors.primary}
-                    style={styles.headerIcon}
-                  />
-                  <View style={styles.headerCopy}>
-                    <Text style={styles.title} numberOfLines={1}>對帳模式</Text>
-                    <Text style={styles.cardLabel} numberOfLines={1}>
-                      {groupName || cardName} · {cycleSummary}
-                    </Text>
-                  </View>
-                  <Pressable
-                    style={({ pressed }) => [styles.headerActionBtn, pressed && styles.pressed]}
-                    onPress={() => setMenuVisible(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel="開啟對帳選單"
-                  >
-                    <Ionicons name="ellipsis-horizontal" size={20} color={colors.textPrimary} />
-                  </Pressable>
-                  <Pressable
-                    style={({ pressed }) => [styles.headerActionBtn, pressed && styles.pressed]}
-                    onPress={onClose}
-                    accessibilityRole="button"
-                    accessibilityLabel="關閉對帳模式"
-                  >
-                    <Ionicons name="close" size={21} color={colors.textPrimary} />
-                  </Pressable>
-                </View>
-
-                {groupCards.length > 1 ? (
-                  <Text style={styles.memberText} numberOfLines={2}>
-                    {groupCards.join('、')}
-                  </Text>
-                ) : null}
-
-                {groupDay.inconsistent ? (
-                  <Pressable
-                    style={styles.warnBanner}
-                    onPress={() => setSettingsVisible(true)}
-                  >
-                    <Ionicons name="warning-outline" size={15} color={colors.yellow} />
-                    <Text style={styles.warnBannerText}>
-                      群組成員結帳日不一致（{groupDay.days.join('、')} 日），點此統一設定
-                    </Text>
-                  </Pressable>
-                ) : null}
-
-                <View style={styles.navigator}>
-                  <Pressable
-                    onPress={() => shiftPeriod(-1)}
-                    style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                    accessibilityRole="button"
-                    accessibilityLabel="上一帳單週期"
-                  >
-                    <Ionicons name="chevron-back" size={22} color={colors.textPrimary} />
-                  </Pressable>
-                  <View style={styles.navCenter}>
-                    <Text style={styles.navPeriod}>{period.periodKey}</Text>
-                    <Text style={styles.navRange}>{formatPeriodRangeLabel(period)}</Text>
-                  </View>
-                  <Pressable
-                    onPress={() => shiftPeriod(1)}
-                    style={({ pressed }) => [styles.navButton, pressed && styles.pressed]}
-                    accessibilityRole="button"
-                    accessibilityLabel="下一帳單週期"
-                  >
-                    <Ionicons name="chevron-forward" size={22} color={colors.textPrimary} />
-                  </Pressable>
-                </View>
-
-                <View style={styles.filterBar}>
-                  <View style={styles.searchBox}>
-                    <Ionicons name="search" size={16} color={colors.textMuted} />
-                    <TextInput
-                      style={styles.searchInput}
-                      value={keyword}
-                      onChangeText={setKeyword}
-                      placeholder="搜尋分類、商家、備註…"
-                      placeholderTextColor={colors.textMuted}
-                      returnKeyType="search"
-                      clearButtonMode="while-editing"
-                      accessibilityLabel="搜尋對帳交易"
-                    />
-                    {keyword.length > 0 ? (
-                      <Pressable
-                        onPress={() => setKeyword('')}
-                        hitSlop={8}
-                        accessibilityRole="button"
-                        accessibilityLabel="清除搜尋"
-                      >
-                        <Ionicons name="close-circle" size={16} color={colors.textMuted} />
-                      </Pressable>
-                    ) : null}
-                  </View>
-                  <Pressable
-                    style={({ pressed }) => [
-                      styles.filterChip,
-                      filterActive && styles.filterChipActive,
-                      pressed && styles.pressed,
-                    ]}
-                    onPress={() => setFilterMenuVisible(true)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`條件過濾，目前 ${filterLabel}`}
-                    accessibilityState={{ expanded: filterMenuVisible }}
-                  >
-                    <Ionicons
-                      name={filterActive ? 'funnel' : 'funnel-outline'}
-                      size={15}
-                      color={filterActive ? colors.primary : colors.textMuted}
-                    />
-                    <Text
-                      style={[styles.filterChipText, filterActive && styles.filterChipTextActive]}
-                      numberOfLines={1}
-                    >
-                      {filterLabel}
-                    </Text>
-                    <Ionicons
-                      name="chevron-down"
-                      size={14}
-                      color={filterActive ? colors.primary : colors.textMuted}
-                    />
-                  </Pressable>
-                </View>
-              </View>
-            </>
+            <ReconciliationModalHeader
+              groupName={groupName}
+              cardName={cardName}
+              cycleSummary={cycleSummary}
+              groupCards={groupCards}
+              groupDay={groupDay}
+              period={period}
+              keyword={keyword}
+              onKeywordChange={setKeyword}
+              filterLabel={filterLabel}
+              filterActive={filterActive}
+              filterMenuVisible={filterMenuVisible}
+              onOpenFilterMenu={() => setFilterMenuVisible(true)}
+              onOpenMenu={() => setMenuVisible(true)}
+              onClose={onClose}
+              onOpenSettings={() => setSettingsVisible(true)}
+              onShiftPeriod={shiftPeriod}
+            />
           )}
         >
-          <View style={styles.listWrap}>
-            <FlashList
-              data={displayRecords}
-              renderItem={renderItem}
-              keyExtractor={reconKeyExtractor}
-              contentContainerStyle={LIST_CONTENT_STYLE}
-              onScroll={swipe.handleScroll}
-              scrollEventThrottle={swipe.scrollEventThrottle}
-              extraData={displayRecords}
-              ListEmptyComponent={
-                <View style={styles.empty}>
-                  <Ionicons name="document-text-outline" size={40} color={colors.textMuted} />
-                  <Text style={styles.emptyText}>{emptyMessage}</Text>
-                </View>
-              }
-            />
-          </View>
+          <ReconciliationRecordList
+            records={displayRecords}
+            renderItem={renderItem}
+            emptyMessage={emptyMessage}
+            onScroll={swipe.handleScroll}
+            scrollEventThrottle={swipe.scrollEventThrottle}
+          />
 
           <ReconFooterBar
             metrics={periodMetrics}
@@ -514,231 +390,34 @@ export default function ReconciliationModal({
           }}
         />
 
-        <Modal
+        <ReconciliationFilterMenu
           visible={filterMenuVisible}
-          transparent
-          animationType="fade"
-          onRequestClose={() => setFilterMenuVisible(false)}
-        >
-          <View style={styles.filterOverlay}>
-            <Pressable
-              style={StyleSheet.absoluteFill}
-              onPress={() => setFilterMenuVisible(false)}
-              accessibilityRole="button"
-              accessibilityLabel="關閉過濾選單"
-            />
-            <View style={[styles.filterMenu, { marginTop: insets.top + 168 }]}>
-              <FilterOption
-                label="全部"
-                count={filterCounts.all}
-                selected={statusFilter === 'all' && !cardFilter}
-                onPress={() => applyStatusFilter('all')}
-                colors={colors}
-                styles={styles}
-              />
-              <FilterOption
-                label="未完成"
-                count={filterCounts.open}
-                selected={statusFilter === 'open' && !cardFilter}
-                onPress={() => applyStatusFilter('open')}
-                colors={colors}
-                styles={styles}
-              />
-              <FilterOption
-                label="已完成"
-                count={filterCounts.done}
-                selected={statusFilter === 'done' && !cardFilter}
-                onPress={() => applyStatusFilter('done')}
-                colors={colors}
-                styles={styles}
-              />
-              {groupCards.length > 1 ? (
-                <>
-                  <View style={styles.filterSectionDivider} />
-                  {groupCards.map(name => (
-                    <FilterOption
-                      key={name}
-                      label={name}
-                      count={filterCounts.byCard[name] || 0}
-                      selected={cardFilter === name}
-                      onPress={() => applyCardFilter(name)}
-                      colors={colors}
-                      styles={styles}
-                    />
-                  ))}
-                </>
-              ) : null}
-            </View>
-          </View>
-        </Modal>
+          onClose={() => setFilterMenuVisible(false)}
+          menuTopOffset={insets.top + 168}
+          filterCounts={filterCounts}
+          groupCards={groupCards}
+          statusFilter={statusFilter}
+          cardFilter={cardFilter}
+          onApplyStatusFilter={applyStatusFilter}
+          onApplyCardFilter={applyCardFilter}
+        />
 
-        <Modal
+        <ReconciliationActionMenu
           visible={menuVisible}
-          transparent
-          animationType="slide"
-          onRequestClose={() => setMenuVisible(false)}
-        >
-          <ModalBackdrop colors={colors} isDark={isDark}>
-            <Pressable
-              style={styles.menuDismissArea}
-              onPress={() => setMenuVisible(false)}
-              accessibilityRole="button"
-              accessibilityLabel="關閉對帳選單"
-            />
-            <View style={[styles.menuSheet, { paddingBottom: insets.bottom + 16 }]}>
-              <View style={styles.menuHandle} />
-              <View style={styles.menuHeader}>
-                <View>
-                  <Text style={styles.menuTitle}>對帳選單</Text>
-                  <Text style={styles.menuSubtitle}>排序、批次與帳單設定</Text>
-                </View>
-                <Pressable
-                  style={styles.menuCloseBtn}
-                  onPress={() => setMenuVisible(false)}
-                  accessibilityRole="button"
-                  accessibilityLabel="關閉對帳選單"
-                >
-                  <Ionicons name="close" size={21} color={colors.textPrimary} />
-                </Pressable>
-              </View>
-
-              <View style={styles.menuCard}>
-                <Pressable
-                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-                  onPress={() => {
-                    setMenuVisible(false);
-                    setSortOrder(value => (value === 'asc' ? 'desc' : 'asc'));
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`日期排序，目前${sortOrder === 'asc' ? '遠到近' : '近到遠'}，點擊改為${sortOrder === 'asc' ? '近到遠' : '遠到近'}`}
-                >
-                  <View style={[styles.menuIcon, { backgroundColor: colors.primaryContainer }]}>
-                    <Ionicons name="swap-vertical-outline" size={20} color={colors.primary} />
-                  </View>
-                  <View style={styles.menuRowCopy}>
-                    <Text style={styles.menuRowTitle}>日期排序</Text>
-                    <Text style={styles.menuRowSubtitle}>
-                      目前：{sortOrder === 'asc' ? '遠到近' : '近到遠'}
-                    </Text>
-                  </View>
-                  <Text style={styles.menuActionText}>
-                    改為{sortOrder === 'asc' ? '近到遠' : '遠到近'}
-                  </Text>
-                </Pressable>
-
-                <View style={styles.menuDivider} />
-
-                <Pressable
-                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-                  onPress={() => {
-                    setMenuVisible(false);
-                    toggleAllReconcile();
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={shouldReconcileAll ? '全部對帳' : '取消全部對帳'}
-                >
-                  <View
-                    style={[
-                      styles.menuIcon,
-                      {
-                        backgroundColor: shouldReconcileAll
-                          ? colors.greenLight
-                          : colors.yellowLight,
-                      },
-                    ]}
-                  >
-                    <Ionicons
-                      name={shouldReconcileAll ? 'checkmark-done-outline' : 'refresh-outline'}
-                      size={20}
-                      color={shouldReconcileAll ? colors.green : colors.yellow}
-                    />
-                  </View>
-                  <View style={styles.menuRowCopy}>
-                    <Text style={styles.menuRowTitle}>
-                      {shouldReconcileAll ? '全部對帳' : '取消全部對帳'}
-                    </Text>
-                    <Text style={styles.menuRowSubtitle}>
-                      {shouldReconcileAll
-                        ? '將本期所有記錄標記為已對帳'
-                        : '將本期所有記錄恢復為未對帳'}
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                </Pressable>
-
-                <View style={styles.menuDivider} />
-
-                <Pressable
-                  style={({ pressed }) => [styles.menuRow, pressed && styles.pressed]}
-                  onPress={() => {
-                    setMenuVisible(false);
-                    setSettingsVisible(true);
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel="帳單週期設定"
-                >
-                  <View style={[styles.menuIcon, { backgroundColor: colors.greenLight }]}>
-                    <Ionicons name="settings-outline" size={20} color={colors.green} />
-                  </View>
-                  <View style={styles.menuRowCopy}>
-                    <Text style={styles.menuRowTitle}>帳單週期設定</Text>
-                    <Text style={styles.menuRowSubtitle}>
-                      調整結帳日與所屬群組
-                    </Text>
-                  </View>
-                  <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                </Pressable>
-              </View>
-            </View>
-          </ModalBackdrop>
-        </Modal>
+          onClose={() => setMenuVisible(false)}
+          bottomInset={insets.bottom}
+          sortOrder={sortOrder}
+          shouldReconcileAll={shouldReconcileAll}
+          onToggleSort={toggleSortOrder}
+          onToggleAllReconcile={toggleAllReconcile}
+          onOpenSettings={() => setSettingsVisible(true)}
+        />
       </ModalBackdrop>
     </Modal>
   );
 }
 
-function FilterOption({
-  label,
-  count,
-  selected,
-  onPress,
-  colors,
-  styles,
-}: {
-  label: string;
-  count: number;
-  selected: boolean;
-  onPress: () => void;
-  colors: AppColors;
-  styles: ReturnType<typeof createStyles>;
-}) {
-  return (
-    <Pressable
-      style={({ pressed }) => [styles.filterOption, pressed && styles.pressed]}
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityState={{ selected }}
-      accessibilityLabel={`${label}，${count} 筆`}
-    >
-      <Text style={[styles.filterOptionLabel, selected && styles.filterOptionLabelActive]}>
-        {label}
-      </Text>
-      <View style={styles.filterOptionRight}>
-        <Text style={styles.filterOptionCount}>{count}</Text>
-        {selected ? (
-          <Ionicons name="checkmark" size={18} color={colors.primary} />
-        ) : (
-          <View style={styles.filterCheckSpacer} />
-        )}
-      </View>
-    </Pressable>
-  );
-}
-
-const createStyles = (
-  colors: AppColors,
-  typography: ReturnType<typeof useAppTheme>['typography']
-) => StyleSheet.create({
+const createStyles = (colors: ReturnType<typeof useAppTheme>['colors']) => StyleSheet.create({
   dismissArea: {
     flex: 1,
     width: '100%',
@@ -753,238 +432,5 @@ const createStyles = (
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.outlineVariant,
     borderBottomWidth: 0,
-  },
-
-  header: {
-    paddingHorizontal: 16,
-    paddingBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.divider,
-    backgroundColor: colors.surfaceContainer,
-  },
-  headerTop: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  headerIcon: { marginRight: 10 },
-  headerCopy: { flex: 1, marginRight: 6 },
-  title: { ...typography.h3, letterSpacing: -0.3 },
-  cardLabel: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
-  memberText: {
-    ...typography.caption,
-    color: colors.textSecondary,
-    backgroundColor: colors.primaryContainer,
-    paddingHorizontal: 10,
-    paddingVertical: 7,
-    borderRadius: 10,
-    marginBottom: 4,
-  },
-  warnBanner: {
-    minHeight: 40,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.yellowLight,
-    borderRadius: 10,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    marginBottom: 6,
-  },
-  warnBannerText: {
-    ...typography.caption,
-    color: colors.yellow,
-    fontWeight: '700',
-    flex: 1,
-  },
-  headerActionBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 4,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  navigator: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8 },
-  navButton: {
-    padding: 8,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  navCenter: { flex: 1, alignItems: 'center' },
-  navPeriod: { ...typography.subtitle, fontWeight: '800', color: colors.textPrimary },
-  navRange: { ...typography.caption, color: colors.textMuted, marginTop: 2 },
-  filterBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingTop: 4,
-  },
-  searchBox: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  searchInput: {
-    flex: 1,
-    ...typography.bodySm,
-    color: colors.textPrimary,
-    paddingVertical: 8,
-  },
-  filterChip: {
-    maxWidth: 132,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 10,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  filterChipActive: {
-    backgroundColor: colors.primaryContainer,
-    borderColor: colors.primary,
-  },
-  filterChipText: {
-    ...typography.caption,
-    color: colors.textMuted,
-    fontWeight: '700',
-    flexShrink: 1,
-  },
-  filterChipTextActive: {
-    color: colors.primary,
-  },
-  filterOverlay: {
-    flex: 1,
-    backgroundColor: colors.scrim ?? 'rgba(0,0,0,0.32)',
-    paddingHorizontal: 16,
-    alignItems: 'flex-end',
-  },
-  filterMenu: {
-    width: 240,
-    backgroundColor: colors.surfaceContainer,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    overflow: 'hidden',
-    paddingVertical: 6,
-  },
-  filterOption: {
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-  },
-  filterOptionLabel: {
-    ...typography.body,
-    color: colors.textPrimary,
-    fontWeight: '600',
-    flexShrink: 1,
-    marginRight: 8,
-  },
-  filterOptionLabelActive: {
-    color: colors.primary,
-  },
-  filterOptionRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  filterOptionCount: {
-    ...typography.caption,
-    color: colors.textMuted,
-    fontWeight: '700',
-  },
-  filterCheckSpacer: { width: 18 },
-  filterSectionDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
-    marginVertical: 4,
-    marginHorizontal: 12,
-  },
-  listWrap: { flex: 1, minHeight: 120 },
-  empty: { alignItems: 'center', paddingVertical: 64, gap: 12 },
-  emptyText: { ...typography.bodySm, color: colors.textMuted },
-  pressed: { opacity: 0.72 },
-  menuDismissArea: { flex: 1, width: '100%' },
-  menuSheet: {
-    backgroundColor: colors.surface,
-    ...withContinuousRadius(RADIUS.sheet),
-    borderBottomLeftRadius: 0,
-    borderBottomRightRadius: 0,
-    paddingHorizontal: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.outlineVariant,
-    borderBottomWidth: 0,
-  },
-  menuHandle: {
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginTop: 12,
-    marginBottom: 12,
-  },
-  menuHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: 14,
-  },
-  menuTitle: { ...typography.h3, color: colors.textPrimary },
-  menuSubtitle: { ...typography.caption, color: colors.textMuted, marginTop: 3 },
-  menuCloseBtn: {
-    width: 44,
-    height: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 14,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-  },
-  menuCard: {
-    backgroundColor: colors.surfaceContainer,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: colors.outlineVariant,
-    overflow: 'hidden',
-  },
-  menuRow: {
-    minHeight: 70,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-  },
-  menuIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginRight: 12,
-  },
-  menuRowCopy: { flex: 1, minWidth: 0, marginRight: 8 },
-  menuRowTitle: { ...typography.body, color: colors.textPrimary, fontWeight: '700' },
-  menuRowSubtitle: { ...typography.caption, color: colors.textMuted, marginTop: 3 },
-  menuActionText: { ...typography.caption, color: colors.primary, fontWeight: '700' },
-  menuDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.divider,
-    marginLeft: 66,
   },
 });

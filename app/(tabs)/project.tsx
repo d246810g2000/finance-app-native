@@ -4,7 +4,7 @@ import { FlashList } from '@shopify/flash-list';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { LineChart } from 'react-native-gifted-charts';
 import { useNavigation } from 'expo-router/react-navigation';
-import { useFinance } from '../../context/FinanceContext';
+import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { filterAndSortRecords, transformRecordsForExport, computeProjectLifecycles, ProjectLifecycle } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
@@ -82,15 +82,15 @@ export default function ProjectScreen() {
     const navigation = useNavigation();
     const { colors, isDark } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
+    const { records } = useFinanceRecords();
     const {
-        records,
         globalExcludeTravel,
         setGlobalExcludeTravel,
         budgetConfig,
         saveBudgetConfig,
         budgets,
         saveBudgets,
-    } = useFinance();
+    } = useFinanceSettings();
     const isFocused = useIsFocused();
     const { pageAction, clearPageAction } = useFinanceUI();
 

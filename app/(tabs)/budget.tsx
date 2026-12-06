@@ -1,17 +1,16 @@
 import React, { useState, useMemo, useCallback, useEffect, useLayoutEffect } from 'react';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { View, Text, StyleSheet, RefreshControl, Pressable, Alert, Modal, Platform } from 'react-native';
+import { View, StyleSheet, RefreshControl, Alert } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useNavigation } from 'expo-router/react-navigation';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { calculateBudgetStatus } from '../../services/budgetService';
-import { BudgetRule, BudgetStatus } from '../../types';
-import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
+import { BudgetRule } from '../../types';
+import { AppColors } from '../../theme';
 import { formatNumber } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import { BudgetProgressCard, OtherExpensesCard } from '../../components/budget/BudgetProgressCard';
-import HealthCheckCard from '../../components/budget/HealthCheckCard';
 import BudgetSettingModal from '../../components/budget/BudgetSettingModal';
 import DetailModalHost from '../../components/DetailModalHost';
 import { detectExpenseSpikes } from '../../services/financeService';
@@ -21,26 +20,13 @@ import { useSortKey } from '../../hooks/useSortKey';
 import { useMonthNavigator } from '../../hooks/useMonthNavigator';
 import { useRefreshableRecords } from '../../hooks/useRefreshableRecords';
 import { useDetailModal } from '../../hooks/useDetailModal';
-
-const BUDGET_SORT_OPTIONS: { key: string; label: string }[] = [
-    { key: 'pct', label: '使用率' },
-    { key: 'spent', label: '已支出' },
-    { key: 'remaining', label: '剩餘' },
-    { key: 'limit', label: '預算額' },
-    { key: 'name', label: '名稱' },
-];
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
 import MonthPickerModal from '../../components/layout/MonthPickerModal';
-import EmptyState from '../../components/ui/EmptyState';
-import SortChips from '../../components/ui/SortChips';
-import SectionHeader from '../../components/ui/SectionHeader';
 import { MonthPageHeader } from '../../components/layout/PageDateHeader';
-import AppPressable from '../../components/ui/AppPressable';
-
-type DailyRow =
-    | { kind: 'status'; status: BudgetStatus }
-    | { kind: 'other'; amount: number };
+import BudgetListHeader from '../../components/budget/BudgetListHeader';
+import BudgetListFooter from '../../components/budget/BudgetListFooter';
+import BudgetHeaderAddButton from '../../components/budget/BudgetHeaderAddButton';
+import { DailyRow } from '../../components/budget/budgetListTypes';
+import { BudgetSortKey, sortBudgetStatuses } from '../../components/budget/budgetSort';
 
 export default function BudgetScreen() {
     const { colors } = useAppTheme();
@@ -56,7 +42,6 @@ export default function BudgetScreen() {
     const isFocused = useIsFocused();
     const { pageAction, clearPageAction } = useFinanceUI();
 
-    // Budget State
     const {
         targetMonth,
         monthLabel,
@@ -68,11 +53,8 @@ export default function BudgetScreen() {
         selectMonth,
     } = useMonthNavigator();
 
-    // Modals State
     const [isModalOpen, setIsModalOpen] = useState(false);
 
-    // Sort State
-    type BudgetSortKey = 'spent_desc' | 'spent_asc' | 'limit_desc' | 'limit_asc' | 'pct_desc' | 'pct_asc' | 'remaining_desc' | 'remaining_asc' | 'name_asc' | 'name_desc';
     const { sortKey, activeKey, direction, handleSortChange } = useSortKey<BudgetSortKey>('pct_desc');
 
     const [editingId, setEditingId] = useState<string | null>(null);
@@ -81,32 +63,16 @@ export default function BudgetScreen() {
 
     const { refreshing, onRefresh } = useRefreshableRecords();
 
-    // Calculations
     const budgetCalc = useFocusedMemo(
         isFocused,
         () => calculateBudgetStatus(records, budgets, targetMonth, config),
         [records, budgets, targetMonth, config],
     );
 
-    const sortStatuses = useCallback((statuses: BudgetStatus[]) => {
-        return [...statuses].sort((a, b) => {
-            switch (sortKey) {
-                case 'spent_desc': return b.spent - a.spent;
-                case 'spent_asc': return a.spent - b.spent;
-                case 'limit_desc': return b.rule.monthlyLimit - a.rule.monthlyLimit;
-                case 'limit_asc': return a.rule.monthlyLimit - b.rule.monthlyLimit;
-                case 'pct_desc': return (b.spent / (b.rule.monthlyLimit || 1)) - (a.spent / (a.rule.monthlyLimit || 1));
-                case 'pct_asc': return (a.spent / (a.rule.monthlyLimit || 1)) - (b.spent / (b.rule.monthlyLimit || 1));
-                case 'remaining_desc': return (b.rule.monthlyLimit - b.spent) - (a.rule.monthlyLimit - a.spent);
-                case 'remaining_asc': return (a.rule.monthlyLimit - a.spent) - (b.rule.monthlyLimit - b.spent);
-                case 'name_asc': return a.rule.category.localeCompare(b.rule.category);
-                case 'name_desc': return b.rule.category.localeCompare(a.rule.category);
-                default: return 0;
-            }
-        });
-    }, [sortKey]);
-
-    const sortedDailyStatuses = useMemo(() => sortStatuses(budgetCalc.dailyStatuses), [budgetCalc.dailyStatuses, sortStatuses]);
+    const sortedDailyStatuses = useMemo(
+        () => sortBudgetStatuses(budgetCalc.dailyStatuses, sortKey),
+        [budgetCalc.dailyStatuses, sortKey],
+    );
 
     const dailyRows = useMemo(() => {
         const rows: DailyRow[] = sortedDailyStatuses.map(status => ({ kind: 'status', status }));
@@ -116,13 +82,9 @@ export default function BudgetScreen() {
         return rows;
     }, [sortedDailyStatuses, budgetCalc.dailyUnbudgetedSpent]);
 
-    // Derived values
-    // totalBudget = 所有 BudgetRule 的總和（涵蓋固定+日常）
     const totalBudget = budgetCalc.totalDailyBudget;
-    // 可支配日常 = 總預算 − 固定支出實際花費
     const disposableDailyBudget = totalBudget - budgetCalc.totalFixedSpent;
     const dailyRemaining = disposableDailyBudget - budgetCalc.totalDailySpent;
-    const hasFixedProjects = budgetCalc.fixedProjectStatuses.length > 0;
     const fixedColor = colors.textSecondary;
     const dailyColor = colors.primary;
 
@@ -157,7 +119,6 @@ export default function BudgetScreen() {
         return Array.from(cats).sort();
     }, [records]);
 
-    /** 僅在開啟設定彈窗時才掃描類別，避免預算頁每次 records 變動都全量掃描 */
     const uniqueCategories = useMemo(
         () => (isModalOpen ? computeUniqueCategories() : []),
         [isModalOpen, computeUniqueCategories]
@@ -223,7 +184,6 @@ export default function BudgetScreen() {
         );
     }, [budgets, records, targetMonth, config, openDetailModal]);
 
-    // 固定支出專案點擊 → 顯示該專案的明細
     const handleFixedProjectClick = useCallback((projectName: string) => {
         const matched = expensesInMonth(records, targetMonth, config)
             .filter((expense) => expense.inBudget && expense.project === projectName);
@@ -236,24 +196,15 @@ export default function BudgetScreen() {
         );
     }, [records, targetMonth, config, openDetailModal]);
 
-    // Set header right buttons
+    const handleSpikePress = useCallback((category: string, topTransactions: Parameters<typeof openDetailModal>[1]) => {
+        openDetailModal(`${category} 異常消費明細 (Top 5)`, topTransactions);
+    }, [openDetailModal]);
+
     useLayoutEffect(() => {
         navigation.setOptions({
-            headerRight: () => (
-                <AppPressable
-                    onPress={() => openModal()}
-                    hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-                    style={styles.headerAddBtn}
-                    pressedStyle={styles.headerAddBtnPressed}
-                    haptic="light"
-                    accessibilityRole="button"
-                    accessibilityLabel="新增預算"
-                >
-                    <Ionicons name="add" size={26} color={colors.textPrimary} />
-                </AppPressable>
-            ),
+            headerRight: () => <BudgetHeaderAddButton onPress={() => openModal()} />,
         });
-    }, [navigation, colors.textPrimary, openModal, styles.headerAddBtn, styles.headerAddBtnPressed]);
+    }, [navigation, openModal]);
 
     useEffect(() => {
         if (!isFocused || pageAction?.kind !== 'add-budget') return;
@@ -267,220 +218,42 @@ export default function BudgetScreen() {
         budgetCalc.dailyUnbudgetedSpent === 0;
 
     const listHeader = useMemo(() => (
-        <View>
-            {/* ══ Unified Summary Card ══ */}
-            <View style={styles.summaryCard}>
-                <LinearGradient
-                    colors={colors.accentGradientShape as [string, string]}
-                    start={{ x: 0, y: 0 }}
-                    end={{ x: 1, y: 0 }}
-                    style={styles.summaryCardAccent}
-                />
-                {/* Segmented Progress Bar */}
-                <View style={styles.segBarContainer}>
-                    <View style={styles.segBarTrack}>
-                        {totalBudget > 0 && (
-                            <>
-                                {/* Fixed segment (blue-gray) */}
-                                <View style={[styles.segBarFill, {
-                                    width: `${Math.min((budgetCalc.totalFixedSpent / totalBudget) * 100, 100)}%`,
-                                    backgroundColor: fixedColor,
-                                    borderTopLeftRadius: 4, borderBottomLeftRadius: 4,
-                                }]} />
-                                {/* Daily segment (indigo) */}
-                                <View style={[styles.segBarFill, {
-                                    width: `${Math.min((budgetCalc.totalDailySpent / totalBudget) * 100, Math.max(0, 100 - (budgetCalc.totalFixedSpent / totalBudget) * 100))}%`,
-                                    backgroundColor: dailyColor,
-                                }]} />
-                            </>
-                        )}
-                    </View>
-                    {/* Legend chips */}
-                    <View style={styles.segLegendRow}>
-                        <View style={styles.segLegendItem}>
-                            <View style={[styles.segLegendDot, { backgroundColor: fixedColor }]} />
-                            <Text style={styles.segLegendText}>固定</Text>
-                        </View>
-                        <View style={styles.segLegendItem}>
-                            <View style={[styles.segLegendDot, { backgroundColor: dailyColor }]} />
-                            <Text style={styles.segLegendText}>日常</Text>
-                        </View>
-                        <View style={styles.segLegendItem}>
-                            <View style={[styles.segLegendDot, { backgroundColor: colors.divider }]} />
-                            <Text style={styles.segLegendText}>剩餘</Text>
-                        </View>
-                    </View>
-                </View>
-
-                {/* Key Metrics Grid */}
-                <View style={styles.metricsGrid}>
-                    <View style={styles.metricItem}>
-                        <View style={styles.metricLabelRow}>
-                            <Ionicons name="pin-outline" size={14} color={fixedColor} />
-                            <Text style={styles.metricLabel}>固定支出</Text>
-                        </View>
-                        <Text style={[styles.metricValue, { color: fixedColor }]}>
-                            ${formatNumber(budgetCalc.totalFixedSpent)}
-                        </Text>
-                    </View>
-                    <View style={styles.metricDividerV} />
-                    <View style={styles.metricItem}>
-                        <View style={styles.metricLabelRow}>
-                            <Ionicons name="wallet-outline" size={14} color={dailyColor} />
-                            <Text style={styles.metricLabel}>日常已支出</Text>
-                        </View>
-                        <Text style={[styles.metricValue, { color: budgetCalc.totalDailySpent > disposableDailyBudget ? colors.red : dailyColor }]}>
-                            ${formatNumber(budgetCalc.totalDailySpent)}
-                        </Text>
-                    </View>
-                    <View style={styles.metricDividerV} />
-                    <View style={styles.metricItem}>
-                        <View style={styles.metricLabelRow}>
-                            <Ionicons name={dailyRemaining >= 0 ? 'sparkles-outline' : 'warning-outline'} size={14} color={dailyRemaining >= 0 ? colors.green : colors.red} />
-                            <Text style={styles.metricLabel}>{dailyRemaining >= 0 ? '可用餘額' : '超支'}</Text>
-                        </View>
-                        <Text style={[styles.metricValue, {
-                            color: dailyRemaining >= 0 ? colors.green : colors.red,
-                        }]}>
-                            ${formatNumber(Math.abs(dailyRemaining))}
-                        </Text>
-                    </View>
-                </View>
-
-            </View>
-
-            {/* ════════════════ 固定支出區 ════════════════ */}
-            {hasFixedProjects && (
-                <View style={styles.groupSection}>
-                    <View style={[styles.groupHeader, { borderLeftColor: fixedColor }]}>
-                        <View style={styles.groupTitleRow}>
-                            <Ionicons name="pin-outline" size={16} color={fixedColor} />
-                            <Text style={styles.groupTitle}>固定支出</Text>
-                        </View>
-                        <Text style={styles.groupSubtitle}>
-                            合計 <Text style={{ color: fixedColor, fontWeight: '800' }}>${formatNumber(budgetCalc.totalFixedSpent)}</Text>
-                        </Text>
-                    </View>
-                    {budgetCalc.fixedProjectStatuses.map(ps => (
-                        <AppPressable
-                            key={ps.project}
-                            onPress={() => handleFixedProjectClick(ps.project)}
-                            style={styles.fixedProjectCard}
-                            haptic="light"
-                        >
-                            <View style={[styles.fixedProjectStrip, { backgroundColor: fixedColor }]} />
-                            <View style={styles.fixedProjectContent}>
-                                <Text style={styles.fixedProjectName}>{ps.project || '(無專案)'}</Text>
-                                <Text style={[styles.fixedProjectAmount, { color: fixedColor }]}>
-                                    ${formatNumber(ps.spent)}
-                                </Text>
-                            </View>
-                        </AppPressable>
-                    ))}
-                </View>
-            )}
-
-            {/* ════════════════ 日常預算區 header + sort ════════════════ */}
-            <View style={styles.groupSection}>
-                <View style={[styles.groupHeader, { borderLeftColor: colors.green }]}>
-                    <View style={styles.groupTitleRow}>
-                        <Ionicons name="wallet-outline" size={16} color={colors.green} />
-                        <Text style={styles.groupTitle}>日常預算</Text>
-                    </View>
-                    <Text style={styles.groupSubtitle}>
-                        {dailyRemaining >= 0 ? '剩餘 ' : '超支 '}
-                        <Text style={{ color: dailyRemaining >= 0 ? colors.green : colors.red, fontWeight: '800' }}>
-                            ${formatNumber(Math.abs(dailyRemaining))}
-                        </Text>
-                    </Text>
-                </View>
-
-                {/* Sort Chips (only for daily) */}
-                <View style={styles.sortContainer}>
-                    <SortChips
-                        options={BUDGET_SORT_OPTIONS}
-                        activeKey={activeKey}
-                        direction={direction}
-                        onChange={handleSortChange}
-                    />
-                </View>
-            </View>
-        </View>
+        <BudgetListHeader
+            totalBudget={totalBudget}
+            totalFixedSpent={budgetCalc.totalFixedSpent}
+            totalDailySpent={budgetCalc.totalDailySpent}
+            disposableDailyBudget={disposableDailyBudget}
+            dailyRemaining={dailyRemaining}
+            fixedColor={fixedColor}
+            dailyColor={dailyColor}
+            fixedProjectStatuses={budgetCalc.fixedProjectStatuses}
+            onFixedProjectPress={handleFixedProjectClick}
+            activeKey={activeKey}
+            sortDirection={direction}
+            onSortChange={handleSortChange}
+        />
     ), [
-        styles,
-        colors,
         totalBudget,
         budgetCalc.totalFixedSpent,
         budgetCalc.totalDailySpent,
         budgetCalc.fixedProjectStatuses,
-        fixedColor,
-        dailyColor,
         disposableDailyBudget,
         dailyRemaining,
-        hasFixedProjects,
+        fixedColor,
+        dailyColor,
         handleFixedProjectClick,
-        sortKey,
+        activeKey,
+        direction,
+        handleSortChange,
     ]);
 
     const listFooter = useMemo(() => (
-        <View>
-            {showEmptyState && (
-                <EmptyState
-                    icon="wallet-outline"
-                    title="尚無預算設定且無支出"
-                    description="點擊右上角 + 新增預算規則"
-                />
-            )}
-
-            {/* 財務健檢 (Health Alerts) */}
-            <View style={styles.healthSection}>
-                <SectionHeader
-                    title="財務健檢"
-                    accent={spikes.length > 0 ? colors.red : colors.green}
-                    trailing={spikes.length > 0 ? (
-                        <Text style={[styles.healthAlertCount, { color: colors.red }]}>
-                            {spikes.length} 項異常
-                        </Text>
-                    ) : undefined}
-                />
-
-                {spikes.length === 0 ? (
-                    <HealthCheckCard
-                        variant="success"
-                        title="本月消費控制良好"
-                        description="未發現異常超支的消費分類，請繼續保持！"
-                    />
-                ) : (
-                    <View style={styles.healthAlertList}>
-                        {spikes.map((spike) => {
-                            const isRed = spike.status === 'red';
-                            const isNew = spike.status === 'new';
-                            const variant = isRed ? 'red' : isNew ? 'new' : 'yellow';
-                            const badge = isNew ? '全新類別' : isRed ? '嚴重超支' : '輕微超支';
-
-                            const description = isNew
-                                ? `本月新增支出 $${formatNumber(spike.currentSpent)}，過去 3 期無此項支出。`
-                                : `本月 $${formatNumber(spike.currentSpent)}，為歷史平均 $${formatNumber(spike.avgSpent)} 的 ${Math.round(spike.ratio * 100)}%，超額 $${formatNumber(spike.difference)}。`;
-
-                            return (
-                                <View key={spike.category}>
-                                    <HealthCheckCard
-                                        variant={variant}
-                                        title={spike.category}
-                                        description={description}
-                                        badge={badge}
-                                        onPress={() => {
-                                            openDetailModal(`${spike.category} 異常消費明細 (Top 5)`, spike.topTransactions);
-                                        }}
-                                    />
-                                </View>
-                            );
-                        })}
-                    </View>
-                )}
-            </View>
-        </View>
-    ), [showEmptyState, styles, spikes, colors.red, colors.green, openDetailModal]);
+        <BudgetListFooter
+            showEmptyState={showEmptyState}
+            spikes={spikes}
+            onSpikePress={handleSpikePress}
+        />
+    ), [showEmptyState, spikes, handleSpikePress]);
 
     const handleBudgetCardClick = useCallback(
         (rule: BudgetRule) => handleCardClick(rule.category),
@@ -517,7 +290,6 @@ export default function BudgetScreen() {
 
     return (
         <View style={styles.container}>
-            {/* Header / Month Navigator */}
             <MonthPageHeader
                 dateLabel={monthLabel}
                 subLabel={`總預算 $${formatNumber(totalBudget)}`}
@@ -538,7 +310,6 @@ export default function BudgetScreen() {
                 refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
             />
 
-            {/* Modals */}
             {isModalOpen && (
                 <BudgetSettingModal
                     visible={isModalOpen}
@@ -568,115 +339,4 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     container: { flex: 1, backgroundColor: colors.surface },
     list: { flex: 1 },
     scrollContent: { paddingVertical: 12, paddingHorizontal: 16, paddingBottom: 40, gap: 4 },
-
-    // ── Unified Summary Card ──
-    summaryCard: {
-        backgroundColor: colors.surfaceContainer, ...withContinuousRadius(RADIUS.md), padding: 16,
-        borderWidth: StyleSheet.hairlineWidth, borderColor: colors.outlineVariant, marginBottom: 6,
-        overflow: 'hidden',
-    },
-    summaryCardAccent: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
-    segBarContainer: { marginBottom: 14 },
-    segBarTrack: {
-        flexDirection: 'row', height: 10, backgroundColor: colors.divider,
-        borderRadius: 5, overflow: 'hidden',
-    },
-    segBarFill: { height: '100%' },
-    segLegendRow: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 8 },
-    segLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-    segLegendDot: { width: 8, height: 8, borderRadius: 4 },
-    segLegendText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
-
-    // ── Metrics Grid ──
-    metricsGrid: {
-        flexDirection: 'row', alignItems: 'center',
-        borderTopWidth: 1, borderTopColor: colors.divider, paddingTop: 12,
-    },
-    metricItem: { flex: 1, alignItems: 'center' },
-    metricLabel: { fontSize: 11, fontWeight: '600', color: colors.textMuted, letterSpacing: -0.2 },
-    metricLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
-    metricValue: { fontSize: 17, fontWeight: '800', letterSpacing: -0.5 },
-    metricDividerV: { width: 1, height: 32, backgroundColor: colors.divider },
-
-    // ── Group Sections ──
-    groupSection: { marginTop: 14 },
-    groupHeader: {
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        borderLeftWidth: 3, paddingLeft: 10, marginBottom: 10,
-    },
-    groupTitle: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.2 },
-    groupTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-    groupSubtitle: { fontSize: 13, fontWeight: '600', color: colors.textSecondary },
-
-    // ── Fixed Project Card ──
-    fixedProjectCard: {
-        flexDirection: 'row', ...withContinuousRadius(RADIUS.md), marginBottom: 8, borderWidth: 1,
-        overflow: 'hidden', backgroundColor: colors.surfaceContainer,
-        borderColor: colors.outlineVariant, ...SHADOWS.sm,
-    },
-    fixedProjectStrip: { width: 4 },
-    fixedProjectContent: {
-        flex: 1, paddingVertical: 14, paddingHorizontal: 14,
-        flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    },
-    fixedProjectName: { fontSize: 15, fontWeight: '700', color: colors.textPrimary, letterSpacing: -0.3 },
-    fixedProjectAmount: { fontSize: 16, fontWeight: '800', letterSpacing: -0.3 },
-
-    // ── Sort Chips ──
-    sortContainer: { marginHorizontal: -16, marginBottom: 8 },
-
-    // ── Header Add Button ──
-    headerAddBtn: {
-        width: 40,
-        height: 40,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: colors.surfaceContainer,
-        borderWidth: 1,
-        borderColor: colors.outlineVariant,
-        ...withContinuousRadius(20),
-        ...Platform.select({
-            android: { elevation: 1 },
-            default: {},
-        }),
-    },
-    headerAddBtnPressed: {
-        opacity: 0.8,
-        transform: [{ scale: 0.96 }],
-    },
-
-    // ── Settings Quick Menu ──
-    menuOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.4)', justifyContent: 'flex-end' },
-    menuCard: {
-        backgroundColor: colors.surfaceContainer, borderTopLeftRadius: 24, borderTopRightRadius: 24,
-        paddingTop: 12, paddingBottom: 40, paddingHorizontal: 24,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: colors.outlineVariant,
-        borderBottomWidth: 0,
-    },
-    menuHandle: {
-        width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border,
-        alignSelf: 'center', marginBottom: 16,
-    },
-    menuTitle: {
-        fontSize: 18, fontWeight: '700', color: colors.textPrimary,
-        marginBottom: 20, letterSpacing: -0.3,
-    },
-    menuOption: {
-        flexDirection: 'row', alignItems: 'center',
-        paddingVertical: 14, paddingHorizontal: 8, borderRadius: 14,
-    },
-    menuOptionTextWrap: { flex: 1 },
-    menuIconWrap: {
-        width: 40, height: 40, borderRadius: 12,
-        alignItems: 'center', justifyContent: 'center', marginRight: 14,
-    },
-    menuOptionTitle: { fontSize: 16, fontWeight: '600', color: colors.textPrimary, marginBottom: 3 },
-    menuOptionDesc: { fontSize: 13, color: colors.textMuted, lineHeight: 17 },
-    menuDivider: { height: 1, backgroundColor: colors.divider, marginVertical: 4, marginHorizontal: 8 },
-
-    healthSection: { marginTop: 24, marginBottom: 8 },
-    healthAlertList: { gap: 10 },
-    healthAlertCount: { fontSize: 12, fontWeight: '800', letterSpacing: 0.2 },
-
 });
