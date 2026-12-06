@@ -206,8 +206,10 @@ cd android && ./gradlew assembleRelease
 
 - **完整快照同步**：每次以整份 AndroMoney CSV 為真相（依 `uid`／`Id` 新增／更新／刪除）
 - 缺 UID 或重複 UID 會中止同步；本機對帳狀態（`isReconciled`）永遠保留
+- 相同 CSV 再同步為 0 變動，**略過** ledger 重建與 SQLite 全表重寫
 - 同步後顯示報告：SYSTEM 不納入財務分析、商家抽取來源、未對應帳戶、未支援匯率幣別、差分統計
 - 本機驗證：將匯出檔放在 **本機** `data/AndroMoney.csv`（已 gitignore，勿提交），執行 `npm run test:csv`
+- 合成效能：CI 跑 1K／10K（`syntheticPerformance`）；重度 `RUN_PERF_BENCHMARK=1 npm run benchmark:data`
 
 ### 匯出（回 AndroMoney App）
 

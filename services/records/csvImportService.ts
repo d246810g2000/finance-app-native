@@ -376,6 +376,11 @@ export function validateSnapshotRecords(incoming: RawRecord[]): void {
  * - 同 UID、內容相同 → unchanged
  * - 本機有、CSV 無 → 刪除
  */
+/** 是否需要 bump ledger／寫入 SQLite（相同快照應為 false） */
+export function hasSnapshotLedgerChanges(result: UpsertResult): boolean {
+  return result.added > 0 || result.updated > 0 || result.removed > 0;
+}
+
 export function syncSnapshotByUid(
   existing: RawRecord[],
   incoming: RawRecord[],

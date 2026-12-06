@@ -34,7 +34,15 @@ import {
   loadCreditCardSettings,
   saveCreditCardSettings as saveCreditCardSettingsService,
 } from '../services/reconciliation/creditCardSettingsService';
-import { syncSnapshotByUid, type UpsertResult } from '../services/records/csvImportService';
+import {
+  loadProjectPrefs,
+  saveGlobalExcludeTravel as saveGlobalExcludeTravelService,
+} from '../services/project/projectPrefsService';
+import {
+  syncSnapshotByUid,
+  hasSnapshotLedgerChanges,
+  type UpsertResult,
+} from '../services/records/csvImportService';
 import { transformRecordsForExport } from '../services/records/recordTransform';
 import { createPersistenceQueue } from '../services/persistence/persistenceQueue';
 import { createFileSystemRecordsRepository } from '../services/persistence/recordsRepository';
@@ -211,12 +219,14 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       loadBudgetConfig(),
       loadBudgets(),
       loadCreditCardSettings(),
-    ]).then(([mappings, exclusions, config, rules, cards]) => {
+      loadProjectPrefs(),
+    ]).then(([mappings, exclusions, config, rules, cards, projectPrefs]) => {
       setCustomMappings(mappings);
       setExcludedAccounts(exclusions);
       setBudgetConfig(config);
       setBudgets(rules);
       setCreditCardSettings(cards);
+      setGlobalExcludeTravel(projectPrefs.globalExcludeTravel);
     });
   }, []);
 
@@ -287,6 +297,11 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
 
   const setGlobalExcludeTravelStable = useCallback((value: boolean) => {
     setGlobalExcludeTravel(value);
+    saveGlobalExcludeTravelService(value).catch((error) => {
+      console.error('Failed to save globalExcludeTravel', error);
+      showPersistenceIssueAlert('無法儲存「排除旅遊」設定。');
+      setPersistenceError('無法儲存「排除旅遊」設定。');
+    });
   }, []);
 
   const personalAccounts = useMemo(() => {
@@ -395,6 +410,10 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
     (incoming: RawRecord[]): UpsertResult => {
       // 計算與 enqueue 不進 setState updater，避免 Strict Mode 雙呼叫造成重複寫入。
       const result = syncSnapshotByUid(recordsRef.current, incoming);
+      // 相同快照：不 bump ledgerEpoch、不整表重寫 SQLite
+      if (!hasSnapshotLedgerChanges(result)) {
+        return result;
+      }
       commitLedger(result.records);
       enqueueSave(result.records, true);
       return result;

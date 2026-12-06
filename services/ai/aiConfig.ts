@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { readStoredJson, writeStoredJson } from '../persistence/jsonFileStore';
 
 /** Groq 的 OpenAI 相容端點。金鑰為 gsk_ 開頭（不是 xAI Grok）。 */
@@ -51,8 +53,15 @@ export interface AiConfig extends AiSettings {
 }
 
 const AI_CONFIG_FILE = 'ai_config.json';
+/** SecureStore 金鑰；勿把真正 secret 放進 EXPO_PUBLIC_*（會打進 bundle）。 */
+const API_KEY_SECURE_ID = 'finance_groq_api_key';
 
-/** EXPO_PUBLIC_* 會在打包時內嵌；未設定時為空字串。 */
+type StoredAiFile = {
+    apiKey?: string;
+    model?: string;
+};
+
+/** EXPO_PUBLIC_* 會在打包時內嵌；僅供本機開發 fallback，發佈勿放真實金鑰。 */
 // 必須用靜態成員存取，Expo／Metro 才能把值內嵌進 bundle。
 const ENV_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? '';
 const ENV_MODEL = process.env.EXPO_PUBLIC_GROQ_MODEL ?? '';
@@ -63,6 +72,34 @@ export function readEnvApiKey(): string {
 
 export function readEnvModel(): string {
     return String(ENV_MODEL).trim();
+}
+
+function canUseSecureStore(): boolean {
+    return Platform.OS === 'ios' || Platform.OS === 'android';
+}
+
+async function readSecureApiKey(): Promise<string> {
+    if (!canUseSecureStore()) return '';
+    try {
+        return (await SecureStore.getItemAsync(API_KEY_SECURE_ID))?.trim() ?? '';
+    } catch {
+        return '';
+    }
+}
+
+async function writeSecureApiKey(apiKey: string): Promise<void> {
+    if (!canUseSecureStore()) return;
+    const trimmed = apiKey.trim();
+    try {
+        if (!trimmed) {
+            await SecureStore.deleteItemAsync(API_KEY_SECURE_ID);
+            return;
+        }
+        await SecureStore.setItemAsync(API_KEY_SECURE_ID, trimmed);
+    } catch (error) {
+        console.error('Failed to persist AI API key in SecureStore', error);
+        throw error;
+    }
 }
 
 /** 已存設定優先，其次環境變數；都沒有時 source=missing。 */
@@ -80,22 +117,53 @@ export function resolveAiConfig(saved?: Partial<AiSettings> | null): AiConfig {
     };
 }
 
-/** 讀取本機設定；壞檔不應讓助手整個打不開。 */
+/** 讀取本機設定；壞檔不應讓助手整個打不開。原生平台金鑰走 SecureStore。 */
 export async function loadAiConfig(): Promise<AiConfig> {
-    let saved: Partial<AiSettings> | undefined;
+    let savedFile: StoredAiFile | undefined;
     try {
-        saved = await readStoredJson<Partial<AiSettings>>(AI_CONFIG_FILE);
+        savedFile = await readStoredJson<StoredAiFile>(AI_CONFIG_FILE);
     } catch {
-        saved = undefined;
+        savedFile = undefined;
     }
-    return resolveAiConfig(saved);
+
+    let secureKey = await readSecureApiKey();
+    const legacyKey = String(savedFile?.apiKey ?? '').trim();
+
+    // 舊版把金鑰寫在 json：遷移到 SecureStore 後清掉檔內金鑰
+    if (!secureKey && legacyKey && canUseSecureStore()) {
+        try {
+            await writeSecureApiKey(legacyKey);
+            secureKey = legacyKey;
+            await writeStoredJson(AI_CONFIG_FILE, {
+                model: String(savedFile?.model ?? '').trim() || DEFAULT_AI_MODEL,
+            });
+        } catch {
+            // 遷移失敗仍可用 legacyKey 當次 session
+            secureKey = legacyKey;
+        }
+    }
+
+    const apiKeyForResolve = secureKey || legacyKey;
+    return resolveAiConfig({
+        apiKey: apiKeyForResolve,
+        model: savedFile?.model,
+    });
 }
 
-/** 只存金鑰與模型。金鑰不會寫進 repo，且只在裝置本機。 */
+/** 模型寫入 json；金鑰寫入 SecureStore（Web 仍寫入 json，僅本機開發）。 */
 export async function saveAiSettings(settings: AiSettings): Promise<void> {
+    const model = settings.model.trim() || DEFAULT_AI_MODEL;
+    const apiKey = settings.apiKey.trim();
+
+    if (canUseSecureStore()) {
+        await writeSecureApiKey(apiKey);
+        await writeStoredJson(AI_CONFIG_FILE, { model });
+        return;
+    }
+
     await writeStoredJson(AI_CONFIG_FILE, {
-        apiKey: settings.apiKey.trim(),
-        model: settings.model.trim() || DEFAULT_AI_MODEL,
+        apiKey,
+        model,
     });
 }
 

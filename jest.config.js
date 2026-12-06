@@ -13,6 +13,7 @@ module.exports = {
   moduleNameMapper: {
     '^expo-file-system/legacy$': '<rootDir>/__mocks__/expo-file-system.js',
     '^expo-sharing$': '<rootDir>/__mocks__/expo-sharing.js',
+    '^expo-secure-store$': '<rootDir>/__mocks__/expo-secure-store.js',
     '^react-native$': 'react-native-web',
   },
 };

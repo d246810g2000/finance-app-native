@@ -5,10 +5,45 @@ import {
   getAiModelOption,
   maskApiKey,
   resolveAiConfig,
+  loadAiConfig,
+  saveAiSettings,
 } from './aiConfig';
+
+jest.mock('expo-secure-store', () => {
+  const mem = new Map<string, string>();
+  return {
+    getItemAsync: jest.fn(async (key: string) => mem.get(key) ?? null),
+    setItemAsync: jest.fn(async (key: string, value: string) => {
+      mem.set(key, value);
+    }),
+    deleteItemAsync: jest.fn(async (key: string) => {
+      mem.delete(key);
+    }),
+    __reset: () => mem.clear(),
+  };
+});
+
+jest.mock('../persistence/jsonFileStore', () => {
+  let store: Record<string, unknown> = {};
+  return {
+    readStoredJson: jest.fn(async (file: string) => store[file]),
+    writeStoredJson: jest.fn(async (file: string, value: unknown) => {
+      store[file] = value;
+    }),
+    __reset: () => {
+      store = {};
+    },
+  };
+});
+
+jest.mock('react-native', () => ({
+  Platform: { OS: 'ios' },
+}));
 
 const ENV_KEY = 'EXPO_PUBLIC_GROQ_API_KEY';
 const ENV_MODEL = 'EXPO_PUBLIC_GROQ_MODEL';
+const secureMock = jest.requireMock('expo-secure-store') as { __reset: () => void };
+const jsonMock = jest.requireMock('../persistence/jsonFileStore') as { __reset: () => void };
 
 describe('aiConfig', () => {
   let savedKey: string | undefined;
@@ -19,6 +54,8 @@ describe('aiConfig', () => {
     savedModel = process.env[ENV_MODEL];
     delete process.env[ENV_KEY];
     delete process.env[ENV_MODEL];
+    secureMock.__reset();
+    jsonMock.__reset();
   });
 
   afterEach(() => {
@@ -82,5 +119,28 @@ describe('aiConfig', () => {
     expect(maskApiKey('gsk_ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'))
       .toBe('gsk_ABC…7890');
     expect(maskApiKey('short')).toBe('sho…');
+  });
+
+  it('stores API key in SecureStore and model in json', async () => {
+    await saveAiSettings({ apiKey: 'gsk_secure_test', model: 'openai/gpt-oss-20b' });
+    const loaded = await loadAiConfig();
+    expect(loaded.apiKey).toBe('gsk_secure_test');
+    expect(loaded.model).toBe('openai/gpt-oss-20b');
+    expect(loaded.source).toBe('saved');
+    const file = await jsonMock.readStoredJson('ai_config.json');
+    expect(file).toEqual({ model: 'openai/gpt-oss-20b' });
+  });
+
+  it('migrates legacy json apiKey into SecureStore', async () => {
+    await jsonMock.writeStoredJson('ai_config.json', {
+      apiKey: 'gsk_legacy',
+      model: 'openai/gpt-oss-20b',
+    });
+    const loaded = await loadAiConfig();
+    expect(loaded.apiKey).toBe('gsk_legacy');
+    const again = await loadAiConfig();
+    expect(again.apiKey).toBe('gsk_legacy');
+    const file = await jsonMock.readStoredJson('ai_config.json');
+    expect((file as { apiKey?: string }).apiKey).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@ import {
   parseCsvData,
   syncSnapshotByUid,
   validateSnapshotRecords,
+  hasSnapshotLedgerChanges,
   SnapshotSyncError,
 } from './csvImportService';
 import type { RawRecord } from '../../types';
@@ -53,7 +54,16 @@ describe('Full Snapshot Sync', () => {
     ];
     const result = syncSnapshotByUid(existing, incoming);
     expect(result).toMatchObject({ added: 0, updated: 0, unchanged: 2, removed: 0 });
+    expect(hasSnapshotLedgerChanges(result)).toBe(false);
     expect(result.records.find((r) => r.id === 'a')?.isReconciled).toBe(true);
+  });
+
+  it('hasSnapshotLedgerChanges is true when rows differ', () => {
+    const result = syncSnapshotByUid(
+      [row({ id: 'a' })],
+      [row({ id: 'a', '金額': '9' })],
+    );
+    expect(hasSnapshotLedgerChanges(result)).toBe(true);
   });
 
   it('adds new uid from CSV', () => {
