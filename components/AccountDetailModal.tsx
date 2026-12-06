@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColors, RADIUS } from '../theme';
 import { useAppTheme } from '../context/ThemeContext';
 import ModalBackdrop from './ui/ModalBackdrop';
+import SheetHandle from './ui/SheetHandle';
 import SegmentedControl from './ui/SegmentedControl';
 import { useBottomSheetSwipe } from './ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from './ui/BottomSheetGestureWrapper';
@@ -304,7 +305,7 @@ export default function AccountDetailModal({
                     style={[styles.container, { paddingBottom: insets.bottom + 16 }]}
                     header={(
                         <>
-                            <View style={styles.handleBar} />
+                            <SheetHandle />
                             <View style={styles.header}>
                                 <View style={styles.headerTop}>
                                     <Ionicons name="card" size={28} color={colors.primary} style={{ marginRight: 12 }} />
@@ -530,7 +531,7 @@ export default function AccountDetailModal({
 const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppTheme>['typography']) => StyleSheet.create({
     dismissArea: { flex: 1, width: '100%' },
     container: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, height: '90%', overflow: 'hidden' },
-    handleBar: { width: 32, height: 4, backgroundColor: colors.outline, borderRadius: RADIUS.full, alignSelf: 'center', marginTop: 12, marginBottom: 8 },
+
     header: { paddingHorizontal: 20, paddingVertical: 16, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.outlineVariant, backgroundColor: colors.surfaceContainer, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet },
     headerTop: { flexDirection: 'row', alignItems: 'center', marginBottom: 16, gap: 12 },
     title: { ...typography.h3, letterSpacing: -0.3, flex: 1 },

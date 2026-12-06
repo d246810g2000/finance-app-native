@@ -177,15 +177,7 @@ export const createDashboardStyles = (colors: AppColors) => StyleSheet.create({
         borderColor: colors.outlineVariant,
         borderBottomWidth: 0,
     },
-    modalHandleBar: {
-        width: 40,
-        height: 5,
-        backgroundColor: colors.border,
-        borderRadius: 3,
-        alignSelf: 'center',
-        marginTop: 12,
-        marginBottom: 8,
-    },
+
     modalScrollContent: { padding: 16, paddingBottom: 40 },
     projectionCard: {
         backgroundColor: colors.primaryContainer,

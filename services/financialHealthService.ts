@@ -7,7 +7,7 @@ import { RawRecord, BudgetRule, BudgetGlobalConfig, TransformedRecord } from '..
 import { transformRecordsForExport } from './financeService';
 import { countExpenses } from './monthExpenseLedger';
 import { calculateBudgetStatus, getProjectGroup, includedCategorySpend } from './budgetService';
-import { parseFormattedDate } from '../utils/dateUtils';
+import { formatYmdDate, parseFormattedDate } from '../utils/dateUtils';
 import {
   accumulateCashFlowSplit,
   classifyCashFlowBucket,
@@ -1447,10 +1447,6 @@ export function evaluateHealthRules(
 
 // ─── Phase 5: Recurring / upcoming ───
 
-function formatYmd(d: Date): string {
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
-}
-
 export function detectRecurringCharges(records: RawRecord[], scope?: HealthScopeOptions): RecurringCharge[] {
   const rows = getIncomeExpenseRows(records, scope).filter(isExpense);
   return detectRecurringChargesFromRows(records, rows);
@@ -1520,10 +1516,10 @@ export function computeBehaviorStats(
 
     const merchant = (r['商家'] || r['名稱'] || '未命名').trim() || '未命名';
     if (!largestTxn || amt > largestTxn.amount) {
-      largestTxn = { amount: roundMoney(amt), merchant, date: formatYmd(d) };
+      largestTxn = { amount: roundMoney(amt), merchant, date: formatYmdDate(d) };
     }
 
-    const key = formatYmd(d);
+    const key = formatYmdDate(d);
     byDay[key] = (byDay[key] || 0) + amt;
   }
 

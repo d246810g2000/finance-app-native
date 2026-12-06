@@ -6,6 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppColors, RADIUS } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
+import SheetHandle from '../ui/SheetHandle';
 import SegmentedControl from '../ui/SegmentedControl';
 import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
@@ -21,6 +22,11 @@ interface AccountMappingModalProps {
 }
 
 const CATEGORIES: ('現金' | '銀行' | '信用卡' | '儲值卡' | '證券戶' | '其他')[] = ['現金', '銀行', '信用卡', '儲值卡', '證券戶', '其他'];
+
+const ACCOUNT_TYPE_OPTIONS: { value: 'personal' | 'shared'; label: string }[] = [
+    { value: 'personal', label: '個人' },
+    { value: 'shared', label: '共用' },
+];
 
 export default function AccountMappingModal({ visible, onClose, unmappedAccounts, onSave, existingMappings }: AccountMappingModalProps) {
     const { colors, typography } = useAppTheme();
@@ -86,7 +92,7 @@ export default function AccountMappingModal({ visible, onClose, unmappedAccounts
                     style={[styles.modalContent, { paddingBottom: insets.bottom + 8 }]}
                     header={(
                         <>
-                            <View style={styles.dragHandle} />
+                            <SheetHandle />
 
                             <View style={styles.header}>
                         <View style={{ flex: 1 }}>
@@ -139,10 +145,7 @@ export default function AccountMappingModal({ visible, onClose, unmappedAccounts
                                         <View style={styles.selectorRow}>
                                             <Text style={styles.label}>帳戶歸屬</Text>
                                             <SegmentedControl
-                                                options={[
-                                                    { value: 'personal', label: '個人' },
-                                                    { value: 'shared', label: '共用' },
-                                                ]}
+                                                options={ACCOUNT_TYPE_OPTIONS}
                                                 value={mapping.type}
                                                 onChange={(v) => handleUpdateMapping(account, 'type', v)}
                                             />
@@ -192,15 +195,7 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
         height: '75%',
         overflow: 'hidden',
     },
-    dragHandle: {
-        width: 32,
-        height: 4,
-        backgroundColor: colors.outline,
-        borderRadius: RADIUS.full,
-        alignSelf: 'center',
-        marginTop: 12,
-        marginBottom: 8,
-    },
+
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',

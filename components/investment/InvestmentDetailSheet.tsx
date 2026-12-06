@@ -16,6 +16,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { formatDecimal } from '../../utils/format';
 import ModalBackdrop from '../ui/ModalBackdrop';
 import SheetHeader from '../ui/SheetHeader';
+import SheetHandle from '../ui/SheetHandle';
 import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
 import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
 import PositionDetailPanel from './PositionDetailPanel';
@@ -202,7 +203,7 @@ export default function InvestmentDetailSheet({
           style={[styles.container, { paddingBottom: insets.bottom + 16, maxHeight: '85%' }]}
           header={(
             <>
-              <View style={styles.handleBar} />
+              <SheetHandle />
               <SheetHeader title={content.title} subtitle={subtitle} onClose={onClose} />
             </>
           )}
@@ -256,15 +257,7 @@ const createStyles = (
     borderTopRightRadius: RADIUS.lg,
     overflow: 'hidden',
   },
-  handleBar: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    marginTop: 8,
-    marginBottom: 4,
-    backgroundColor: colors.outlineVariant,
-    ...withContinuousRadius(RADIUS.full),
-  },
+
   listWrap: { flex: 1, minHeight: 200 },
   listContent: { paddingHorizontal: 16, paddingBottom: 12 },
   positionScroll: { flex: 1 },

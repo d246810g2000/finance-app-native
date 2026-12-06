@@ -28,6 +28,7 @@ import {
 import { CreditCardSettings } from '../../types';
 import ModalBackdrop from '../ui/ModalBackdrop';
 import SheetHeader from '../ui/SheetHeader';
+import SheetHandle from '../ui/SheetHandle';
 import CreditCardSettingsSheet from './CreditCardSettingsSheet';
 
 interface CreditCardManagementModalProps {
@@ -107,7 +108,7 @@ function StatementGroupEditor({
           accessibilityLabel="關閉"
         />
         <View style={[styles.editorSheet, { paddingBottom: insets.bottom + 16 }]}>
-          <View style={styles.handleBar} />
+          <SheetHandle />
           <SheetHeader
             title={initialName ? '編輯帳單群組' : '新增帳單群組'}
             onClose={onClose}
@@ -296,7 +297,7 @@ export default function CreditCardManagementModal({
       <ModalBackdrop colors={colors}>
         <Pressable style={styles.dismissArea} onPress={onClose} />
         <View style={[styles.container, { paddingBottom: insets.bottom + 8 }]}>
-          <View style={styles.handleBar} />
+          <SheetHandle />
           <SheetHeader
             title="信用卡對帳設定"
             onClose={onClose}
@@ -529,15 +530,7 @@ const createStyles = (
     borderColor: colors.outlineVariant,
     borderBottomWidth: 0,
   },
-  handleBar: {
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginTop: 10,
-    marginBottom: 4,
-  },
+
   transparentHeader: { backgroundColor: 'transparent' },
   scroll: { flex: 1 },
   scrollContent: { paddingHorizontal: 16, paddingTop: 10, paddingBottom: 28 },

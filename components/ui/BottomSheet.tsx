@@ -3,9 +3,10 @@ import { View, StyleSheet, ViewStyle, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
+import SheetHandle, { SHEET_HANDLE_HEIGHT } from './SheetHandle';
 
-/** handle 列高度：marginTop 12 + bar 4 + marginBottom 8 */
-export const BOTTOM_SHEET_HANDLE_HEIGHT = 24;
+/** @deprecated 改用 SHEET_HANDLE_HEIGHT；保留別名以免既有 import 斷掉。 */
+export const BOTTOM_SHEET_HANDLE_HEIGHT = SHEET_HANDLE_HEIGHT;
 
 interface BottomSheetProps {
     children: React.ReactNode;
@@ -39,7 +40,7 @@ export default function BottomSheet({
                 style,
             ]}
         >
-            {showHandle && <View style={styles.handleBar} />}
+            {showHandle ? <SheetHandle /> : null}
             <View style={[styles.content, contentStyle]}>
                 {children}
             </View>
@@ -51,7 +52,7 @@ export function useBottomSheetScrollHeight(fixedHeaderHeight: number, maxRatio =
     const insets = useSafeAreaInsets();
     const { height: windowHeight } = useWindowDimensions();
     const sheetMax = windowHeight * maxRatio;
-    return sheetMax - BOTTOM_SHEET_HANDLE_HEIGHT - fixedHeaderHeight - insets.bottom - 16;
+    return sheetMax - SHEET_HANDLE_HEIGHT - fixedHeaderHeight - insets.bottom - 16;
 }
 
 const createStyles = (colors: AppColors) => StyleSheet.create({
@@ -64,15 +65,6 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
         borderTopLeftRadius: RADIUS.sheet,
         borderTopRightRadius: RADIUS.sheet,
         overflow: 'hidden',
-    },
-    handleBar: {
-        width: 32,
-        height: 4,
-        backgroundColor: colors.outline,
-        borderRadius: RADIUS.full,
-        alignSelf: 'center',
-        marginTop: 12,
-        marginBottom: 8,
     },
     content: {
         width: '100%',

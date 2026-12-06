@@ -7,6 +7,7 @@ import { AppColors, RADIUS } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
 import SheetHeader from '../ui/SheetHeader';
+import SheetHandle from '../ui/SheetHandle';
 import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
 import { useFinanceRecords } from '../../context/FinanceContext';
@@ -125,7 +126,7 @@ export default function SettingsModal({ visible, onClose }: SettingsModalProps) 
                     style={[styles.container, { paddingBottom: insets.bottom + 8 }]}
                     header={(
                         <>
-                            <View style={styles.handleBar} />
+                            <SheetHandle />
                             <SheetHeader title="外觀與通知" onClose={onClose} style={styles.headerOverride} />
                         </>
                     )}
@@ -189,15 +190,7 @@ const createStyles = (colors: AppColors) =>
             borderTopRightRadius: RADIUS.sheet,
             overflow: 'hidden',
         },
-        handleBar: {
-            width: 32,
-            height: 4,
-            backgroundColor: colors.outline,
-            borderRadius: RADIUS.full,
-            alignSelf: 'center',
-            marginTop: 12,
-            marginBottom: 4,
-        },
+
         headerOverride: {
             backgroundColor: 'transparent',
             borderBottomWidth: StyleSheet.hairlineWidth,

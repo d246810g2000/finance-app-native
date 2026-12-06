@@ -33,6 +33,14 @@ export function parseFormattedDate(dateStr: string): Date {
     return new Date(NaN);
 }
 
+/** Date → 'YYYY/MM/DD'（本地日期，供稽核與週期性扣款顯示） */
+export function formatYmdDate(date: Date): string {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}/${m}/${d}`;
+}
+
 /**
  * 將 'YYYY/M/D' 格式 zero-pad 成 'YYYY/MM/DD'，方便字串排序
  */

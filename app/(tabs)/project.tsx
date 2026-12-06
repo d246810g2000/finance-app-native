@@ -19,6 +19,7 @@ import { RangePageHeader } from '../../components/layout/PageDateHeader';
 import HeaderActionButton from '../../components/layout/HeaderActionButton';
 import DetailModalHost from '../../components/DetailModalHost';
 import EmptyState from '../../components/ui/EmptyState';
+import SheetHandle from '../../components/ui/SheetHandle';
 import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
@@ -397,7 +398,7 @@ export default function ProjectScreen() {
                     <Pressable style={StyleSheet.absoluteFill} onPress={() => setLifecycleModal(null)} />
                     {lifecycleModal ? (
                         <View style={styles.lifeSheet}>
-                            <View style={styles.lifeSheetHandle} />
+                            <SheetHandle />
                             <Text style={styles.lifeSheetTitle}>{lifecycleModal.name}</Text>
                             <Text style={styles.lifeSheetSub}>
                                 {lifecycleModal.firstDate} – {lifecycleModal.lastDate} ·{' '}
@@ -543,14 +544,7 @@ const createStyles = (colors: AppColors) =>
             paddingBottom: 28,
             maxHeight: '82%',
         },
-        lifeSheetHandle: {
-            alignSelf: 'center',
-            width: 32,
-            height: 4,
-            borderRadius: RADIUS.full,
-            backgroundColor: colors.outline,
-            marginBottom: 14,
-        },
+
         lifeSheetTitle: { fontSize: 20, fontWeight: '800', color: colors.onSurface },
         lifeSheetSub: { fontSize: 13, color: colors.textMuted, marginTop: 6 },
         lifeSheetAmount: { fontSize: 28, fontWeight: '800', color: colors.primary, marginTop: 12 },

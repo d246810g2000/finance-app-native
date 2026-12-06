@@ -40,3 +40,23 @@ export function formatQuotePrice(value?: number): string {
 export function pnlColor(value: number, colors: AppColors): string {
     return value >= 0 ? colors.red : colors.green;
 }
+
+export function formatSyncLabel(syncedAt: string | number): string {
+    const date = new Date(syncedAt);
+    if (Number.isNaN(date.getTime())) return '尚未同步';
+    const yy = String(date.getFullYear()).slice(-2);
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    const hh = String(date.getHours()).padStart(2, '0');
+    const min = String(date.getMinutes()).padStart(2, '0');
+    return `${yy}/${mm}/${dd} ${hh}:${min}`;
+}
+
+export function formatShortDateRange(start: Date, end: Date): string {
+    const fmt = (date: Date) => date.toLocaleDateString('zh-TW', {
+        year: '2-digit',
+        month: '2-digit',
+        day: '2-digit',
+    });
+    return `${fmt(start)} – ${fmt(end)}`;
+}

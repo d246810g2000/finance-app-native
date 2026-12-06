@@ -8,6 +8,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
+import SheetHandle from '../ui/SheetHandle';
 import BottomSheetGestureWrapper from '../ui/BottomSheetGestureWrapper';
 import { useBottomSheetSwipe } from '../ui/useBottomSheetSwipe';
 import { useFinance } from '../../context/FinanceContext';
@@ -329,7 +330,7 @@ export default function ReconciliationModal({
           style={[styles.container, { paddingBottom: insets.bottom }]}
           header={(
             <>
-              <View style={styles.handleBar} />
+              <SheetHandle />
               <View style={styles.header}>
                 <View style={styles.headerTop}>
                   <Ionicons
@@ -753,15 +754,7 @@ const createStyles = (
     borderColor: colors.outlineVariant,
     borderBottomWidth: 0,
   },
-  handleBar: {
-    width: 40,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: colors.border,
-    alignSelf: 'center',
-    marginTop: 12,
-    marginBottom: 4,
-  },
+
   header: {
     paddingHorizontal: 16,
     paddingBottom: 10,

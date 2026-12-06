@@ -14,6 +14,7 @@ import ModalBackdrop from './ui/ModalBackdrop';
 import SegmentedControl from './ui/SegmentedControl';
 import SortChips from './ui/SortChips';
 import SheetHeader from './ui/SheetHeader';
+import SheetHandle from './ui/SheetHandle';
 import { useBottomSheetSwipe } from './ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from './ui/BottomSheetGestureWrapper';
 import { TransformedRecord } from '../types';
@@ -275,7 +276,7 @@ export default function DetailModal({ visible, title, records, onClose, subtitle
                     style={[styles.container, { paddingBottom: insets.bottom + 16 }]}
                     header={(
                         <>
-                            <View style={styles.handleBar} />
+                            <SheetHandle />
                             <SheetHeader title={title} subtitle={headerSubtitle} onClose={onClose} />
                         </>
                     )}
@@ -362,7 +363,7 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
     blurOverlay: { flex: 1, justifyContent: 'flex-end' },
     dismissArea: { flex: 1, width: '100%' },
     container: { backgroundColor: colors.surfaceContainer, borderTopLeftRadius: RADIUS.sheet, borderTopRightRadius: RADIUS.sheet, height: '90%', overflow: 'hidden' },
-    handleBar: { width: 32, height: 4, backgroundColor: colors.outline, borderRadius: RADIUS.full, alignSelf: 'center', marginTop: 12, marginBottom: 8 },
+
     // Summary
     summaryRow: { flexDirection: 'row', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
     summaryItem: { flex: 1, padding: 14, ...withContinuousRadius(RADIUS.md), alignItems: 'center', borderWidth: StyleSheet.hairlineWidth, borderColor: colors.outlineVariant },

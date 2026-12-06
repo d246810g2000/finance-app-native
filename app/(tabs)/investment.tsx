@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatDate, formatMoney, formatPercent, pnlColor } from '../../utils/investmentFormat';
+import {
+  formatMoney,
+  formatShortDateRange,
+  formatSyncLabel,
+  pnlColor,
+} from '../../utils/investmentFormat';
 import { formatDecimal } from '../../utils/format';
 import {
   ActivityIndicator,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -19,10 +22,14 @@ import { useDateRange } from '../../hooks/useDateRange';
 import { useIdleReady } from '../../hooks/useIdleReady';
 import { useAppTheme } from '../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
-import { LinearGradient } from 'expo-linear-gradient';
 import { RangePageHeader } from '../../components/layout/PageDateHeader';
 import SectionHeader from '../../components/ui/SectionHeader';
-import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
+import { type AccountScope } from '../../components/ui/AccountScopeSegmented';
+import InvestmentOwnershipFilter from '../../components/investment/InvestmentOwnershipFilter';
+import InvestmentSummaryCard from '../../components/investment/InvestmentSummaryCard';
+import InvestmentDataStatusSection from '../../components/investment/InvestmentDataStatusSection';
+import InvestmentSyncErrorBanner from '../../components/investment/InvestmentSyncErrorBanner';
+import IssueCard, { IssuesAllClearCard } from '../../components/investment/IssueCard';
 import EmptyState from '../../components/ui/EmptyState';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import InvestmentDetailSheet, {
@@ -38,11 +45,7 @@ import StockTradesTable from '../../components/investment/StockTradesTable';
 import InvestmentTimelineSection from '../../components/investment/InvestmentTimelineSection';
 import InvestmentPnlSection from '../../components/investment/InvestmentPnlSection';
 import HuiQianSection from '../../components/investment/HuiQianSection';
-import {
-  StockNoteIssue,
-  StockNoteIssueReason,
-  roundStockPrincipal,
-} from '../../services/stockTradeService';
+import { roundStockPrincipal } from '../../services/stockTradeService';
 import {
   createDefaultInvestmentDateRange,
 } from '../../services/investmentFilters';
@@ -62,7 +65,6 @@ import {
 } from '../../viewModels/investmentViewModel';
 import type { InvestmentPnlRow } from '../../viewModels/investmentPnlViewModel';
 type DetailPanel = 'holdings' | 'realized' | 'trades' | 'issues';
-type InvestmentStyles = ReturnType<typeof createStyles>;
 
 const DETAIL_TITLES: Record<DetailPanel, string> = {
   holdings: '未實現持股',
@@ -70,93 +72,6 @@ const DETAIL_TITLES: Record<DetailPanel, string> = {
   trades: '交易紀錄',
   issues: '資料問題',
 };
-
-const REASON_LABELS: Record<StockNoteIssueReason, string> = {
-  missing_note: '缺整段備註',
-  missing_name: '缺股票名稱',
-  missing_buy_price: '缺買入價',
-  missing_sell_prices: '缺 成本->賣出價',
-  missing_shares: '缺股數',
-  missing_dividend_per_share: '缺每股股利',
-  unparsed_line: '備註格式無法解析',
-  amount_mismatch: '價格×股數與金額不一致',
-  corporate_action: '公司配股待確認',
-};
-
-const SIDE_LABELS: Record<string, string> = {
-  buy: '買入',
-  sell: '賣出',
-  dividend: '股息',
-  corporate_action: '配股',
-};
-
-function formatSyncLabel(syncedAt: string | number): string {
-  const date = new Date(syncedAt);
-  if (Number.isNaN(date.getTime())) return '尚未同步';
-  const yy = String(date.getFullYear()).slice(-2);
-  const mm = String(date.getMonth() + 1).padStart(2, '0');
-  const dd = String(date.getDate()).padStart(2, '0');
-  const hh = String(date.getHours()).padStart(2, '0');
-  const min = String(date.getMinutes()).padStart(2, '0');
-  return `${yy}/${mm}/${dd} ${hh}:${min}`;
-}
-
-function formatShortDateRange(start: Date, end: Date): string {
-  const fmt = (date: Date) => date.toLocaleDateString('zh-TW', {
-    year: '2-digit',
-    month: '2-digit',
-    day: '2-digit',
-  });
-  return `${fmt(start)} – ${fmt(end)}`;
-}
-
-function IssueCard({
-  issue,
-  styles,
-  colors,
-}: {
-  issue: StockNoteIssue;
-  styles: InvestmentStyles;
-  colors: AppColors;
-}) {
-  return (
-    <View style={styles.issueCard}>
-      <View style={styles.issueHeader}>
-        <View style={[
-          styles.sideBadge,
-          issue.side === 'sell'
-            ? styles.sellBadge
-            : issue.side === 'dividend'
-              ? styles.dividendBadge
-              : styles.buyBadge,
-        ]}>
-          <Text style={styles.sideBadgeText}>{SIDE_LABELS[issue.side] || '待確認'}</Text>
-        </View>
-        <Text style={styles.issueDate}>{formatDate(issue.date)}</Text>
-        <Text style={styles.issueAmount}>{formatMoney(issue.amount)}</Text>
-      </View>
-
-      <Text style={styles.issueAccount} numberOfLines={1}>{issue.account}</Text>
-      <View style={styles.reasonWrap}>
-        {issue.reasons.map(reason => (
-          <View
-            key={reason}
-            style={[styles.reasonBadge, { backgroundColor: colors.redLight }]}
-          >
-            <Text style={[styles.reasonText, { color: colors.red }]}>{REASON_LABELS[reason]}</Text>
-          </View>
-        ))}
-      </View>
-
-      <Text style={styles.issueNote} numberOfLines={4}>
-        {issue.note || '目前備註：(空)'}
-      </Text>
-      <View style={[styles.exampleBox, { borderColor: colors.outlineVariant }]}>
-        <Text style={styles.exampleText}>建議格式：{issue.expectedFormat}</Text>
-      </View>
-    </View>
-  );
-}
 
 export default function InvestmentScreen() {
   const { colors } = useAppTheme();
@@ -292,6 +207,21 @@ export default function InvestmentScreen() {
   );
 
   const openDetail = useCallback((panel: DetailPanel) => setDetailPanel(panel), []);
+  const openHoldingsDetail = useCallback(() => openDetail('holdings'), [openDetail]);
+  const openRealizedDetail = useCallback(() => openDetail('realized'), [openDetail]);
+  const openTradesDetail = useCallback(() => openDetail('trades'), [openDetail]);
+  const openIssuesDetail = useCallback(() => openDetail('issues'), [openDetail]);
+  const clearAccountFilter = useCallback(() => setAccountFilter(null), []);
+  const handleForcePriceSync = useCallback(() => {
+    void loadPrices(true);
+  }, [loadPrices]);
+  const openMissingPricesSheet = useCallback(() => {
+    openSheet({
+      kind: 'missingPrices',
+      title: '缺收盤價持股',
+      items: insights.missingPrices,
+    });
+  }, [insights.missingPrices, openSheet]);
   const closeDetail = useCallback(() => {
     setSelectedHolding(null);
     setDetailPanel(null);
@@ -320,50 +250,6 @@ export default function InvestmentScreen() {
     ? (periodRealizedPnl / periodRealizedCost) * 100
     : undefined;
 
-  const ownershipFilter = (
-    <View style={styles.filterSection}>
-      <View style={styles.filterCopy}>
-        <Text style={styles.controlLabel}>帳戶範圍</Text>
-        <Text style={styles.syncLabel}>更新 {lastSyncLabel}</Text>
-      </View>
-      <View style={styles.filterControls}>
-        {hasStockData ? (
-          <Pressable
-            onPress={() => loadPrices(true)}
-            disabled={syncing}
-            style={({ pressed }) => [styles.syncIconButton, pressed && styles.syncIconButtonPressed]}
-            accessibilityRole="button"
-            accessibilityLabel="同步股票收盤價"
-          >
-            {syncing ? (
-              <ActivityIndicator size="small" color={colors.primary} />
-            ) : (
-              <Ionicons name="refresh" size={18} color={colors.primary} />
-            )}
-          </Pressable>
-        ) : null}
-        <AccountScopeSegmented
-          value={ownership}
-          onChange={setOwnership}
-        />
-      </View>
-      {accountFilter ? (
-        <View style={styles.accountFilterBanner}>
-          <Ionicons name="wallet-outline" size={15} color={colors.primary} />
-          <Text style={styles.accountFilterText} numberOfLines={1}>帳戶：{accountFilter}</Text>
-          <Pressable
-            onPress={() => setAccountFilter(null)}
-            style={styles.accountFilterClear}
-            accessibilityRole="button"
-            accessibilityLabel="清除帳戶篩選"
-          >
-            <Ionicons name="close-circle" size={18} color={colors.primary} />
-          </Pressable>
-        </View>
-      ) : null}
-    </View>
-  );
-
   const scrollContentStyle = useMemo(
     () => [styles.scrollContent, { paddingBottom: Math.max(72, insets.bottom + 88) }],
     [insets.bottom, styles.scrollContent],
@@ -373,146 +259,19 @@ export default function InvestmentScreen() {
     [insets.bottom, styles.drillScrollContent],
   );
 
-  const summaryCard = (
-    <View style={styles.summaryCard}>
-      <LinearGradient
-        colors={colors.accentGradientShape as [string, string]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 0 }}
-        style={styles.summaryCardAccent}
-      />
-      <Text style={styles.summaryHeadlineLabel}>總市值</Text>
-      <Text
-        style={styles.summaryHeadlineValue}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        minimumFontScale={0.78}
-        selectable
-      >
-        {formatMoney(insights.totalMarketValue)}
-      </Text>
-      <View style={styles.segBarContainer}>
-        <View style={styles.segBarTrack}>
-          {summarySplits.map(split => (
-            <View
-              key={split.id}
-              style={[styles.segBarFill, {
-                width: `${split.weight}%`,
-                backgroundColor: split.id === 'profit'
-                  ? colors.red
-                  : split.id === 'loss'
-                    ? colors.green
-                    : colors.divider,
-              }]}
-            />
-          ))}
-        </View>
-        <View style={styles.segLegendRow}>
-          {summarySplits.map(split => (
-            <View key={split.id} style={styles.segLegendItem}>
-              <View
-                style={[styles.segLegendDot, {
-                  backgroundColor: split.id === 'profit'
-                    ? colors.red
-                    : split.id === 'loss'
-                      ? colors.green
-                      : colors.divider,
-                }]}
-              />
-              <Text style={styles.segLegendText}>
-                {split.label} {formatPercent(split.weight)}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      <View style={styles.metricsGrid}>
-        <View style={styles.metricsRow}>
-          <View style={styles.metricItem}>
-            <View style={styles.metricHit} accessibilityLabel={`今日損益 ${formatMoney(insights.dayPnl, true)}，${insights.dayAdvances} 漲 ${insights.dayDeclines} 跌`}>
-              <View style={styles.metricLabelRow}>
-                <Ionicons name="pulse-outline" size={12} color={colors.blue} />
-                <Text style={styles.metricLabel}>今日</Text>
-              </View>
-              <Text style={[styles.metricValue, { color: pnlColor(insights.dayPnl, colors) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
-                {formatMoney(insights.dayPnl, true)}
-              </Text>
-              <Text style={[styles.metricSubValue, { color: pnlColor(insights.dayPnl, colors) }]} numberOfLines={1}>
-                {formatPercent(insights.dayPnlPercent, true)}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.metricDividerV} />
-          <View style={styles.metricItem}>
-            <Pressable
-              onPress={() => openDetail('holdings')}
-              style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`未實現損益 ${formatMoney(pnl.summary.unrealizedPnl, true)}，報酬率 ${formatPercent(pnl.summary.unrealizedPnlPercent, true)}，${pnl.summary.profitCount} 獲利 ${pnl.summary.lossCount} 虧損，查看持股`}
-            >
-              <View style={styles.metricLabelRow}>
-                <Ionicons name="trending-up-outline" size={12} color={colors.primary} />
-                <Text style={styles.metricLabel}>未實現</Text>
-              </View>
-              <Text style={[styles.metricValue, { color: pnlColor(pnl.summary.unrealizedPnl, colors) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
-                {formatMoney(pnl.summary.unrealizedPnl, true)}
-              </Text>
-              <Text style={[styles.metricSubValue, { color: pnlColor(pnl.summary.unrealizedPnlPercent, colors) }]} numberOfLines={1}>
-                {formatPercent(pnl.summary.unrealizedPnlPercent, true)}
-              </Text>
-            </Pressable>
-          </View>
-          <View style={styles.metricDividerV} />
-          <View style={styles.metricItem}>
-            <Pressable
-              onPress={() => openDetail('realized')}
-              style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`區間已實現 ${formatMoney(periodRealizedPnl, true)}，報酬率 ${periodRealizedPercent === undefined ? '無法評價' : formatPercent(periodRealizedPercent, true)}，${rangeRealizedTrades.length} 筆`}
-            >
-              <View style={styles.metricLabelRow}>
-                <Ionicons name="checkmark-done-outline" size={12} color={colors.primary} />
-                <Text style={styles.metricLabel}>已實現</Text>
-              </View>
-              <Text style={[styles.metricValue, { color: pnlColor(periodRealizedPnl, colors) }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
-                {formatMoney(periodRealizedPnl, true)}
-              </Text>
-              <Text style={[styles.metricSubValue, {
-                color: periodRealizedPercent === undefined
-                  ? colors.textMuted
-                  : pnlColor(periodRealizedPercent, colors),
-              }]} numberOfLines={1}>
-                {periodRealizedPercent === undefined ? '—' : formatPercent(periodRealizedPercent, true)}
-              </Text>
-            </Pressable>
-          </View>
-          <View style={styles.metricDividerV} />
-          <View style={[styles.metricItem, styles.metricItemTrade]}>
-            <Pressable
-              onPress={() => openDetail('trades')}
-              style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
-              accessibilityRole="button"
-              accessibilityLabel={`區間交易 ${rangeFilteredTrades.length} 筆`}
-            >
-              <View style={styles.metricLabelRow}>
-                <Ionicons name="swap-horizontal-outline" size={12} color={colors.textSecondary} />
-                <Text style={styles.metricLabel}>交易</Text>
-              </View>
-              <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
-                {rangeFilteredTrades.length}
-              </Text>
-            </Pressable>
-          </View>
-        </View>
-      </View>
-    </View>
-  );
-
   if (!hasStockData && !hasHuiQianData) {
     return (
       <View style={styles.container}>
-        {ownershipFilter}
+        <InvestmentOwnershipFilter
+          lastSyncLabel={lastSyncLabel}
+          hasStockData={hasStockData}
+          syncing={syncing}
+          onSyncPress={handleForcePriceSync}
+          ownership={ownership}
+          onOwnershipChange={setOwnership}
+          accountFilter={accountFilter}
+          onClearAccountFilter={clearAccountFilter}
+        />
         <EmptyState
           icon="trending-up-outline"
           title="尚無股票交易資料"
@@ -554,7 +313,16 @@ export default function InvestmentScreen() {
         subLabel={chromeSubLabel}
       />
 
-      {ownershipFilter}
+      <InvestmentOwnershipFilter
+        lastSyncLabel={lastSyncLabel}
+        hasStockData={hasStockData}
+        syncing={syncing}
+        onSyncPress={handleForcePriceSync}
+        ownership={ownership}
+        onOwnershipChange={setOwnership}
+        accountFilter={accountFilter}
+        onClearAccountFilter={clearAccountFilter}
+      />
 
       {detailPanel ? (
         <View style={styles.drillPanel}>
@@ -652,13 +420,10 @@ export default function InvestmentScreen() {
             {detailPanel === 'issues' ? (
               <View style={styles.drillSection}>
                 {filteredIssues.length === 0 ? (
-                  <View style={[styles.cleanCard, { backgroundColor: colors.greenLight }]}>
-                    <Ionicons name="checkmark-circle" size={18} color={colors.green} />
-                    <Text style={[styles.cleanText, { color: colors.green }]}>目前買賣備註都可解析</Text>
-                  </View>
+                  <IssuesAllClearCard />
                 ) : (
                   filteredIssues.map(issue => (
-                    <IssueCard key={issue.id} issue={issue} styles={styles} colors={colors} />
+                    <IssueCard key={issue.id} issue={issue} />
                   ))
                 )}
               </View>
@@ -667,7 +432,20 @@ export default function InvestmentScreen() {
         </View>
       ) : (
         <ScrollView contentContainerStyle={scrollContentStyle}>
-          {hasStockData ? summaryCard : null}
+          {hasStockData ? (
+            <InvestmentSummaryCard
+              insights={insights}
+              pnlSummary={pnl.summary}
+              summarySplits={summarySplits}
+              periodRealizedPnl={periodRealizedPnl}
+              periodRealizedPercent={periodRealizedPercent}
+              rangeRealizedTradeCount={rangeRealizedTrades.length}
+              rangeTradeCount={rangeFilteredTrades.length}
+              onOpenHoldings={openHoldingsDetail}
+              onOpenRealized={openRealizedDetail}
+              onOpenTrades={openTradesDetail}
+            />
+          ) : null}
 
           {hasStockData ? (
             chartsReady ? (
@@ -678,17 +456,13 @@ export default function InvestmentScreen() {
 
                 <InvestmentPnlSection
                   data={pnl}
-                  onOpenMissingPrices={() => openSheet({
-                    kind: 'missingPrices',
-                    title: '缺收盤價持股',
-                    items: insights.missingPrices,
-                  })}
+                  onOpenMissingPrices={openMissingPricesSheet}
                 />
               </>
             ) : (
-              <View style={[styles.section, { alignItems: 'center', paddingVertical: 28 }]}>
+              <View style={[styles.section, styles.chartLoading]}>
                 <ActivityIndicator color={colors.primary} />
-                <Text style={{ marginTop: 10, color: colors.textMuted, fontSize: 13 }}>正在準備圖表…</Text>
+                <Text style={styles.chartLoadingText}>正在準備圖表…</Text>
               </View>
             )
           ) : null}
@@ -700,68 +474,17 @@ export default function InvestmentScreen() {
             </View>
           ) : null}
 
-          {syncErrors.length > 0 ? (
-            <View style={[styles.errorBox, { borderColor: colors.outlineVariant }]}>
-              {syncErrors.map(error => (
-                <Text key={error} style={styles.errorText} numberOfLines={2}>{error}</Text>
-              ))}
-            </View>
-          ) : null}
+          <InvestmentSyncErrorBanner errors={syncErrors} />
 
-          {hasStockData ? <View style={styles.section}>
-            <SectionHeader title="資料狀態" accent={colors.yellow} />
-            {filteredIssues.length === 0 && insights.missingPrices.length === 0 ? (
-              <View style={[styles.statusOk, { backgroundColor: colors.greenLight }]}>
-                <Ionicons name="checkmark-circle" size={16} color={colors.green} />
-                <Text style={[styles.statusOkText, { color: colors.green }]}>
-                  備註與收盤價正常
-                  {lastSyncLabel !== '尚未同步' ? ` · 同步 ${lastSyncLabel}` : ''}
-                </Text>
-              </View>
-            ) : (
-              <View style={styles.statusRows}>
-                {filteredIssues.length > 0 ? (
-                  <Pressable
-                    style={({ pressed }) => [styles.statusRow, pressed && styles.summaryTilePressed]}
-                    onPress={() => openDetail('issues')}
-                    accessibilityRole="button"
-                  >
-                    <View>
-                      <Text style={styles.statusRowTitle}>待補備註</Text>
-                      <Text style={styles.statusRowSub}>備註無法解析或金額不符</Text>
-                    </View>
-                    <Text style={[styles.statusRowValue, { color: colors.red }]}>
-                      {filteredIssues.length}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-                  </Pressable>
-                ) : null}
-                {insights.missingPrices.length > 0 ? (
-                  <Pressable
-                    style={({ pressed }) => [styles.statusRow, pressed && styles.summaryTilePressed]}
-                    onPress={() => openSheet({
-                      kind: 'missingPrices',
-                      title: '缺收盤價持股',
-                      items: insights.missingPrices,
-                    })}
-                    accessibilityRole="button"
-                  >
-                    <View>
-                      <Text style={styles.statusRowTitle}>缺收盤價</Text>
-                      <Text style={styles.statusRowSub}>點擊查看明細</Text>
-                    </View>
-                    <Text style={[styles.statusRowValue, { color: colors.yellow }]}>
-                      {insights.missingPrices.length}
-                    </Text>
-                    <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-                  </Pressable>
-                ) : null}
-              </View>
-            )}
-            <Text style={styles.dataNote}>
-              損益以備註成本與 FinMind 日收盤計算；未含手續費、稅負與除權息還原。
-            </Text>
-          </View> : null}
+          {hasStockData ? (
+            <InvestmentDataStatusSection
+              issueCount={filteredIssues.length}
+              missingPriceCount={insights.missingPrices.length}
+              lastSyncLabel={lastSyncLabel}
+              onOpenIssues={openIssuesDetail}
+              onOpenMissingPrices={openMissingPricesSheet}
+            />
+          ) : null}
 
         </ScrollView>
       )}
@@ -777,42 +500,6 @@ export default function InvestmentScreen() {
 
 const createStyles = (colors: AppColors) => StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.surface },
-  filterSection: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 0,
-    gap: 8,
-  },
-  controlLabel: { color: colors.onSurfaceVariant, fontSize: 12, fontWeight: '800', letterSpacing: 0.6 },
-  filterCopy: {
-    minWidth: 0,
-    flexShrink: 1,
-  },
-  syncLabel: {
-    marginTop: 2,
-    fontSize: 11,
-    fontWeight: '600',
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  filterControls: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 8 },
-  accountFilterBanner: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    marginTop: 8,
-    paddingHorizontal: 10,
-    minHeight: 36,
-    backgroundColor: colors.primaryContainer,
-    ...withContinuousRadius(RADIUS.sm),
-  },
-  accountFilterText: { flex: 1, color: colors.onPrimaryContainer, fontSize: 12, fontWeight: '700' },
-  accountFilterClear: { minWidth: 36, minHeight: 36, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { paddingTop: 8, paddingHorizontal: 16, paddingBottom: 40, gap: 4 },
   drillScrollContent: { paddingHorizontal: 16, gap: 10, flexGrow: 1 },
   drillPanel: { flex: 1 },
@@ -824,174 +511,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     ...withContinuousRadius(RADIUS.sm),
     overflow: 'hidden',
   },
-  listContent: { paddingHorizontal: 16, paddingBottom: 28 },
-  linkTrailing: { fontSize: 12, fontWeight: '700', color: colors.primary },
-  linkTrailingButton: { minHeight: 44, minWidth: 44, alignItems: 'flex-end', justifyContent: 'center' },
-  syncIconButton: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: 32,
-    height: 32,
-    backgroundColor: colors.surfaceVariant,
-    ...withContinuousRadius(RADIUS.full),
-  },
-  syncIconButtonPressed: { backgroundColor: colors.statePressed },
-  summaryCard: {
-    backgroundColor: colors.surfaceContainer,
-    ...withContinuousRadius(RADIUS.md),
-    padding: 16,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.outlineVariant,
-    marginBottom: 6,
-    overflow: 'hidden',
-  },
-  summaryCardAccent: { position: 'absolute', top: 0, left: 0, right: 0, height: 3 },
-  summaryHeadlineLabel: { fontSize: 12, fontWeight: '700', color: colors.onSurfaceVariant },
-  summaryHeadlineValue: {
-    marginTop: 4,
-    fontSize: 30,
-    lineHeight: 36,
-    fontWeight: '800',
-    color: colors.onSurface,
-    fontVariant: ['tabular-nums'],
-  },
-  summaryHeadlineSub: { marginTop: 6, fontSize: 13, fontWeight: '600', color: colors.onSurfaceVariant, lineHeight: 18 },
-  segBarContainer: { marginTop: 14, marginBottom: 14 },
-  segBarTrack: {
-    flexDirection: 'row',
-    height: 10,
-    backgroundColor: colors.divider,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  segBarFill: { height: '100%' },
-  segLegendRow: { flexDirection: 'row', justifyContent: 'center', gap: 16, marginTop: 8, flexWrap: 'wrap' },
-  segLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  segLegendDot: { width: 8, height: 8, borderRadius: 4 },
-  segLegendText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
-  // ── Metrics Grid（對齊預算頁固定支出／日常／可用餘額）──
-  metricsGrid: {
-    gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: colors.divider,
-    paddingTop: 12,
-  },
-  metricsRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    minHeight: 54,
-  },
-  metricDividerH: {
-    height: 1,
-    backgroundColor: colors.divider,
-  },
-  metricItem: { flex: 1, minWidth: 0, alignItems: 'center' },
-  metricItemTrade: { flex: 0.68 },
-  metricHit: { alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 44 },
-  metricItemPressed: { opacity: 0.75 },
-  metricLabel: { fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: -0.2 },
-  metricLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
-  metricValue: { fontSize: 15, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
-  metricSubValue: {
-    marginTop: 2,
-    fontSize: 10,
-    fontWeight: '700',
-    fontVariant: ['tabular-nums'],
-  },
-  metricDividerV: { width: 1, height: 32, backgroundColor: colors.divider },
   inlineSummary: { marginHorizontal: 0, marginTop: 0 },
-  summaryTilePressed: { opacity: 0.88 },
-  donutWrapper: { alignItems: 'center', paddingVertical: 2 },
-  donutCenter: { alignItems: 'center' },
-  donutTotal: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.onSurface,
-    fontVariant: ['tabular-nums'],
-  },
-  donutLabel: { marginTop: 2, fontSize: 10, color: colors.textMuted },
-  panel: {
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: StyleSheet.hairlineWidth,
-    ...withContinuousRadius(RADIUS.sm),
-    padding: 12,
-    gap: 10,
-  },
-  panelFootnote: { fontSize: 11, color: colors.textMuted },
-  accountSummary: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.onSurfaceVariant,
-    lineHeight: 18,
-  },
-  statusOk: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    ...withContinuousRadius(RADIUS.sm),
-  },
-  statusOkText: { flex: 1, fontSize: 13, fontWeight: '700' },
-  statusRows: { gap: 8 },
-  statusRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.outlineVariant,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    ...withContinuousRadius(RADIUS.sm),
-  },
-  statusRowTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
-  statusRowSub: { marginTop: 2, fontSize: 11, color: colors.textMuted },
-  statusRowValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  allocationBar: {
-    flexDirection: 'row',
-    height: 12,
-    ...withContinuousRadius(RADIUS.full),
-    overflow: 'hidden',
-    backgroundColor: colors.surfaceVariant,
-    gap: 1,
-  },
-  allocationSegment: { height: '100%' },
-  allocationLegend: { gap: 7 },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minHeight: 44,
-    paddingVertical: 4,
-  },
-  legendItemPressed: { opacity: 0.72 },
-  legendIdentity: { flex: 1, minWidth: 0 },
-  legendDot: {
-    width: 8,
-    height: 8,
-    ...withContinuousRadius(RADIUS.full),
-    backgroundColor: colors.primary,
-  },
-  legendName: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
-  legendMeta: {
-    fontSize: 11,
-    color: colors.textMuted,
-    fontVariant: ['tabular-nums'],
-  },
-  legendValue: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.onSurface,
-    fontVariant: ['tabular-nums'],
-  },
-  emptyMetricText: { fontSize: 12, color: colors.textMuted },
-  dataNote: {
-    marginTop: 8,
-    fontSize: 11,
-    lineHeight: 16,
-    color: colors.textMuted,
-  },
   section: { marginTop: 14 },
   drillSection: { gap: 8 },
   holdingGridHint: {
@@ -1001,66 +521,6 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     paddingHorizontal: 2,
     marginBottom: 2,
   },
-  sectionTrailing: { fontSize: 12, fontWeight: '700', color: colors.onSurfaceVariant },
-  issueCard: {
-    backgroundColor: colors.surfaceContainer,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.outlineVariant,
-    ...withContinuousRadius(RADIUS.sm),
-    padding: 12,
-    marginBottom: 10,
-    gap: 8,
-  },
-  issueHeader: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sideBadge: { paddingHorizontal: 8, paddingVertical: 3, ...withContinuousRadius(RADIUS.full) },
-  buyBadge: { backgroundColor: colors.primaryContainer },
-  sellBadge: { backgroundColor: colors.greenLight },
-  dividendBadge: { backgroundColor: colors.yellowLight },
-  sideBadgeText: { fontSize: 11, fontWeight: '800', color: colors.onSurface },
-  issueDate: {
-    flex: 1,
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.onSurface,
-    fontVariant: ['tabular-nums'],
-  },
-  issueAmount: {
-    fontSize: 13,
-    fontWeight: '800',
-    color: colors.onSurface,
-    fontVariant: ['tabular-nums'],
-  },
-  issueAccount: { fontSize: 12, color: colors.onSurfaceVariant },
-  reasonWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  reasonBadge: { paddingHorizontal: 8, paddingVertical: 4, ...withContinuousRadius(RADIUS.full) },
-  reasonText: { fontSize: 11, fontWeight: '700' },
-  issueNote: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: colors.onSurfaceVariant,
-    backgroundColor: colors.surfaceVariant,
-    padding: 8,
-    ...withContinuousRadius(RADIUS.xs),
-  },
-  exampleBox: { borderWidth: StyleSheet.hairlineWidth, padding: 8, ...withContinuousRadius(RADIUS.xs) },
-  exampleText: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
-  cleanCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    padding: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.outlineVariant,
-    ...withContinuousRadius(RADIUS.sm),
-  },
-  cleanText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.onSurfaceVariant },
-  errorBox: {
-    marginTop: 18,
-    padding: 12,
-    gap: 5,
-    borderWidth: StyleSheet.hairlineWidth,
-    backgroundColor: colors.errorContainer,
-    ...withContinuousRadius(RADIUS.sm),
-  },
-  errorText: { fontSize: 12, color: colors.onSurfaceVariant },
+  chartLoading: { alignItems: 'center', paddingVertical: 28 },
+  chartLoadingText: { marginTop: 10, color: colors.textMuted, fontSize: 13 },
 });

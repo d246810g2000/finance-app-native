@@ -1,33 +1,28 @@
 
 import React, { useMemo, useState, useCallback, useEffect } from 'react';
-import { View, Text, ScrollView, Modal, TouchableWithoutFeedback, useWindowDimensions } from 'react-native';
-import { ScrollView as GHScrollView } from 'react-native-gesture-handler';
-import { BarChart, LineChartBicolor } from 'react-native-gifted-charts';
+import { View, Text, ScrollView } from 'react-native';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { useDateRange } from '../../hooks/useDateRange';
 import { useDetailModal } from '../../hooks/useDetailModal';
 import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS, ASSET_CLASSES } from '../../constants';
-import { SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
-import { formatInteger, formatNumber } from '../../utils/format';
+import { formatNumber } from '../../utils/format';
 import { RangePageHeader } from '../../components/layout/PageDateHeader';
+import BalanceTrendSheet from '../../components/dashboard/BalanceTrendSheet';
+import SavingsRateSheet from '../../components/dashboard/SavingsRateSheet';
 import HeaderActionButton from '../../components/layout/HeaderActionButton';
 import DetailModalHost from '../../components/DetailModalHost';
 import AccountDetailModal from '../../components/AccountDetailModal';
 import SegmentedControl from '../../components/ui/SegmentedControl';
-import IconCircle from '../../components/ui/IconCircle';
-import ModalBackdrop from '../../components/ui/ModalBackdrop';
 import EmptyState from '../../components/ui/EmptyState';
-import SheetHeader from '../../components/ui/SheetHeader';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useIsFocused } from 'expo-router/react-navigation';
 import { buildHistoricalPeriods } from '../../viewModels/assetViewModel';
 import { buildAccountTableData, buildDashboardAggregation, buildKpiRecords } from '../../viewModels/dashboardViewModel';
 import AccountSettingsModal from '../../components/account/AccountSettingsModal';
 import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
-import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
 import { useRouter } from 'expo-router';
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { SummaryCard } from '../../components/dashboard/SummaryCard';
@@ -50,7 +45,6 @@ const ACCOUNT_VIEW_OPTIONS: SegmentOption<'list' | 'ratio'>[] = [
 ];
 
 export default function DashboardScreen() {
-    const { width: windowWidth } = useWindowDimensions();
     const { records, recordIndex } = useFinanceRecords();
     const { budgetConfig, excludedAccounts, saveExcludedAccounts } = useFinanceSettings();
     const { colors, typography, assetClassColors } = useAppTheme();
@@ -166,6 +160,11 @@ export default function DashboardScreen() {
         setAccountDetailModal({ visible: true, accountName });
     }, []);
 
+    const [savingsModalVisible, setSavingsModalVisible] = useState(false);
+    const [balanceModalVisible, setBalanceModalVisible] = useState(false);
+    const balanceSwipe = useBottomSheetSwipe(() => setBalanceModalVisible(false), balanceModalVisible);
+    const savingsSwipe = useBottomSheetSwipe(() => setSavingsModalVisible(false), savingsModalVisible);
+
     // SummaryCard / SegmentedControl 都是 memo 元件，回呼需保持穩定。
     const openBalanceModal = useCallback(() => setBalanceModalVisible(true), []);
     const openSavingsModal = useCallback(() => setSavingsModalVisible(true), []);
@@ -179,11 +178,6 @@ export default function DashboardScreen() {
         setAccountDetailModal(prev => ({ ...prev, visible: false }));
         router.push({ pathname: '/investment', params: { account: accountName } });
     }, [router]);
-
-    const [savingsModalVisible, setSavingsModalVisible] = useState(false);
-    const [balanceModalVisible, setBalanceModalVisible] = useState(false);
-    const balanceSwipe = useBottomSheetSwipe(() => setBalanceModalVisible(false), balanceModalVisible);
-    const savingsSwipe = useBottomSheetSwipe(() => setSavingsModalVisible(false), savingsModalVisible);
 
     // Calculate 12 periods of history for Savings Rate & Asset Trend modals
     const past12PeriodsData = useMemo(() => {
@@ -313,8 +307,6 @@ export default function DashboardScreen() {
                 splitProjects={budgetConfig.splitProjects}
             />
 
-
-
             {/* Account List and Ratio Visualization Area */}
             {accountTableData.hasAnyAccounts ? (
                 <View style={{ marginTop: 20 }}>
@@ -387,237 +379,26 @@ export default function DashboardScreen() {
 
             {/* Dedicated Balance Modal */}
             {balanceModalVisible ? (
-            <Modal visible animationType="none" transparent presentationStyle="overFullScreen">
-                <ModalBackdrop colors={colors}>
-                    <TouchableWithoutFeedback onPress={() => setBalanceModalVisible(false)}>
-                        <View style={{ flex: 1, width: '100%' }} />
-                    </TouchableWithoutFeedback>
-                    <BottomSheetGestureWrapper
-                        swipe={balanceSwipe}
-                        style={[styles.modalSheet, { height: '85%' }, withContinuousRadius(RADIUS.xl)]}
-                        header={(
-                            <>
-                                <View style={styles.modalHandleBar} />
-                                <SheetHeader title="資產趨勢與未來預估" onClose={() => setBalanceModalVisible(false)} style={{ backgroundColor: 'transparent' }} />
-                            </>
-                        )}
-                    >
-                        <GHScrollView
-                            contentContainerStyle={styles.modalScrollContent}
-                            onScroll={balanceSwipe.handleScroll}
-                            scrollEventThrottle={balanceSwipe.scrollEventThrottle}
-                        >
-
-                            {/* Future Wealth Projection Card */}
-                            {wealthProjection ? (
-                                <View style={styles.projectionCard}>
-                                    <View style={styles.projectionHeader}>
-                                        <Ionicons name="sparkles-outline" size={18} color={colors.primary} style={styles.projectionIcon} />
-                                        <Text style={{ ...typography.body, fontWeight: '800', color: colors.primary }}>未來財富預估</Text>
-                                    </View>
-                                    <Text style={[typography.bodySm, styles.projectionDesc, { color: colors.textSecondary }]}>
-                                        起點是目前總餘額，成長用近 12 期<Text style={{ fontWeight: '700' }}>實際淨流</Text>
-                                        {' '}
-                                        <Text style={{ fontWeight: '700', color: wealthProjection.monthlyCash >= 0 ? colors.green : colors.red }}>${formatInteger(wealthProjection.monthlyCash)}</Text>
-                                        ／月 推算（含家庭總額）：
-                                    </Text>
-
-                                    <View style={[styles.projectionGrid, SHADOWS.sm]}>
-                                        <View style={styles.projectionCol}>
-                                            <Text style={styles.projectionLabel}>半年後</Text>
-                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${formatInteger(periodSummary.totalBalance + wealthProjection.monthlyCash * 6)}</Text>
-                                        </View>
-                                        <View style={styles.projectionCol}>
-                                            <Text style={styles.projectionLabel}>一年後</Text>
-                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${formatInteger(periodSummary.totalBalance + wealthProjection.monthlyCash * 12)}</Text>
-                                        </View>
-                                        <View style={styles.projectionColLast}>
-                                            <Text style={styles.projectionLabel}>五年後</Text>
-                                            <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>${formatInteger(periodSummary.totalBalance + wealthProjection.monthlyCash * 60)}</Text>
-                                        </View>
-                                    </View>
-
-                                    <Text style={[typography.bodySm, styles.projectionFoot, { color: colors.textMuted }]}>
-                                        個人份額口徑：${formatInteger(wealthProjection.monthlyShare)}／月（共同專案與投資已折半，僅供對照）
-                                    </Text>
-                                </View>
-                            ) : null}
-
-                            {past12PeriodsData.length > 0 && (
-                                <View style={styles.chartCard}>
-                                    <Text style={[typography.caption, styles.chartCardTitle, { color: colors.textMuted }]}>過去 12 期資產與收支組合走勢</Text>
-
-                                    <View style={styles.modalLegendRow}>
-                                        <View style={styles.modalLegendEntry}>
-                                            <View style={[styles.legendDotRound, { backgroundColor: colors.primary }]} />
-                                            <Text style={styles.modalLegendText}>資產折線</Text>
-                                        </View>
-                                        <View style={styles.modalLegendEntry}>
-                                            <View style={[styles.legendDotSquare, { backgroundColor: colors.green }]} />
-                                            <Text style={styles.modalLegendText}>收入</Text>
-                                        </View>
-                                        <View style={styles.modalLegendEntry}>
-                                            <View style={[styles.legendDotSquare, { backgroundColor: colors.red }]} />
-                                            <Text style={styles.modalLegendText}>支出</Text>
-                                        </View>
-                                    </View>
-
-                                    {savingsComboChart && (
-                                        <BarChart
-                                            data={savingsComboChart.comboBarData}
-                                            showLine
-                                            lineData={savingsComboChart.comboLineData}
-                                            lineConfig={{
-                                                color: colors.primary,
-                                                thickness: 3,
-                                                dataPointsColor: colors.primary,
-                                                dataPointsRadius: 4,
-                                                shiftX: 5, // Slightly reduced to center perfectly against the visual weight of the double bars
-                                                spacing: 34, // 12(barWidth) + 34 = 46px (total group step: 12+2+12+20)
-                                            }}
-                                            maxValue={savingsComboChart.chartMaxValue}
-                                            barWidth={12}
-                                            spacing={20}
-                                            scrollToEnd
-                                            initialSpacing={20}
-                                            endSpacing={30}
-                                            barBorderRadius={3}
-                                            rulesColor={colors.divider}
-                                            yAxisThickness={0}
-                                            xAxisThickness={0}
-                                            width={windowWidth - 60}
-                                            height={160}
-                                            yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                                            xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                                        />
-                                    )}
-                                </View>
-                            )}
-
-                            {past12PeriodsData.map((data, index) => (
-                                <View key={index} style={[styles.periodCard, SHADOWS.sm]}>
-                                    <View style={styles.periodCardHeader}>
-                                        <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>{data.monthLabel}</Text>
-                                        <Text style={{ ...typography.h3, color: colors.textPrimary }}>
-                                            ${formatInteger(data.endBalance)}
-                                        </Text>
-                                    </View>
-
-                                    <View style={styles.statRow}>
-                                        <Text style={styles.statLabel}>總收入</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.income)}</Text>
-                                    </View>
-                                    <View style={styles.statRow}>
-                                        <Text style={styles.statLabel}>總支出</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.expense)}</Text>
-                                    </View>
-                                    <View style={styles.statDivider} />
-                                    <View style={[styles.statRow, { marginBottom: 0 }]}>
-                                        <Text style={styles.statLabel}>淨變化</Text>
-                                        <Text style={{ color: data.net >= 0 ? colors.green : colors.red, fontWeight: '700' }}>
-                                            {data.net >= 0 ? '+' : '-'}${formatInteger(Math.abs(data.net))}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </GHScrollView>
-                    </BottomSheetGestureWrapper>
-                </ModalBackdrop>
-            </Modal>
+                <BalanceTrendSheet
+                    onClose={() => setBalanceModalVisible(false)}
+                    swipe={balanceSwipe}
+                    styles={styles}
+                    totalBalance={periodSummary.totalBalance}
+                    wealthProjection={wealthProjection}
+                    periods={past12PeriodsData}
+                    comboChart={savingsComboChart}
+                />
             ) : null}
 
             {/* Dedicated Savings Rate Modal */}
             {savingsModalVisible ? (
-            <Modal visible animationType="none" transparent presentationStyle="overFullScreen">
-                <ModalBackdrop colors={colors}>
-                    <TouchableWithoutFeedback onPress={() => setSavingsModalVisible(false)}>
-                        <View style={{ flex: 1, width: '100%' }} />
-                    </TouchableWithoutFeedback>
-                    <BottomSheetGestureWrapper
-                        swipe={savingsSwipe}
-                        style={[styles.modalSheet, { height: '80%' }, withContinuousRadius(RADIUS.xl)]}
-                        header={(
-                            <>
-                                <View style={styles.modalHandleBar} />
-                                <SheetHeader title="現金結餘率趨勢 (過去 12 期)" onClose={() => setSavingsModalVisible(false)} style={{ backgroundColor: 'transparent' }} />
-                            </>
-                        )}
-                    >
-                        <GHScrollView
-                            contentContainerStyle={styles.modalScrollContent}
-                            onScroll={savingsSwipe.handleScroll}
-                            scrollEventThrottle={savingsSwipe.scrollEventThrottle}
-                        >
-                            {/* Trend Chart (BarChart with dynamic red/green bars based on net amount) */}
-                            {past12PeriodsData.length > 0 && (
-                                <View style={styles.chartCard}>
-                                    <Text style={[typography.caption, styles.chartCardTitle, { color: colors.textMuted }]}>過去 12 期淨存額與現金結餘率</Text>
-                                    {savingsRateChart && (
-                                        <LineChartBicolor
-                                            data={savingsRateChart.points}
-                                            maxValue={savingsRateChart.maxValue}
-                                            areaChart
-                                            color={colors.green}
-                                            colorNegative={colors.red}
-                                            startFillColor={colors.green}
-                                            endFillColor={colors.green}
-                                            startFillColorNegative={colors.red}
-                                            endFillColorNegative={colors.red}
-                                            startOpacity={0.2}
-                                            endOpacity={0.01}
-                                            startOpacityNegative={0.2}
-                                            endOpacityNegative={0.01}
-                                            thickness={3}
-                                            hideDataPoints={false}
-                                            dataPointsRadius={3}
-                                            scrollToEnd
-                                            spacing={45}
-                                            initialSpacing={20}
-                                            endSpacing={50}
-                                            rulesColor={colors.divider}
-                                            yAxisThickness={0}
-                                            xAxisThickness={0}
-                                            width={windowWidth - 60}
-                                            height={160}
-                                            yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                                        />
-                                    )}
-                                </View>
-                            )}
-
-                            {/* List items ordered with newest period on top */}
-                            {past12PeriodsData.map((data, index) => (
-                                <View key={index} style={[styles.periodCard, SHADOWS.sm]}>
-                                    <View style={styles.periodCardHeader}>
-                                        <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>{data.monthLabel}</Text>
-                                        <View style={[styles.rateBadge, { backgroundColor: data.rate >= 0 ? colors.greenLight : colors.redLight }]}>
-                                            <Text style={{ color: data.rate >= 0 ? colors.green : colors.red, fontWeight: '800', fontSize: 13 }}>
-                                                {data.rate.toFixed(1)}%
-                                            </Text>
-                                        </View>
-                                    </View>
-
-                                    <View style={styles.statRow}>
-                                        <Text style={styles.statLabel}>總收入</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.income)}</Text>
-                                    </View>
-                                    <View style={styles.statRow}>
-                                        <Text style={styles.statLabel}>總支出</Text>
-                                        <Text style={{ color: colors.textPrimary, fontWeight: '600' }}>${formatInteger(data.expense)}</Text>
-                                    </View>
-                                    <View style={styles.statDivider} />
-                                    <View style={[styles.statRow, { marginBottom: 0 }]}>
-                                        <Text style={styles.statLabel}>淨存額</Text>
-                                        <Text style={{ color: data.net >= 0 ? colors.green : colors.red, fontWeight: '700' }}>
-                                            {data.net >= 0 ? '+' : '-'}${formatInteger(Math.abs(data.net))}
-                                        </Text>
-                                    </View>
-                                </View>
-                            ))}
-                        </GHScrollView>
-                    </BottomSheetGestureWrapper>
-                </ModalBackdrop>
-            </Modal>
+                <SavingsRateSheet
+                    onClose={() => setSavingsModalVisible(false)}
+                    swipe={savingsSwipe}
+                    styles={styles}
+                    periods={past12PeriodsData}
+                    rateChart={savingsRateChart}
+                />
             ) : null}
         </ScrollView>
     );

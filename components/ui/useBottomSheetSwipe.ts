@@ -145,3 +145,6 @@ export function useBottomSheetSwipe(
         disableSheetSwipe,
     };
 }
+
+/** 底部彈窗手勢控制器（供 Modal 內容元件宣告 props 型別）。 */
+export type BottomSheetSwipe = ReturnType<typeof useBottomSheetSwipe>;

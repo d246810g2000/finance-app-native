@@ -1,0 +1,90 @@
+import React, { useMemo } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useAppTheme } from '../../context/ThemeContext';
+import { formatInteger, formatMoney } from '../../utils/format';
+import type { AdvanceSummary } from '../../services/advanceService';
+import type { InvestmentValuation } from '../../services/investmentValuationService';
+import { formatValuationDate } from '../../services/investmentValuationService';
+import type { NetWorthGrowth } from '../../services/netWorthService';
+import { QualityTile } from './HealthMetricTiles';
+
+type Props = {
+    advance: AdvanceSummary;
+    netWorth: NetWorthGrowth | null;
+    valuation: InvestmentValuation;
+    onAdvancePress: () => void;
+};
+
+export default function AdvanceNetWorthRow({
+    advance,
+    netWorth,
+    valuation,
+    onAdvancePress,
+}: Props) {
+    const { colors } = useAppTheme();
+    const styles = useMemo(() => createStyles(), []);
+
+    if (advance.paidCount <= 0 && !netWorth) return null;
+
+    const advanceHint = advance.outstanding >= 0
+        ? `已墊 $${formatInteger(advance.paidTotal)} · 收回 $${formatInteger(advance.recoveredTotal)}${advance.oldestOutstandingDays !== null ? ` · 最久 ${advance.oldestOutstandingDays} 天` : ''}`
+        : `收回比墊出多 $${formatInteger(Math.abs(advance.outstanding))}`;
+
+    const netWorthLabel = valuation.hasHoldings && valuation.pricedCount > 0
+        ? '淨資產（含市值）'
+        : '帳面淨資產';
+    const netWorthValue = netWorth
+        ? formatMoney(
+            valuation.hasHoldings && valuation.pricedCount > 0
+                ? netWorth.end.netWorth + valuation.unrealizedPnl
+                : netWorth.end.netWorth,
+        )
+        : '';
+    const netWorthValueColor = netWorth
+        ? (netWorth.rate === null
+            ? colors.textPrimary
+            : netWorth.rate >= 0 ? colors.green : colors.red)
+        : colors.textPrimary;
+    const netWorthHint = netWorth
+        ? [
+            netWorth.rate === null
+                ? '帳面成長 —'
+                : `${netWorth.rate >= 0 ? '+' : ''}${netWorth.rate.toFixed(1)}% 帳面成長`,
+            valuation.hasHoldings && valuation.pricedCount > 0
+                ? `未實現 ${formatMoney(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
+                : null,
+            valuation.unpricedCount > 0 ? `${valuation.unpricedCount} 檔缺價以成本計` : null,
+            netWorth.isPartial ? '本月至今' : null,
+        ].filter(Boolean).join(' · ')
+        : '';
+
+    return (
+        <View style={styles.qualityGrid}>
+            {advance.paidCount > 0 ? (
+                <QualityTile
+                    icon="swap-horizontal-outline"
+                    label="代墊未回收"
+                    value={`$${formatInteger(Math.abs(advance.outstanding))}`}
+                    valueColor={advance.outstanding > 0 ? colors.yellow : colors.textMuted}
+                    hint={advanceHint}
+                    onPress={onAdvancePress}
+                    colors={colors}
+                />
+            ) : null}
+            {netWorth ? (
+                <QualityTile
+                    icon="trending-up-outline"
+                    label={netWorthLabel}
+                    value={netWorthValue}
+                    valueColor={netWorthValueColor}
+                    hint={netWorthHint}
+                    colors={colors}
+                />
+            ) : null}
+        </View>
+    );
+}
+
+const createStyles = () => StyleSheet.create({
+    qualityGrid: { flexDirection: 'row', gap: 8 },
+});

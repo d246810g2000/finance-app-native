@@ -3,7 +3,7 @@
  * 不依賴 financialHealthService，避免循環匯入。
  */
 import type { RawRecord, TransformedRecord } from '../types';
-import { parseFormattedDate } from '../utils/dateUtils';
+import { formatYmdDate, parseFormattedDate } from '../utils/dateUtils';
 
 export type RecurringSource = 'periodic' | 'inferred';
 
@@ -84,10 +84,6 @@ function intervalDaysOf(unit: PeriodicUnit, every: number): number {
   if (unit === 'week') return every * 7;
   if (unit === 'year') return every * 365;
   return every * 30;
-}
-
-function formatYmd(d: Date): string {
-  return `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
 }
 
 function daysBetween(a: Date, b: Date): number {
@@ -196,8 +192,8 @@ function buildCharge(options: {
     amount: Math.round(average(options.hits.map((hit) => hit.amount))),
     intervalDays: options.intervalDays,
     occurrences: options.hits.length,
-    lastDate: formatYmd(last.date),
-    nextDate: formatYmd(options.nextDate),
+    lastDate: formatYmdDate(last.date),
+    nextDate: formatYmdDate(options.nextDate),
     source: options.source,
     category: options.category,
     recordIds: options.hits.map((hit) => hit.id).filter(Boolean),
@@ -218,7 +214,7 @@ function formatEndYmd(digits: string | null | undefined): string | undefined {
 }
 
 function claimKey(hit: Hit): string {
-  return hit.id || `${formatYmd(hit.date)}:${Math.round(hit.amount)}`;
+  return hit.id || `${formatYmdDate(hit.date)}:${Math.round(hit.amount)}`;
 }
 
 function detectPeriodicCharges(
@@ -254,10 +250,10 @@ function detectPeriodicCharges(
       }
       const date = recordDate(raw);
       if (Number.isNaN(date.getTime())) continue;
-      const ymd = formatYmd(date);
+      const ymd = formatYmdDate(date);
       const amount = rawAmount(raw);
       const byDate = hits.find((hit) => (
-        formatYmd(hit.date) === ymd && Math.abs(hit.amount - amount) <= 1
+        formatYmdDate(hit.date) === ymd && Math.abs(hit.amount - amount) <= 1
       ));
       if (byDate) matched.set(claimKey(byDate), byDate);
     }
@@ -280,7 +276,7 @@ function detectPeriodicCharges(
       nextDate: next,
       source: 'periodic',
       category: last.row['主類別'] || '',
-      endDate: timesExhausted ? formatYmd(last.date) : formatEndYmd(group.parsed.endYmd),
+      endDate: timesExhausted ? formatYmdDate(last.date) : formatEndYmd(group.parsed.endYmd),
       unit: group.parsed.unit,
       every: group.parsed.every,
     }));
@@ -397,7 +393,7 @@ export function getUpcomingPayments(
       if (seriesEnd && !Number.isNaN(seriesEnd.getTime()) && next > seriesEnd) return null;
       if (Number.isNaN(next.getTime()) || next < from || next > end) return null;
       return {
-        date: formatYmd(next),
+        date: formatYmdDate(next),
         merchant: charge.merchant,
         amount: charge.amount,
         chargeId: charge.id,

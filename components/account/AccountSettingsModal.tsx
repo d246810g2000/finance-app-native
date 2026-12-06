@@ -6,6 +6,7 @@ import Animated, { FadeInDown } from 'react-native-reanimated';
 import { AppColors, RADIUS } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
+import SheetHandle from '../ui/SheetHandle';
 import { ACCOUNT_CATEGORIES } from '../../constants';
 import { hapticSuccess, hapticLight } from '../../utils/haptics';
 
@@ -54,7 +55,7 @@ export default function AccountSettingsModal({ visible, onClose, excludedAccount
                 <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
                 <Animated.View entering={FadeInDown.springify()} style={styles.modalContent}>
-                    <View style={styles.dragHandle} />
+                    <SheetHandle />
 
                     <View style={styles.header}>
                         <View>
@@ -122,15 +123,7 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
         height: '85%',
         overflow: 'hidden',
     },
-    dragHandle: {
-        width: 32,
-        height: 4,
-        backgroundColor: colors.outline,
-        borderRadius: RADIUS.full,
-        alignSelf: 'center',
-        marginTop: 12,
-        marginBottom: 8,
-    },
+
     header: {
         flexDirection: 'row',
         justifyContent: 'space-between',

@@ -8,6 +8,7 @@ import { RawRecord, BudgetGlobalConfig, BudgetRule } from '../../types';
 import { AppColors } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
+import SheetHandle from '../ui/SheetHandle';
 import BatchBudgetModal from '../budget/BatchBudgetModal';
 import { ProjectLifecycle } from '../../services/financeService';
 import { isTravelProjectName, sanitizeSplitProjects } from '../../services/projectDefinitions';
@@ -172,7 +173,7 @@ export default function ProjectSettingsModal({
                     <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
                     <Animated.View entering={FadeInDown.springify()} style={styles.modalContent}>
-                        <View style={styles.dragHandle} />
+                        <SheetHandle />
 
                         <View style={styles.header}>
                             <View style={styles.headerText}>
@@ -413,15 +414,7 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
             borderColor: colors.outlineVariant,
             borderBottomWidth: 0,
         },
-        dragHandle: {
-            width: 40,
-            height: 5,
-            backgroundColor: colors.border,
-            borderRadius: 3,
-            alignSelf: 'center',
-            marginTop: 12,
-            marginBottom: 8,
-        },
+
         header: {
             flexDirection: 'row',
             justifyContent: 'space-between',
