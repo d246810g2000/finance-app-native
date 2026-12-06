@@ -1,0 +1,30 @@
+appId: host.exp.Exponent # Expo Go；正式 APK 請改為 applicationId
+---
+# 匯入畫面煙霧：走到資料管理並確認編碼／同步控件可見。
+# 系統檔案選擇器無法穩定自動化；選檔與實際同步請見 README 手動清單。
+- launchApp
+- extendedWaitUntil:
+    visible: "資產"
+    timeout: 30000
+- tapOn:
+    id: "header-menu"
+- extendedWaitUntil:
+    visible: "資料管理"
+    timeout: 10000
+- tapOn:
+    id: "menu-upload"
+- extendedWaitUntil:
+    visible: "匯入與匯出"
+    timeout: 15000
+- assertVisible:
+    id: "upload-pick-csv"
+- assertVisible:
+    id: "upload-encoding-utf-8"
+- assertVisible:
+    id: "upload-encoding-big5"
+- assertVisible:
+    id: "upload-sync-csv"
+- tapOn:
+    id: "upload-encoding-big5"
+- tapOn:
+    id: "upload-encoding-utf-8"

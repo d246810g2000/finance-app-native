@@ -268,6 +268,7 @@ export default function HamburgerMenu({ visible, onClose }: HamburgerMenuProps) 
                                     onPress={() => navigateTo('/upload')}
                                     colors={colors}
                                     styles={styles}
+                                    testID="menu-upload"
                                 />
                             </View>
 

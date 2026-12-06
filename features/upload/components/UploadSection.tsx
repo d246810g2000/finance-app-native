@@ -213,6 +213,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                         onPress={handlePickFile}
                         accessibilityRole="button"
                         accessibilityLabel="選擇 CSV 檔案"
+                        testID="upload-pick-csv"
                     >
                         <View style={styles.uploadIconCircle}>
                             <Ionicons name="cloud-upload-outline" size={40} color={colors.primary} />
@@ -258,6 +259,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                                 accessibilityRole="button"
                                 accessibilityLabel={`編碼 ${enc === 'utf-8' ? 'UTF-8' : 'Big-5'}`}
                                 accessibilityState={{ selected: encoding === enc }}
+                                testID={`upload-encoding-${enc}`}
                             >
                                 <Text style={[styles.encodingBtnText, encoding === enc ? styles.encodingBtnTextActive : null]}>
                                     {enc === 'utf-8' ? 'UTF-8' : 'Big-5'}
@@ -296,6 +298,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                             disabled={!hasSelectedFile || loading}
                             accessibilityRole="button"
                             accessibilityLabel="同步最新 AndroMoney CSV"
+                            testID="upload-sync-csv"
                         >
                             {loading ? (
                                 <ActivityIndicator color={colors.textWhite} size="small" />

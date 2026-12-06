@@ -25,6 +25,7 @@ export interface MenuRowProps {
     itemDivider: object;
   };
   showDivider?: boolean;
+  testID?: string;
 }
 
 /** 漢堡選單列：圖示 + 標題／副標 + chevron。 */
@@ -38,6 +39,7 @@ export default function MenuRow({
   colors,
   styles,
   showDivider,
+  testID,
 }: MenuRowProps) {
   return (
     <>
@@ -47,6 +49,7 @@ export default function MenuRow({
         style={({ pressed }) => [styles.menuItemPressable, pressed && styles.menuItemPressed]}
         accessibilityRole="button"
         accessibilityLabel={label}
+        testID={testID}
       >
         <View style={styles.menuItemRow}>
           <View style={[styles.menuIconCircle, { backgroundColor: iconBg }]}>

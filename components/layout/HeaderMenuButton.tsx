@@ -29,6 +29,7 @@ export default function HeaderMenuButton({
             haptic="light"
             accessibilityRole="button"
             accessibilityLabel={accessibilityLabel}
+            testID="header-menu"
         >
             <Ionicons
                 name={icon === 'back' ? 'chevron-back' : 'menu'}

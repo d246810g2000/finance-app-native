@@ -4,7 +4,16 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData, analyzeImport, syncSnapshotByUid } from '../../services/records/csvImportService';
+import { performance } from 'perf_hooks';
+import { buildRecordIndex } from '../../services/core/recordIndex';
+import { calculateBudgetStatus } from '../../services/budget/budgetService';
+import {
+  parseCsvData,
+  analyzeImport,
+  syncSnapshotByUid,
+  previewSnapshotDiff,
+  hasSnapshotLedgerChanges,
+} from '../../services/records/csvImportService';
 import { extractMerchantName } from '../../services/merchant/merchantParse';
 import { transformRecord } from '../../services/records/recordTransform';
 import { summarizePersonalVsSharedBurden } from '../../services/ledger/burdenService';
@@ -17,7 +26,7 @@ import {
   shortenMerchantName,
 } from '../../services/merchant/merchantAggregate';
 import { aggregateTravelProjects, rankTravelSpendByYear } from '../../services/travel/travelAggregate';
-import { RawRecord } from '../../types';
+import type { BudgetGlobalConfig, BudgetRule, RawRecord } from '../../types';
 
 const FIXTURE_PATH = path.join(__dirname, '..', '..', 'data', 'AndroMoney.csv');
 const fixtureExists = fs.existsSync(FIXTURE_PATH);
@@ -222,6 +231,81 @@ describeFixture('AndroMoney.csv fixture（data/AndroMoney.csv）', () => {
 
     // 旅遊專案應被 excludeTravel 排除
     expect(names.some((n) => /^\d{6}-/.test(n))).toBe(false);
+  });
+
+  it('真實 CSV 管線量測：parse → sync → identical → index → budget', () => {
+    const budgetConfig: BudgetGlobalConfig = {
+      includedProjects: ['正常開銷', '共同開銷', '住家支出'],
+      splitProjects: ['共同開銷'],
+      projectGroups: { 住家支出: 'fixed' },
+    };
+    const budgets: BudgetRule[] = [{ id: 'food', category: '餐飲食品', monthlyLimit: 15000 }];
+
+    const parseStart = performance.now();
+    const parsed = parseCsvData(csvText);
+    const parseMs = performance.now() - parseStart;
+
+    const firstStart = performance.now();
+    const first = syncSnapshotByUid([], parsed);
+    const firstSyncMs = performance.now() - firstStart;
+
+    const previewStart = performance.now();
+    const preview = previewSnapshotDiff(first.records, parsed);
+    const previewMs = performance.now() - previewStart;
+
+    const identicalStart = performance.now();
+    const again = syncSnapshotByUid(first.records, parsed);
+    const identicalSyncMs = performance.now() - identicalStart;
+
+    const indexStart = performance.now();
+    const index = buildRecordIndex(first.records);
+    const indexMs = performance.now() - indexStart;
+
+    const budgetStart = performance.now();
+    calculateBudgetStatus(first.records, budgets, new Date(2025, 5, 1), budgetConfig, index);
+    const budgetMs = performance.now() - budgetStart;
+
+    // eslint-disable-next-line no-console
+    console.log(
+      JSON.stringify({
+        label: 'real.csv.pipeline',
+        rows: parsed.length,
+        parseMs: +parseMs.toFixed(2),
+        firstSyncMs: +firstSyncMs.toFixed(2),
+        previewMs: +previewMs.toFixed(2),
+        identicalSyncMs: +identicalSyncMs.toFixed(2),
+        indexMs: +indexMs.toFixed(2),
+        budgetMs: +budgetMs.toFixed(2),
+      }),
+    );
+
+    expect(first.added).toBe(parsed.length);
+    expect(hasSnapshotLedgerChanges(preview)).toBe(false);
+    expect(hasSnapshotLedgerChanges(again)).toBe(false);
+    expect(again.unchanged).toBe(parsed.length);
+    expect(index.normalized.length).toBe(parsed.length);
+
+    // Soft budgets for ~7k rows（本機／CI 差異大，只擋明顯退化）
+    expect(parseMs).toBeLessThan(5_000);
+    expect(firstSyncMs).toBeLessThan(8_000);
+    expect(identicalSyncMs).toBeLessThan(4_000);
+    expect(indexMs).toBeLessThan(4_000);
+    expect(budgetMs).toBeLessThan(3_000);
+  });
+
+  it('真實 CSV 再同步保留本機對帳', () => {
+    const sample = rows.slice(0, 40).map((r, i) =>
+      i < 5 ? ({ ...r, isReconciled: true } as RawRecord) : { ...r },
+    );
+    const incoming = sample.map((r) => {
+      const next = { ...r, 備註: `${r['備註'] || ''}|touched` };
+      delete (next as { isReconciled?: boolean }).isReconciled;
+      return next;
+    });
+    const synced = syncSnapshotByUid(sample, incoming);
+    const preserved = synced.records.filter((r) => r.isReconciled === true);
+    expect(preserved.length).toBe(5);
+    expect(synced.updated).toBeGreaterThan(0);
   });
 });
 
