@@ -108,6 +108,36 @@ export const readFileContent = async (fileObjOrUri: unknown, encoding: string): 
   }
 };
 
+export type CsvParseErrorCode =
+  | 'UNPAIRED_QUOTES'
+  | 'TOO_FEW_LINES'
+  | 'MISSING_HEADERS'
+  | 'COLUMN_COUNT';
+
+export class CsvParseError extends Error {
+  readonly code: CsvParseErrorCode;
+
+  constructor(code: CsvParseErrorCode, message: string) {
+    super(message);
+    this.name = 'CsvParseError';
+    this.code = code;
+  }
+}
+
+/** AndroMoney 完整匯出必要表頭（缺一不可；外幣欄仍允許任意幣別值） */
+export const REQUIRED_ANDRO_MONEY_HEADERS = [
+  'Id',
+  '幣別',
+  '金額',
+  '分類',
+  '日期',
+  '付款(轉出)',
+  '收款(轉入)',
+  '備註',
+  '專案',
+  'uid',
+] as const;
+
 /** 僅在引號外換行才切列，保留備註等多行欄位。 */
 export const splitCsvRecords = (csvText: string): string[] => {
   const records: string[] = [];
@@ -134,11 +164,14 @@ export const splitCsvRecords = (csvText: string): string[] => {
     }
     current += char;
   }
+  if (inQuotes) {
+    throw new CsvParseError('UNPAIRED_QUOTES', 'CSV 引號未成對，可能檔案截斷或欄位錯位');
+  }
   if (current.trim() !== '') records.push(current);
   return records;
 };
 
-const parseCsvLine = (line: string): string[] => {
+const parseCsvLine = (line: string, rowLabel = '資料列'): string[] => {
   const result: string[] = [];
   let current = '';
   let inQuotes = false;
@@ -159,29 +192,59 @@ const parseCsvLine = (line: string): string[] => {
       current += char;
     }
   }
+  if (inQuotes) {
+    throw new CsvParseError('UNPAIRED_QUOTES', `${rowLabel} 引號未成對`);
+  }
   result.push(current.trim());
   return result;
 };
+
+function cleanHeaderName(header: string): string {
+  return header.replace(/^"|"$/g, '').replace(/^\uFEFF/, '').trim();
+}
+
+export function assertAndroMoneyHeaders(headers: string[]): void {
+  const set = new Set(headers.map(cleanHeaderName));
+  const missing = REQUIRED_ANDRO_MONEY_HEADERS.filter((name) => !set.has(name));
+  if (missing.length > 0) {
+    throw new CsvParseError(
+      'MISSING_HEADERS',
+      `表頭缺少必要欄位：${missing.join('、')}`,
+    );
+  }
+}
 
 // 輔助函數：解析 CSV 數據，處理引號並移除多餘空白
 export const parseCsvData = (csvText: string): RawRecord[] => {
   const lines = splitCsvRecords(csvText);
 
   if (lines.length < 3) {
-    throw new Error('CSV 檔案的格式不符合預期 (至少需要 3 行數據，包含標題)。');
+    throw new CsvParseError(
+      'TOO_FEW_LINES',
+      'CSV 檔案的格式不符合預期（至少需要 meta、表頭、一筆資料）。',
+    );
   }
 
-  const headers = parseCsvLine(lines[1]);
+  const rawHeaders = parseCsvLine(lines[1], '表頭');
+  const headers = rawHeaders.map(cleanHeaderName);
+  assertAndroMoneyHeaders(headers);
+  const expectedColumns = headers.length;
 
-  const rows = lines.slice(2).map(line => {
-    const values = parseCsvLine(line);
+  const rows = lines.slice(2).map((line, index) => {
+    const rowNo = index + 1;
+    const values = parseCsvLine(line, `第 ${rowNo} 筆`);
+    if (values.length !== expectedColumns) {
+      throw new CsvParseError(
+        'COLUMN_COUNT',
+        `第 ${rowNo} 筆欄位數為 ${values.length}，表頭為 ${expectedColumns}；拒絕同步以避免欄位錯位`,
+      );
+    }
+
     const rowObject: Record<string, string> = {};
-    headers.forEach((header, index) => {
-      // 移除引號與 BOM (Byte Order Mark)；備註等欄位保留內部換行。
-      const cleanHeader = header.replace(/^"|"$/g, '').replace(/^\uFEFF/, '').trim();
-      const rawValue = values[index] ?? '';
+    headers.forEach((header, colIndex) => {
+      const rawValue = values[colIndex] ?? '';
       const unquoted = rawValue.replace(/^"|"$/g, '');
-      rowObject[cleanHeader] = cleanHeader === '備註' ? unquoted : unquoted.trim();
+      rowObject[header] = header === '備註' ? unquoted : unquoted.trim();
     });
 
     // 兼容性映射：AndroMoney 常用 '主類別'，程式碼常用 '分類'
@@ -369,6 +432,72 @@ export function validateSnapshotRecords(incoming: RawRecord[]): void {
   }
 }
 
+export type SnapshotDiffPreview = {
+  added: number;
+  updated: number;
+  unchanged: number;
+  removed: number;
+  removedIds: string[];
+  /** 刪除佔本機比例；用於大量刪除警告 */
+  removedRatio: number;
+};
+
+/** 是否需要 bump ledger／寫入 SQLite（相同快照應為 false） */
+export function hasSnapshotLedgerChanges(
+  result: Pick<UpsertResult, 'added' | 'updated' | 'removed'> | SnapshotDiffPreview,
+): boolean {
+  return result.added > 0 || result.updated > 0 || result.removed > 0;
+}
+
+/**
+ * 只計算差分，不視為「已套用」。驗證失敗會丟錯且不應寫入。
+ * 歷史外幣不會阻止預覽／同步（匯率未知僅影響加總）。
+ */
+export function previewSnapshotDiff(
+  existing: RawRecord[],
+  incoming: RawRecord[],
+): SnapshotDiffPreview {
+  validateSnapshotRecords(incoming);
+
+  const existingIds: string[] = [];
+  const existingById = new Map<string, RawRecord>();
+  existing.forEach((r) => {
+    const id = String(r.id || '').trim();
+    if (!id) return;
+    existingIds.push(id);
+    existingById.set(id, r);
+  });
+
+  const incomingIds = new Set<string>();
+  let added = 0;
+  let updated = 0;
+  let unchanged = 0;
+
+  incoming.forEach((r) => {
+    const id = String(r.id || '').trim();
+    incomingIds.add(id);
+    const prev = existingById.get(id);
+    if (!prev) {
+      added += 1;
+      return;
+    }
+    if (androMoneyFieldsEqual(prev, r)) unchanged += 1;
+    else updated += 1;
+  });
+
+  const removedIds = existingIds.filter((id) => !incomingIds.has(id));
+  const removed = removedIds.length;
+  const base = existingIds.length;
+  return {
+    added,
+    updated,
+    unchanged,
+    removed,
+    removedIds,
+    removedRatio: base > 0 ? removed / base : 0,
+  };
+}
+
 /**
  * 完整歷史 CSV 快照同步（AndroMoney 為真相來源）。
  * - 新 UID → 新增
@@ -376,11 +505,6 @@ export function validateSnapshotRecords(incoming: RawRecord[]): void {
  * - 同 UID、內容相同 → unchanged
  * - 本機有、CSV 無 → 刪除
  */
-/** 是否需要 bump ledger／寫入 SQLite（相同快照應為 false） */
-export function hasSnapshotLedgerChanges(result: UpsertResult): boolean {
-  return result.added > 0 || result.updated > 0 || result.removed > 0;
-}
-
 export function syncSnapshotByUid(
   existing: RawRecord[],
   incoming: RawRecord[],

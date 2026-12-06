@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useMemo } from 'react';
 import { formatInteger } from '../../../utils/format';
-import { View, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Platform } from 'react-native';
+import { View, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Platform, Alert } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
 import { useFinanceRecords, useFinanceSettings } from '../../../context/FinanceContext';
 import {
@@ -8,9 +8,12 @@ import {
     parseCsvData,
     analyzeImport,
     validateSnapshotRecords,
+    previewSnapshotDiff,
+    CsvParseError,
     SnapshotSyncError,
     type ImportReport,
     type UpsertResult,
+    type SnapshotDiffPreview,
 } from '../../../services/records/csvImportService';
 import { shareAndroMoneyCsv } from '../../../services/records/androMoneyCsvExport';
 import { RawRecord, CustomAccountMappings } from '../../../types';
@@ -20,6 +23,7 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import { hapticSuccess, hapticLight } from '../../../utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
 import { AccountMappingModal } from '../../account';
+import { buildSnapshotConfirmCopy, formatSnapshotDiffSummary } from '../uploadViewModel';
 
 interface UploadSectionProps {
     onUploadSuccess?: () => void;
@@ -39,6 +43,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
     const [error, setError] = useState<string | null>(null);
     const [importReport, setImportReport] = useState<ImportReport | null>(null);
     const [mergeStats, setMergeStats] = useState<UpsertResult | null>(null);
+    const [diffPreview, setDiffPreview] = useState<SnapshotDiffPreview | null>(null);
     const [unmappedList, setUnmappedList] = useState<string[]>([]);
     const [isMappingModalVisible, setIsMappingModalVisible] = useState(false);
     const hasExistingData = records.length > 0;
@@ -49,6 +54,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
         setError(null);
         setImportReport(null);
         setMergeStats(null);
+        setDiffPreview(null);
     };
 
     const handlePickFile = useCallback(async () => {
@@ -72,12 +78,36 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
         }
     }, []);
 
+    const applySync = useCallback((parsedRecords: RawRecord[]) => {
+        const report = analyzeImport(parsedRecords, customMappings);
+        const stats = syncSnapshot(parsedRecords);
+        setImportReport(report);
+        setMergeStats(stats);
+        setDiffPreview({
+            added: stats.added,
+            updated: stats.updated,
+            unchanged: stats.unchanged,
+            removed: stats.removed,
+            removedIds: [],
+            removedRatio: records.length > 0 ? stats.removed / records.length : 0,
+        });
+        hapticSuccess();
+
+        if (report.unmappedAccounts.length > 0) {
+            setUnmappedList(report.unmappedAccounts);
+            setIsMappingModalVisible(true);
+        } else if (onUploadSuccess) {
+            setTimeout(() => onUploadSuccess(), 1600);
+        }
+    }, [customMappings, syncSnapshot, records.length, onUploadSuccess]);
+
     const handleParse = useCallback(async () => {
         if (!selectedFileUri && !selectedFileObj) return;
         setLoading(true);
         setError(null);
         setImportReport(null);
         setMergeStats(null);
+        setDiffPreview(null);
         try {
             // Native 一律走 uri；Web 才用 File object。避免 RN 全域 File 誤判。
             const targetFile =
@@ -85,35 +115,55 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                     ? selectedFileObj
                     : (selectedFileUri || selectedFileObj);
             const csvText = await readFileContent(targetFile, encoding);
+            // 解析／驗證失敗不得改動本機
             const parsedRecords: RawRecord[] = parseCsvData(csvText);
-            // 先驗證 UID／格式，失敗則不寫入、不刪除本機資料
             validateSnapshotRecords(parsedRecords);
 
-            const report = analyzeImport(parsedRecords, customMappings);
-            const stats = syncSnapshot(parsedRecords);
-            setImportReport(report);
-            setMergeStats(stats);
-            hapticSuccess();
+            const preview = previewSnapshotDiff(records, parsedRecords);
+            setDiffPreview(preview);
+            const copy = buildSnapshotConfirmCopy(preview, records.length);
 
-            if (report.unmappedAccounts.length > 0) {
-                setUnmappedList(report.unmappedAccounts);
-                setIsMappingModalVisible(true);
-            } else if (onUploadSuccess) {
-                setTimeout(() => onUploadSuccess(), 1600);
+            if (copy.isNoop) {
+                const report = analyzeImport(parsedRecords, customMappings);
+                setImportReport(report);
+                setMergeStats({
+                    records: [],
+                    added: 0,
+                    updated: 0,
+                    unchanged: preview.unchanged,
+                    kept: preview.unchanged,
+                    removed: 0,
+                });
+                Alert.alert(copy.title, copy.message);
+                return;
             }
+
+            Alert.alert(copy.title, copy.message, [
+                { text: '取消', style: 'cancel' },
+                {
+                    text: preview.removed > 0 ? '確認同步並刪除' : '確認同步',
+                    style: preview.removed > 0 ? 'destructive' : 'default',
+                    onPress: () => applySync(parsedRecords),
+                },
+            ]);
         } catch (e: any) {
             const detail = e?.message || String(e) || '未知錯誤';
-            const prefix = e instanceof SnapshotSyncError ? '同步中止：' : '解析失敗：';
+            const prefix =
+                e instanceof SnapshotSyncError || e instanceof CsvParseError
+                    ? '同步中止：'
+                    : '解析失敗：';
             setError(`${prefix}${detail}`);
+            setDiffPreview(null);
+        } finally {
+            setLoading(false);
         }
-        setLoading(false);
     }, [
         selectedFileUri,
         selectedFileObj,
         encoding,
-        syncSnapshot,
-        onUploadSuccess,
+        records,
         customMappings,
+        applySync,
     ]);
 
     const handleSaveMappings = async (newMappings: CustomAccountMappings) => {
@@ -168,7 +218,7 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                             <Ionicons name="cloud-upload-outline" size={40} color={colors.primary} />
                         </View>
                         <Text style={styles.uploadTitle}>選擇 CSV 檔案</Text>
-                        <Text style={styles.uploadSubtitle}>支援 AndroMoney 匯出格式（uid 增量合併）</Text>
+                        <Text style={styles.uploadSubtitle}>支援 AndroMoney 完整歷史 CSV（依 UID 快照同步）</Text>
                     </Pressable>
                 </View>
 
@@ -222,8 +272,15 @@ export default function UploadSection({ onUploadSuccess }: UploadSectionProps) {
                         <Text style={styles.encodingLabel}>同步方式</Text>
                         <Text style={styles.modeHint}>
                             以完整 AndroMoney CSV 為真相來源：依 UID 新增／更新／刪除，並保留本機對帳狀態。
-                            目前本機 {formatInteger(records.length)} 筆。
+                            有刪除時會先預覽並請你確認。目前本機 {formatInteger(records.length)} 筆。
                         </Text>
+                    </View>
+                ) : null}
+
+                {diffPreview && !successVisible ? (
+                    <View style={styles.previewCard}>
+                        <Text style={styles.previewTitle}>同步預覽（尚未寫入）</Text>
+                        <Text style={styles.previewLine}>{formatSnapshotDiffSummary(diffPreview)}</Text>
                     </View>
                 ) : null}
 
@@ -455,6 +512,17 @@ const createStyles = (colors: AppColors, typography: ReturnType<typeof useAppThe
     encodingBtnText: { ...typography.body, fontWeight: '600', color: colors.textMuted },
     encodingBtnTextActive: { color: colors.textWhite },
     modeHint: { ...typography.bodySm, color: colors.textMuted, marginTop: 10, lineHeight: 18 },
+    previewCard: {
+        marginTop: 16,
+        padding: 14,
+        borderRadius: RADIUS.md,
+        backgroundColor: colors.surfaceContainer,
+        borderWidth: 1,
+        borderColor: colors.outlineVariant,
+        gap: 4,
+    },
+    previewTitle: { ...typography.body, fontWeight: '700', color: colors.textPrimary },
+    previewLine: { ...typography.bodySm, color: colors.textSecondary, lineHeight: 20 },
     actionSection: { marginTop: 28 },
     uploadBtn: { backgroundColor: colors.primary, minHeight: 56, paddingHorizontal: 18, borderRadius: RADIUS.lg, alignItems: 'center', justifyContent: 'center' },
     uploadBtnDisabled: { backgroundColor: colors.surfaceContainer, shadowOpacity: 0, borderWidth: 1, borderColor: colors.outlineVariant },
