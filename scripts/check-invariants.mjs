@@ -120,6 +120,30 @@ for (const file of files) {
   });
 }
 
+// 6) 匯率常數只允許 parsing／config；UI／其他 domain 經 financialPolicy
+const EXCHANGE_ALLOW = new Set([
+  'config/constants.ts',
+  'services/core/parsing.ts',
+  'services/core/financialPolicy.ts',
+]);
+for (const file of files) {
+  const r = rel(file);
+  if (EXCHANGE_ALLOW.has(r)) continue;
+  const lines = linesOf(file);
+  lines.forEach((line, idx) => {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('//') || trimmed.startsWith('*') || trimmed.startsWith('/*')) return;
+    if (/EXCHANGE_RATES/.test(line)) {
+      add(
+        'no-direct-exchange-rates',
+        file,
+        idx + 1,
+        '禁止直接讀 EXCHANGE_RATES；改由 services/core/financialPolicy（convertAmountToTwd／getExchangeRate）',
+      );
+    }
+  });
+}
+
 if (JSON_OUT) {
   console.log(JSON.stringify({ ok: violations.length === 0, violations }, null, 2));
 } else if (violations.length === 0) {

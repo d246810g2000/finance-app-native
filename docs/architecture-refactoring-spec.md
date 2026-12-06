@@ -390,8 +390,8 @@ plugins/
 
 - **不**合併模組 README／feature-map。  
 - 確保每份唯一責任、刪重複架構規則（重複處改指向 `architecture.md`）。  
-- Migration script 歸類：低優先，移到 `scripts/migrations/` 即可。  
-- reconciliation 轉發檔移除：最低優先。
+- Migration script：已移至 `scripts/migrations/`。  
+- reconciliation 轉發檔：目前無多餘 shim（`services/reconciliation/index.ts` 為正式 barrel）。
 
 ---
 
@@ -419,7 +419,7 @@ plugins/
 | P5.1 | 5 | Context／計算回歸測 | ✅（含 buildSearchMetadata；完整 Provider 整合測可續） |
 | P5.2 | 5 | Widget 模板外提 | ✅ |
 | P5.3 | 5 | Assets 優化 | ✅（icon/adaptive 1024；splash 1284×2778；favicon 48；仍共用同一圖稿） |
-| P5.4 | 5 | 文件去重（不合併） | ✅（本輪只更新入口／feature-map，未合併 README） |
+| P5.4 | 5 | 文件去重（不合併） | ✅（migrations 歸類；EXCHANGE_RATES invariant） |
 
 ---
 
@@ -447,3 +447,4 @@ plugins/
 | 2026-12-06 | Phase 5：budget-widget 模板外提；assets 四圖相同 SHA 列為待辦 |
 | 2026-12-06 | 續：Records／Budget／Upload viewModel + buildSearchMetadata 測 |
 | 2026-12-06 | 續：Search viewModel／FilterRow；assets 正確尺寸 |
+| 2026-12-06 | 收尾：scripts/migrations；no-direct-exchange-rates invariant |

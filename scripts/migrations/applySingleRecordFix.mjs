@@ -4,8 +4,8 @@
  * 預設只預覽，加 --apply 才寫入新 CSV（不覆蓋原檔）。
  *
  * 用法：
- *   node scripts/applySingleRecordFix.mjs --csv ~/Desktop/AndroMoney.csv --id 50 --field 分類 --value 餐飲食品 --sub 飲料
- *   node scripts/applySingleRecordFix.mjs ... --apply --out ~/Desktop/AndroMoney_patched.csv
+ *   node scripts/migrations/applySingleRecordFix.mjs --csv ~/Desktop/AndroMoney.csv --id 50 --field 分類 --value 餐飲食品 --sub 飲料
+ *   node scripts/migrations/applySingleRecordFix.mjs ... --apply --out ~/Desktop/AndroMoney_patched.csv
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -85,7 +85,7 @@ function main() {
   const args = parseArgs(process.argv);
   if (!args.csv || !args.id || !args.field || args.value === null) {
     console.error(`用法:
-  node scripts/applySingleRecordFix.mjs --csv <path> --id <Id> --field <欄位> --value <新值> [--sub <子分類>] [--apply] [--out <path>]
+  node scripts/migrations/applySingleRecordFix.mjs --csv <path> --id <Id> --field <欄位> --value <新值> [--sub <子分類>] [--apply] [--out <path>]
 
 安全欄位：分類、子分類、專案、備註、商家(公司)
 預設只預覽；加 --apply 才輸出新 CSV（不覆蓋原檔）`);

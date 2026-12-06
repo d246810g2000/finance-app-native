@@ -88,7 +88,7 @@
 | 指令 | 用途 |
 |------|------|
 | `npm run audit:records` | 唯讀稽核報告 → `data/record-optimization.report.json` |
-| `node scripts/applySingleRecordFix.mjs --id <Id> --field 分類 --value 餐飲食品` | 單筆修正預覽（需確認後才寫入） |
+| `node scripts/migrations/applySingleRecordFix.mjs --id <Id> --field 分類 --value 餐飲食品` | 單筆修正預覽（需確認後才寫入） |
 
 ---
 
