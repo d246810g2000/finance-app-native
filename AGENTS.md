@@ -46,6 +46,8 @@ npm start
 app/           → URL／導航殼（薄 re-export）
 features/      → 畫面＋該頁 viewModel（功能共置）
 services/<d>/  → 純領域邏輯（health／ledger／records／…）
+config/        → 靜態帳戶／匯率常數
+types/         → 跨層型別
 context/       → 唯一 mutation 閘道
 components/    → 僅 ui／layout 跨 feature primitive
 ```
@@ -57,5 +59,6 @@ components/    → 僅 ui／layout 跨 feature primitive
 
 ## Testing / hygiene
 
-- Jest = Node + ts-jest；邏輯測 services／features。SQLite 測注入 fake DB。
+- Jest = Node + ts-jest；單元測**共置**於 `services|features|utils`；CSV fixture 在 `__tests__/fixtures/`。
+- SQLite 測注入 fake DB。
 - 勿提交 `data/`、`credentials/`、`.env*.local`、`android/`、`ios/`、`coverage/`。

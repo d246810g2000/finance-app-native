@@ -7,7 +7,7 @@ import { AppColors, RADIUS } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import SheetHandle from '../../../components/ui/SheetHandle';
-import { ACCOUNT_CATEGORIES } from '../../../constants';
+import { ACCOUNT_CATEGORIES } from '../../../config/constants';
 import { hapticSuccess, hapticLight } from '../../../utils/haptics';
 
 interface AccountSettingsModalProps {

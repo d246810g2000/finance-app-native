@@ -4,7 +4,7 @@ import {
   PERSONAL_ACCOUNT_CATEGORIES,
   SHARED_ACCOUNT_CATEGORIES,
   SHARED_ACCOUNTS,
-} from '../../constants';
+} from '../../config/constants';
 
 export type StockTradeSide = 'buy' | 'sell';
 export type StockOwnership = 'personal' | 'shared';

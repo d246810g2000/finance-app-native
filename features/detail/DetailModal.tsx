@@ -14,7 +14,7 @@ import SegmentedControl from '../../components/ui/SegmentedControl';
 import SortChips from '../../components/ui/SortChips';
 import SheetHeader from '../../components/ui/SheetHeader';
 import SheetHandle from '../../components/ui/SheetHandle';
-import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
+import { useBottomSheetSwipe } from '../../hooks/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
 import { TransformedRecord } from '../../types';
 import { DetailRow, createDetailRowStyles } from './components/DetailRow';

@@ -41,6 +41,9 @@ const featureMapFiles = [
   'app/README.md',
   'features/README.md',
   'services/README.md',
+  'docs/README.md',
+  'config/README.md',
+  '__tests__/README.md',
 ];
 
 const featureRoots = [
@@ -166,6 +169,43 @@ checks.push({
     ? 'services/ root has no flat modules (domain folders only)'
     : `flat services files: ${flatServiceTs.join(', ')}`,
   next: 'Move modules into services/<domain>/ — see docs/architecture.md',
+});
+
+const rootConstants = fs.existsSync(path.join(ROOT, 'constants.ts'));
+const rootTypesFile = fs.existsSync(path.join(ROOT, 'types.ts'));
+checks.push({
+  id: 'root-domain-files',
+  ok: !rootConstants && !rootTypesFile,
+  detail: !rootConstants && !rootTypesFile
+    ? 'domain constants/types live under config/ and types/'
+    : `legacy root files still present: ${[rootConstants && 'constants.ts', rootTypesFile && 'types.ts'].filter(Boolean).join(', ')}`,
+  next: 'Use config/constants.ts and types/index.ts',
+});
+
+const testsRootTs = fs.existsSync(path.join(ROOT, '__tests__'))
+  ? fs.readdirSync(path.join(ROOT, '__tests__')).filter((name) => name.endsWith('.test.ts'))
+  : [];
+const allowedRootTests = new Set(['performanceBenchmark.test.ts']);
+const strayRootTests = testsRootTs.filter((name) => !allowedRootTests.has(name));
+checks.push({
+  id: 'tests-colocated',
+  ok: strayRootTests.length === 0,
+  detail: strayRootTests.length === 0
+    ? '__tests__ root only keeps optional benchmarks; unit tests colocated'
+    : `stray __tests__ root files: ${strayRootTests.join(', ')}`,
+  next: 'Colocate *.test.ts next to modules; fixtures under __tests__/fixtures/',
+});
+
+const docsDump = ['docs/monthly-health-scope-report.html', 'docs/financial-health-report.md'].filter((f) =>
+  fs.existsSync(path.join(ROOT, f)),
+);
+checks.push({
+  id: 'docs-no-generated-dumps',
+  ok: docsDump.length === 0,
+  detail: docsDump.length === 0
+    ? 'docs/ has no generated analysis dumps'
+    : `move/delete dumps: ${docsDump.join(', ')}`,
+  next: 'Write analysis outputs to data/ (gitignored)',
 });
 
 const travelDetail = path.join(ROOT, 'app/travel/[name].tsx');

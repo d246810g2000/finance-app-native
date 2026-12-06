@@ -2,7 +2,7 @@ import {
   ACCOUNT_CATEGORIES,
   PERSONAL_ACCOUNTS,
   SHARED_ACCOUNTS,
-} from '../../constants';
+} from '../../config/constants';
 import type { CustomAccountMappings, RawRecord } from '../../types';
 
 export interface AttributionOptions {

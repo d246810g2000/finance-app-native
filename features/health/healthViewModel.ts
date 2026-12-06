@@ -1,5 +1,5 @@
 import type { BudgetGlobalConfig, BudgetRule, CustomAccountMappings, RawRecord, TransformedRecord } from '../../types';
-import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../config/constants';
 import {
   applyHealthScope,
   buildHealthDashboard,

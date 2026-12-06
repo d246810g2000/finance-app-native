@@ -1,3 +1,3 @@
-export { default as ReconciliationModal } from './components/ReconciliationModal';
-export { default as CreditCardManagementModal } from './components/CreditCardManagementModal';
-export type { ReconStatusFilter } from './components/ReconciliationModal';
+export { default as ReconciliationModal } from './ReconciliationModal';
+export { default as CreditCardManagementModal } from './CreditCardManagementModal';
+export type { ReconStatusFilter } from './ReconciliationModal';

@@ -1,5 +1,5 @@
 import type { RawRecord, AccountsSummaryMap, CustomAccountMappings, TrendDataPoint } from '../../types';
-import { ACCOUNT_CATEGORIES } from '../../constants';
+import { ACCOUNT_CATEGORIES } from '../../config/constants';
 import {
   getCategoryForAccount as getCategoryForAccountCore,
 } from '../core/attribution';

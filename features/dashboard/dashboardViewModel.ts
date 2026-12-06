@@ -12,7 +12,7 @@ import {
   isReimbursementCategory,
   splitFactor,
 } from '../../services/ledger/incomeScope';
-import { ASSET_CLASSES, getAssetClass } from '../../constants';
+import { ASSET_CLASSES, getAssetClass } from '../../config/constants';
 
 export interface DashboardAggregation {
   aggregatedSummary: AccountsSummaryMap;

@@ -9,7 +9,7 @@
  * - recurring：算不算經常性（儲蓄率分母、月平均）
  * - cashIn：算不算現金流入（現金流頁、帳戶餘額）
  */
-import { SHARED_ACCOUNTS } from '../../constants';
+import { SHARED_ACCOUNTS } from '../../config/constants';
 import { isTravelProjectName } from '../project/projectDefinitions';
 
 export type IncomeKind =

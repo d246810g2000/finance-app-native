@@ -8,10 +8,10 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import SheetHandle from '../../../components/ui/SheetHandle';
 import SegmentedControl from '../../../components/ui/SegmentedControl';
-import { useBottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
+import { useBottomSheetSwipe } from '../../../hooks/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
 import { CustomAccountMappings, CustomAccountMapping } from '../../../types';
-import { SHARED_ACCOUNTS, ACCOUNT_CATEGORIES } from '../../../constants';
+import { SHARED_ACCOUNTS, ACCOUNT_CATEGORIES } from '../../../config/constants';
 
 interface AccountMappingModalProps {
     visible: boolean;

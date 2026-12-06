@@ -1,0 +1,12 @@
+# docs/
+
+| 文件 | 用途 |
+|------|------|
+| [architecture.md](./architecture.md) | **先讀**：分層、路由、新功能放哪 |
+| [feature-map/](./feature-map/) | 使用者表面 → 怎麼進、成功長怎樣 |
+| [project-definitions.md](./project-definitions.md) | AndroMoney 專案語意 |
+| [record-tuning-guide.md](./record-tuning-guide.md) | 記帳優化／稽核指引 |
+| [design-system-m3.md](./design-system-m3.md) | M3 主題備註 |
+| [archive/](./archive/) | 歷史 roadmap／決策草稿（非現行契約） |
+
+分析產物（JSON／HTML／MD dump）寫入 `data/`（gitignore），不要放進本目錄。

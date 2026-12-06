@@ -39,7 +39,7 @@ import PickListSheet from './components/PickListSheet';
 import { buildInvestmentValuation } from '../../services/investment/investmentValuationService';
 import { loadStockInfoCache, type StockInfoCache } from '../../services/investment/stockInfoService';
 import { loadStockPriceCache, type StockPriceCache } from '../../services/investment/stockPriceService';
-import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../config/constants';
 import { MonthPageHeader } from '../../components/layout/PageDateHeader';
 import MonthPickerModal from '../../components/layout/MonthPickerModal';
 import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';

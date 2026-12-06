@@ -133,12 +133,15 @@ features/<name>/
 
 | 路徑 | 用途 |
 |------|------|
-| `types.ts` | 跨層型別（RawRecord…） |
-| `theme.ts` / `constants.ts` | 視覺與靜態常數 |
+| `types/` | 跨層型別（`RawRecord`…；`import from '…/types'`） |
+| `config/constants.ts` | 帳戶分類、匯率、資產類別 |
+| `theme.ts` | M3 視覺 token |
 | `context/` | Finance／UI／Theme |
 | `hooks/` | 跨 feature hooks |
 | `utils/` | 無領域工具（日期格式、haptics） |
 | `components/ui` · `layout` | 跨 feature primitive |
+
+測試共置：`services|features|utils` 旁的 `*.test.ts`；需本機 CSV 的整合測放 `__tests__/fixtures/`（見 [`__tests__/README.md`](../__tests__/README.md)）。
 
 ---
 

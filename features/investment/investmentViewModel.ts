@@ -26,7 +26,7 @@ import { StockInfoCache } from '../../services/investment/stockInfoService';
 import { computeInvestmentAssetTimeline } from '../../services/investment/investmentTimelineService';
 import { buildInvestmentPnlViewModel } from './investmentPnlViewModel';
 import { buildInvestmentPerformanceViewModel } from './investmentPerformanceViewModel';
-import { SHARED_ACCOUNTS } from '../../constants';
+import { SHARED_ACCOUNTS } from '../../config/constants';
 
 export interface InvestmentViewModelInput {
   records: RawRecord[];

@@ -8,7 +8,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../../components/ui/ModalBackdrop';
 import SheetHeader from '../../components/ui/SheetHeader';
 import SheetHandle from '../../components/ui/SheetHandle';
-import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
+import { useBottomSheetSwipe } from '../../hooks/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
 import { useFinanceRecords } from '../../context/FinanceContext';
 import NotificationService from '../../services/platform/notificationService';

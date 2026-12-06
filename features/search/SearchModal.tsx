@@ -9,7 +9,7 @@ import { useFinanceRecords, buildSearchMetadata, type SearchFilters } from '../.
 import { useFinanceUI } from '../../context/FinanceUIContext';
 import { AppColors, RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
 import HeaderMenuButton from '../../components/layout/HeaderMenuButton';
-import { DrumDatePicker } from './DrumDatePicker';
+import { DrumDatePicker } from './components/DrumDatePicker';
 import { MOTION_DURATION } from '../../components/ui/motion';
 
 interface SearchModalProps {

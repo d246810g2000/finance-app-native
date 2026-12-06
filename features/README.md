@@ -7,10 +7,14 @@
 ```
 features/<name>/
   index.ts              # export Screen / Modal
-  <Name>Screen.tsx      # 或 *Modal / *Route
-  components/           # 僅本 feature
+  <Name>Screen.tsx      # 或 *Modal / *Route（對外入口）
+  components/           # 僅本 feature 的子元件
   *ViewModel.ts         # 可選：畫面聚合
+  *.test.ts             # 可選：與 ViewModel 共置
 ```
+
+子元件勿堆在 feature 根層（例如 `DrumDatePicker`、`UploadSection` 應在 `components/`）。
+對帳等「只有 Modal」的表面：根層保留薄 re-export，實作可在 `components/`。
 
 ## 放這裡 vs `services/`
 

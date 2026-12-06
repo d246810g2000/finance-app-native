@@ -1,4 +1,4 @@
-import { EXCHANGE_RATES } from '../../constants';
+import { EXCHANGE_RATES } from '../../config/constants';
 import { parseFormattedDate } from '../../utils/dateUtils';
 import type { RawRecord } from '../../types';
 

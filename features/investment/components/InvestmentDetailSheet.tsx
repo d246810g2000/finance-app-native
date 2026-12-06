@@ -18,7 +18,7 @@ import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import SheetHeader from '../../../components/ui/SheetHeader';
 import SheetHandle from '../../../components/ui/SheetHandle';
 import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
-import { useBottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
+import { useBottomSheetSwipe } from '../../../hooks/useBottomSheetSwipe';
 import PositionDetailPanel from './PositionDetailPanel';
 import { formatQuotePrice } from './investmentTablePrimitives';
 import {

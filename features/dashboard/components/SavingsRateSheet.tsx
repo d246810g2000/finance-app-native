@@ -8,7 +8,7 @@ import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import SheetHeader from '../../../components/ui/SheetHeader';
 import SheetHandle from '../../../components/ui/SheetHandle';
 import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
-import type { BottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
+import type { BottomSheetSwipe } from '../../../hooks/useBottomSheetSwipe';
 import PeriodCard from './PeriodCard';
 import type { DashboardStyles } from './dashboardStyles';
 import type { AssetPeriodHistory } from '../assetViewModel';

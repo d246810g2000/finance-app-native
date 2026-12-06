@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { router } from 'expo-router';
 import { useAppTheme } from '../../context/ThemeContext';
-import UploadSection from './UploadSection';
+import UploadSection from './components/UploadSection';
 
 export default function UploadScreen() {
   const { colors } = useAppTheme();

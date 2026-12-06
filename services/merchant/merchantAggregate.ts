@@ -1,5 +1,5 @@
 import type { RawRecord } from '../../types';
-import { EXCHANGE_RATES } from '../../constants';
+import { EXCHANGE_RATES } from '../../config/constants';
 import { convertAmountToTwd } from '../core/parsing';
 import type { RecordIndex } from '../core/recordIndex';
 import { filterAndSortRecords } from '../ledger/aggregationService';

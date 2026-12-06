@@ -17,7 +17,7 @@ import {
   TransformedRecord,
 } from '../types';
 import { AppState, AppStateStatus } from 'react-native';
-import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../constants';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../config/constants';
 import {
   loadCustomAccountMappings,
   saveCustomAccountMappings,

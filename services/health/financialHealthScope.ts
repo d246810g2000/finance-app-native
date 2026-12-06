@@ -1,7 +1,7 @@
 /**
  * 財務健檢口徑：帳戶歸屬、專案 lens、收支列準備。
  */
-import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../config/constants';
 import type { RawRecord, TransformedRecord } from '../../types';
 import { transformRecordsForExport } from '../records/recordTransform';
 import { countExpenses } from '../ledger/monthExpenseLedger';

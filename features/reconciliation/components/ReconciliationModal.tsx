@@ -7,7 +7,7 @@ import { RADIUS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
-import { useBottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
+import { useBottomSheetSwipe } from '../../../hooks/useBottomSheetSwipe';
 import { useFinance } from '../../../context/FinanceContext';
 import { RawRecord } from '../../../types';
 import {

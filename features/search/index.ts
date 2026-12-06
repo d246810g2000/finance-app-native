@@ -1,2 +1,2 @@
 export { default as SearchModal } from './SearchModal';
-export { DrumDatePicker } from './DrumDatePicker';
+export { DrumDatePicker } from './components/DrumDatePicker';

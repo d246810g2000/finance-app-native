@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { GestureDetector } from 'react-native-gesture-handler';
 import Reanimated from 'react-native-reanimated';
-import type { BottomSheetSwipe } from './useBottomSheetSwipe';
+import type { BottomSheetSwipe } from '../../hooks/useBottomSheetSwipe';
 
 interface BottomSheetGestureWrapperProps {
     swipe: BottomSheetSwipe;
