@@ -38,11 +38,13 @@ export function buildHealthScreenData(input: HealthScreenInput) {
   const preparedRows: TransformedRecord[] = input.isFocused
     ? getIncomeExpenseRows(input.records, { splitProjects: input.budgetConfig.splitProjects })
     : [];
+  const today = input.today ?? new Date();
   const healthScope = {
     ownership: input.ownership,
     excludedAccounts: input.excludedAccounts,
     splitProjects: input.budgetConfig.splitProjects,
     preparedRows,
+    asOf: today,
   };
   const scopedRows = input.isFocused
     ? applyHealthScope(preparedRows, { ...healthScope, preparedRows: undefined })
@@ -65,7 +67,6 @@ export function buildHealthScreenData(input: HealthScreenInput) {
     : input.previousDashboard ??
       buildHealthDashboard([], input.targetMonth, input.budgetConfig, input.budgets, healthScope);
 
-  const today = input.today ?? new Date();
   const monthEndDate = monthEnd(input.targetMonth);
   const through = monthEndDate.getTime() > today.getTime() ? today : monthEndDate;
   const accountFilter = scopeAccounts(input.ownership);

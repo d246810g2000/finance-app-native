@@ -46,14 +46,20 @@ function isHouseholdSharedProject(project: string, splitProjects?: readonly stri
   return Boolean(splitProjects?.includes(name));
 }
 
-function matchesOwnership(
+/**
+ * 個人／共享歸屬（含家庭專案受益）。Budget／洞察必須共用此判斷，
+ * 禁止只依付款帳戶清單過濾。
+ */
+export function matchesHealthOwnership(
   account: string,
   project: string,
   ownership: HealthOwnership,
-  excludedAccounts: Set<string>,
+  excludedAccounts: Set<string> | readonly string[] = [],
   splitProjects?: readonly string[],
 ): boolean {
-  if (excludedAccounts.has(account)) return false;
+  const excluded =
+    excludedAccounts instanceof Set ? excludedAccounts : new Set(excludedAccounts);
+  if (excluded.has(account)) return false;
   const household = isHouseholdSharedProject(project, splitProjects);
   if (ownership === 'personal') {
     if (household) return false;
@@ -63,6 +69,46 @@ function matchesOwnership(
     return household || SHARED_ACCOUNT_SET.has(account);
   }
   return true;
+}
+
+function matchesOwnership(
+  account: string,
+  project: string,
+  ownership: HealthOwnership,
+  excludedAccounts: Set<string>,
+  splitProjects?: readonly string[],
+): boolean {
+  return matchesHealthOwnership(account, project, ownership, excludedAccounts, splitProjects);
+}
+
+/** Raw 列的帳戶欄：支出看付款、收入看收款。 */
+export function rawRecordAccount(record: RawRecord): string {
+  const payment = String(record['付款(轉出)'] || '').trim();
+  const receipt = String(record['收款(轉入)'] || '').trim();
+  return payment || receipt;
+}
+
+/**
+ * 依 Health ownership／排除帳戶過濾 raw（再交給 Budget）。
+ * 仍須由呼叫端套用 includedProjects；且不可再傳未過濾的 RecordIndex。
+ */
+export function filterRawRecordsByHealthOwnership(
+  records: RawRecord[],
+  scope?: HealthScopeOptions,
+): RawRecord[] {
+  if (!scope) return records;
+  const ownership = scope.ownership ?? 'all';
+  const excludedAccounts = scope.excludedAccounts ?? [];
+  if (ownership === 'all' && excludedAccounts.length === 0) return records;
+  return records.filter((record) =>
+    matchesHealthOwnership(
+      rawRecordAccount(record),
+      String(record['專案'] || '').trim(),
+      ownership,
+      excludedAccounts,
+      scope.splitProjects,
+    ),
+  );
 }
 
 export function isExcludedBurdenExpense(row: TransformedRecord): boolean {

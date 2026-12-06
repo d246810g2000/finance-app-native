@@ -18,8 +18,6 @@ import {
   inMonth,
   isExpense,
   isIncome,
-  monthEnd,
-  monthStart,
   recordDate,
   roundMoney,
   toMonthKey,
@@ -34,6 +32,7 @@ import type {
   SavingsMonth,
 } from './financialHealthTypes';
 import { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
+import { monthProgress, type MonthProgress } from './monthProgress';
 
 const DEFAULT_CONFIG = HEALTH_DEFAULT_CONFIG;
 
@@ -77,17 +76,6 @@ function scoreLivingSurplus(livingIncome: number, livingNet: number): number {
 
 const SCORE_BASELINE_MONTHS = 6;
 
-type MonthProgress = { elapsed: number; total: number; open: boolean };
-
-function monthProgress(targetMonth: Date, asOf: Date): MonthProgress {
-  const total = new Date(targetMonth.getFullYear(), targetMonth.getMonth() + 1, 0).getDate();
-  const now = asOf.getTime();
-  if (now < monthStart(targetMonth).getTime()) return { elapsed: 0, total, open: true };
-  if (now > monthEnd(targetMonth).getTime()) return { elapsed: total, total, open: false };
-  const elapsed = Math.min(total, Math.max(1, asOf.getDate()));
-  return { elapsed, total, open: elapsed < total };
-}
-
 function median(values: number[]): number {
   if (!values.length) return 0;
   const sorted = [...values].sort((a, b) => a - b);
@@ -112,7 +100,8 @@ function referenceLivingExpense(
     if (isFixedExpense(row, config)) fixed += amount;
     else variable += amount;
   }
-  const scale = progress.open && progress.elapsed > 0 ? progress.total / progress.elapsed : 1;
+  const scale =
+    progress.state === 'open' && progress.elapsed > 0 ? progress.total / progress.elapsed : 1;
   return roundMoney(fixed + variable * scale);
 }
 
@@ -245,7 +234,7 @@ export function computeHealthScore(
 
   const accountRows = getAccountScopedRows(records, scope);
   let housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config);
-  if (progress.open && housingBurden <= 0) {
+  if (progress.state === 'open' && housingBurden <= 0) {
     const priorHousing = sumHousingBurdenInMonth(accountRows, shiftMonth(targetMonth, -1), config);
     if (priorHousing > 0) housingBurden = priorHousing;
   }

@@ -56,66 +56,135 @@ export function emptyMonthlyAggregate(): MonthlyAggregate {
   };
 }
 
+function finalizeAggregate(partial: {
+  income: number;
+  expense: number;
+  fixedExpense: number;
+  variableExpense: number;
+  expenseCount: number;
+  categoryTotals: Record<string, number>;
+  incomeCategoryTotals: Record<string, number>;
+  cashFlowSplit: ReturnType<typeof emptyCashFlowSplit>;
+}): MonthlyAggregate {
+  return {
+    income: roundMoney(partial.income),
+    expense: roundMoney(partial.expense),
+    fixedExpense: roundMoney(partial.fixedExpense),
+    variableExpense: roundMoney(partial.variableExpense),
+    categoryTotals: partial.categoryTotals,
+    incomeCategoryTotals: Object.fromEntries(
+      Object.entries(partial.incomeCategoryTotals).map(([k, v]) => [k, roundMoney(v)]),
+    ),
+    expenseCount: partial.expenseCount,
+    cashFlowSplit: {
+      livingIncome: roundMoney(partial.cashFlowSplit.livingIncome),
+      investmentIncome: roundMoney(partial.cashFlowSplit.investmentIncome),
+      livingExpense: roundMoney(partial.cashFlowSplit.livingExpense),
+      investmentExpense: roundMoney(partial.cashFlowSplit.investmentExpense),
+      livingNet: roundMoney(partial.cashFlowSplit.livingNet),
+      investmentNet: roundMoney(partial.cashFlowSplit.investmentNet),
+    },
+  };
+}
+
+/** 單列累加進聚合（月份與任意日期窗共用）。 */
+function accumulateAggregateRow(
+  partial: {
+    income: number;
+    expense: number;
+    fixedExpense: number;
+    variableExpense: number;
+    expenseCount: number;
+    categoryTotals: Record<string, number>;
+    incomeCategoryTotals: Record<string, number>;
+    cashFlowSplit: ReturnType<typeof emptyCashFlowSplit>;
+  },
+  row: TransformedRecord,
+  config: BudgetGlobalConfig,
+): void {
+  if (isIncome(row)) {
+    const amt = expenseAbs(row);
+    partial.income += amt;
+    const main = row['主類別'] || '其他';
+    const sub = row['子類別'] || '';
+    const source = incomeSourceLabel(main, sub);
+    partial.incomeCategoryTotals[source] = (partial.incomeCategoryTotals[source] || 0) + amt;
+    accumulateCashFlowSplit(partial.cashFlowSplit, '收入', main, amt, sub);
+    return;
+  }
+  if (isExpense(row)) {
+    const amt = expenseAbs(row);
+    partial.expense += amt;
+    partial.expenseCount += 1;
+    const cat = row['主類別'] || '其他';
+    partial.categoryTotals[cat] = (partial.categoryTotals[cat] || 0) + amt;
+    accumulateCashFlowSplit(partial.cashFlowSplit, '支出', cat, amt, row['子類別'] || '');
+    if (isFixedExpense(row, config)) partial.fixedExpense += amt;
+    else partial.variableExpense += amt;
+  }
+}
+
+/**
+ * 任意日期區間聚合。比較類 MTD 必須走此函式，禁止讀整月 monthlyCache。
+ * 含 start／end 當日（以本地日曆毫秒比較）。
+ */
+export function aggregateDateWindow(
+  rows: TransformedRecord[],
+  start: Date,
+  end: Date,
+  config: BudgetGlobalConfig = DEFAULT_CONFIG,
+): MonthlyAggregate {
+  const startMs = start.getTime();
+  const endMs = end.getTime();
+  const partial = {
+    income: 0,
+    expense: 0,
+    fixedExpense: 0,
+    variableExpense: 0,
+    expenseCount: 0,
+    categoryTotals: {} as Record<string, number>,
+    incomeCategoryTotals: {} as Record<string, number>,
+    cashFlowSplit: emptyCashFlowSplit(),
+  };
+
+  for (const row of rows) {
+    const d = recordDate(row);
+    if (isNaN(d.getTime())) continue;
+    const t = d.getTime();
+    if (t < startMs || t > endMs) continue;
+    accumulateAggregateRow(partial, row, config);
+  }
+
+  return finalizeAggregate(partial);
+}
+
 export function aggregateMonth(
   rows: TransformedRecord[],
   target: Date,
   config: BudgetGlobalConfig = DEFAULT_CONFIG,
-  cache?: Map<string, MonthlyAggregate>
+  cache?: Map<string, MonthlyAggregate>,
 ): MonthlyAggregate {
   const cached = cache?.get(toMonthKey(target));
   if (cached) return cached;
-  let income = 0;
-  let expense = 0;
-  let fixedExpense = 0;
-  let variableExpense = 0;
-  let expenseCount = 0;
-  const categoryTotals: Record<string, number> = {};
-  const incomeCategoryTotals: Record<string, number> = {};
-  const cashFlowSplit = emptyCashFlowSplit();
+
+  const partial = {
+    income: 0,
+    expense: 0,
+    fixedExpense: 0,
+    variableExpense: 0,
+    expenseCount: 0,
+    categoryTotals: {} as Record<string, number>,
+    incomeCategoryTotals: {} as Record<string, number>,
+    cashFlowSplit: emptyCashFlowSplit(),
+  };
 
   for (const r of rows) {
     const d = recordDate(r);
     if (isNaN(d.getTime()) || !inMonth(d, target)) continue;
-
-    if (isIncome(r)) {
-      const amt = expenseAbs(r);
-      income += amt;
-      const main = r['主類別'] || '其他';
-      const sub = r['子類別'] || '';
-      const source = incomeSourceLabel(main, sub);
-      incomeCategoryTotals[source] = (incomeCategoryTotals[source] || 0) + amt;
-      accumulateCashFlowSplit(cashFlowSplit, '收入', main, amt, sub);
-    } else if (isExpense(r)) {
-      const amt = expenseAbs(r);
-      expense += amt;
-      expenseCount += 1;
-      const cat = r['主類別'] || '其他';
-      categoryTotals[cat] = (categoryTotals[cat] || 0) + amt;
-      accumulateCashFlowSplit(cashFlowSplit, '支出', cat, amt, r['子類別'] || '');
-      if (isFixedExpense(r, config)) fixedExpense += amt;
-      else variableExpense += amt;
-    }
+    accumulateAggregateRow(partial, r, config);
   }
 
-  return {
-    income: roundMoney(income),
-    expense: roundMoney(expense),
-    fixedExpense: roundMoney(fixedExpense),
-    variableExpense: roundMoney(variableExpense),
-    categoryTotals,
-    incomeCategoryTotals: Object.fromEntries(
-      Object.entries(incomeCategoryTotals).map(([k, v]) => [k, roundMoney(v)])
-    ),
-    expenseCount,
-    cashFlowSplit: {
-      livingIncome: roundMoney(cashFlowSplit.livingIncome),
-      investmentIncome: roundMoney(cashFlowSplit.investmentIncome),
-      livingExpense: roundMoney(cashFlowSplit.livingExpense),
-      investmentExpense: roundMoney(cashFlowSplit.investmentExpense),
-      livingNet: roundMoney(cashFlowSplit.livingNet),
-      investmentNet: roundMoney(cashFlowSplit.investmentNet),
-    },
-  };
+  return finalizeAggregate(partial);
 }
 
 export function buildMonthlyAggregateCache(

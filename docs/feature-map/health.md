@@ -4,11 +4,13 @@
 - 底部 Tab「健檢」
 
 ## 成功條件
-- [ ] 月切換與個人／共用 scope 影響 KPI
-- [ ] 點 KPI／洞察開 drilldown 明細（`features/health/healthDrilldown.ts`）
+- [ ] 月切換與個人／共用 scope 影響 KPI **與比較類洞察**（同一 ownership）
+- [ ] 未結束月份的跨月比較為「同經過天數」或明確標示推估（見洞察 `comparisonLabel`）
+- [ ] 「本月值得注意」列出可排序洞察；點卡片開 drilldown（交易／計算依據）
 - [ ] Sankey 與現金流分類一致
 
 ## 相關模組
-- Feature 包：`features/health/`（畫面、drilldown、components）
-- 領域：`services/health/*`（types／scope／helpers／aggregate／sankey／service、cashFlow、recurring、advance、dataQuality）
+- Feature 包：`features/health/`（畫面、drilldown、`InsightsSection`、components）
+- 領域：`services/health/*`（types／scope／helpers／aggregate／sankey／service、cashFlow、recurring、advance、dataQuality、merchant／outlier 趨勢）
 - 路由薄殼：`app/(tabs)/health.tsx`
+- 實作規格：[docs/specs/p0-p1-insights-center.md](../specs/p0-p1-insights-center.md)

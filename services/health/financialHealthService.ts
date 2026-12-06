@@ -39,8 +39,11 @@ export { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
 export type { RecurringCharge, UpcomingPayment } from './recurringCharges';
 export {
   applyHealthScope,
+  filterRawRecordsByHealthOwnership,
   getIncomeExpenseRows,
   inferHealthScopeLabel,
+  matchesHealthOwnership,
+  rawRecordAccount,
 } from './financialHealthScope';
 export {
   toMonthKey,
@@ -49,9 +52,19 @@ export {
   shiftMonth,
 } from './financialHealthHelpers';
 export {
+  aggregateDateWindow,
   aggregateMonth,
   buildMonthlyAggregateCache,
 } from './financialHealthAggregate';
+export type { MonthProgress, MonthState } from './monthProgress';
+export {
+  alignedElapsedWindow,
+  comparisonElapsedDays,
+  daysInMonth,
+  endOfDay,
+  monthAnalysisWindow,
+  monthProgress,
+} from './monthProgress';
 export {
   computeCashFlowSplitMonth,
   computeCashflowMonth,
