@@ -32,9 +32,15 @@ import {
     buildUntaggedGroupDrilldown,
     type HealthDrilldownResult,
 } from './healthDrilldown';
-import { buildDataQualityReport, groupUntaggedRecords } from '../../services/health/dataQualityService';
+import { groupUntaggedRecords } from '../../services/health/dataQualityService';
+import {
+    buildDataQualityCenter,
+    type DataQualityCenterItem,
+} from '../../services/health/dataQualityCenter';
 import UntaggedReviewSheet from './components/UntaggedReviewSheet';
 import PickListSheet from './components/PickListSheet';
+import DataQualityManageSheet from './components/DataQualityManageSheet';
+import { transformRecordsForExport } from '../../services/records/recordTransform';
 import { buildInvestmentValuation } from '../../services/investment/investmentValuationService';
 import { loadStockInfoCache, type StockInfoCache } from '../../services/investment/stockInfoService';
 import { loadStockPriceCache, type StockPriceCache } from '../../services/investment/stockPriceService';
@@ -76,6 +82,8 @@ export default function HealthScreen() {
         customMappings,
         recurringPrefs,
         setRecurringChargeStatus,
+        dataQualityPrefs,
+        setDataQualityItemStatus,
     } = useFinanceSettings();
     const isFocused = useIsFocused();
     const {
@@ -120,11 +128,15 @@ export default function HealthScreen() {
     const advance = screenData.advance;
     const netWorth = screenData.netWorth;
 
-    const dataQuality = useFocusedMemo(
+    const dataQualityCenter = useFocusedMemo(
         isFocused,
-        () => buildDataQualityReport(records, { excludedAccounts }),
-        [records, excludedAccounts],
+        () => buildDataQualityCenter(records, {
+            excludedAccounts,
+            prefs: dataQualityPrefs,
+        }),
+        [records, excludedAccounts, dataQualityPrefs],
     );
+    const dataQuality = dataQualityCenter.base;
 
     const [priceCache, setPriceCache] = useState<StockPriceCache | null>(null);
     const [infoCache, setInfoCache] = useState<StockInfoCache | null>(null);
@@ -158,6 +170,7 @@ export default function HealthScreen() {
     const [untaggedVisible, setUntaggedVisible] = useState(false);
     const [pickSheet, setPickSheet] = useState<'reminders' | null>(null);
     const [recurringManageVisible, setRecurringManageVisible] = useState(false);
+    const [dataQualityManageVisible, setDataQualityManageVisible] = useState(false);
 
     const managedRecurring = useMemo(
         () => applyRecurringPrefs(dashboard.recurring, recurringPrefs, scopedRows),
@@ -204,6 +217,7 @@ export default function HealthScreen() {
         setDrilldown(null);
         setPickSheet(null);
         setRecurringManageVisible(false);
+        setDataQualityManageVisible(false);
     }, [ownership, targetMonth]);
 
     const openScoreDrilldown = useCallback((scoreKey: keyof typeof dashboard.health.breakdown) => {
@@ -300,6 +314,26 @@ export default function HealthScreen() {
     }, [dataQuality, excludedAccounts, records]);
 
     const openUntaggedSheet = useCallback(() => setUntaggedVisible(true), []);
+    const openDataQualityCenter = useCallback(() => setDataQualityManageVisible(true), []);
+    const closeDataQualityCenter = useCallback(() => setDataQualityManageVisible(false), []);
+    const openDataQualityItem = useCallback((item: DataQualityCenterItem) => {
+        setDataQualityManageVisible(false);
+        if (item.kind === 'duplicate_group') {
+            openDuplicateDrilldown();
+            return;
+        }
+        if (item.kind === 'untagged_bucket') {
+            openUntaggedSheet();
+            return;
+        }
+        if (item.records.length) {
+            setDrilldown({
+                title: item.title,
+                subtitle: `${item.detail} · ${item.records.length} 筆`,
+                records: transformRecordsForExport(item.records),
+            });
+        }
+    }, [openDuplicateDrilldown, openUntaggedSheet]);
 
     const scoreColor = useCallback((score: number | null) => {
         if (score === null) return colors.textMuted;
@@ -450,9 +484,10 @@ export default function HealthScreen() {
                         />
 
                         <DataQualitySection
-                            dataQuality={dataQuality}
+                            report={dataQualityCenter}
                             onDuplicatePress={openDuplicateDrilldown}
                             onUntaggedPress={openUntaggedSheet}
+                            onOpenCenter={openDataQualityCenter}
                         />
 
                         <ExpenseMix
@@ -496,6 +531,14 @@ export default function HealthScreen() {
                 onClose={closeRecurringManage}
                 onViewTransactions={onManagedRecurringView}
                 onSetStatus={setRecurringChargeStatus}
+            />
+
+            <DataQualityManageSheet
+                visible={dataQualityManageVisible}
+                report={dataQualityCenter}
+                onClose={closeDataQualityCenter}
+                onOpenItem={openDataQualityItem}
+                onSetStatus={setDataQualityItemStatus}
             />
 
             <UntaggedReviewSheet

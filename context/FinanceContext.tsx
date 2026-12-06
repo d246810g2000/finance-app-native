@@ -45,6 +45,12 @@ import {
   type RecurringPrefs,
 } from '../services/health/recurringPrefsService';
 import {
+  loadDataQualityPrefs,
+  setDataQualityItemStatus as setDataQualityItemStatusService,
+  type DataQualityPrefs,
+  type DataQualityReviewStatus,
+} from '../services/health/dataQualityPrefsService';
+import {
   syncSnapshotByUid,
   hasSnapshotLedgerChanges,
   type UpsertResult,
@@ -117,6 +123,8 @@ export interface FinanceSettingsContextType {
   saveCreditCardSettings: (settings: CreditCardSettingsMap) => Promise<void>;
   recurringPrefs: RecurringPrefs;
   setRecurringChargeStatus: (chargeId: string, status: RecurringManageStatus) => Promise<void>;
+  dataQualityPrefs: DataQualityPrefs;
+  setDataQualityItemStatus: (itemId: string, status: DataQualityReviewStatus) => Promise<void>;
 }
 
 export type FinanceContextType = FinanceRecordsContextType & FinanceSettingsContextType;
@@ -178,6 +186,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
   const [persistenceError, setPersistenceError] = useState<string | null>(null);
   const [globalExcludeTravel, setGlobalExcludeTravel] = useState(false);
   const [recurringPrefs, setRecurringPrefs] = useState<RecurringPrefs>({ byId: {} });
+  const [dataQualityPrefs, setDataQualityPrefs] = useState<DataQualityPrefs>({ byId: {} });
   const [customMappings, setCustomMappings] = useState<CustomAccountMappings>({});
   const [excludedAccounts, setExcludedAccounts] = useState<string[]>([]);
   const [budgetConfig, setBudgetConfig] = useState<BudgetGlobalConfig>({
@@ -230,7 +239,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       loadCreditCardSettings(),
       loadProjectPrefs(),
       loadRecurringPrefs(),
-    ]).then(([mappings, exclusions, config, rules, cards, projectPrefs, recurring]) => {
+      loadDataQualityPrefs(),
+    ]).then(([mappings, exclusions, config, rules, cards, projectPrefs, recurring, qualityPrefs]) => {
       setCustomMappings(mappings);
       setExcludedAccounts(exclusions);
       setBudgetConfig(config);
@@ -238,6 +248,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       setCreditCardSettings(cards);
       setGlobalExcludeTravel(projectPrefs.globalExcludeTravel);
       setRecurringPrefs(recurring);
+      setDataQualityPrefs(qualityPrefs);
     });
   }, []);
 
@@ -324,6 +335,19 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       console.error('Failed to save recurring charge status', error);
       showPersistenceIssueAlert('無法儲存固定支出狀態。');
       setPersistenceError('無法儲存固定支出狀態。');
+      throw error;
+    }
+  }, []);
+
+  const setDataQualityItemStatus = useCallback(async (itemId: string, status: DataQualityReviewStatus) => {
+    try {
+      const next = await setDataQualityItemStatusService(itemId, status);
+      setDataQualityPrefs(next);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save data quality status', error);
+      showPersistenceIssueAlert('無法儲存資料品質複核狀態。');
+      setPersistenceError('無法儲存資料品質複核狀態。');
       throw error;
     }
   }, []);
@@ -547,6 +571,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       saveCreditCardSettings,
       recurringPrefs,
       setRecurringChargeStatus,
+      dataQualityPrefs,
+      setDataQualityItemStatus,
     }),
     [
       globalExcludeTravel,
@@ -565,6 +591,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       saveCreditCardSettings,
       recurringPrefs,
       setRecurringChargeStatus,
+      dataQualityPrefs,
+      setDataQualityItemStatus,
     ],
   );
 
