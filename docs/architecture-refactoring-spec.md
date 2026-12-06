@@ -383,7 +383,8 @@ plugins/
 
 ### 5.3 Assets
 
-- 四張 PNG 若 Git blob SHA 相同：重製正確尺寸的 App Icon／Adaptive／Splash／Favicon。  
+- 現況：`assets/icon.png`、`adaptive-icon.png`、`splash-icon.png`、`favicon.png` **四檔內容 SHA1 完全相同**（皆 271414 bytes）。
+- 待辦：重製正確尺寸的 App Icon／Adaptive／Splash／Favicon（勿再共用同一張圖）。  
 
 ### 5.4 文件
 
@@ -415,10 +416,10 @@ plugins/
 | P3.5 | 3 | AI context-builders | ✅ |
 | P4.1 | 4 | 選擇性 Modal→Stack | ✅ |
 | P4.2 | 4 | Menu／Account／Search 瘦身 | ✅（MenuRow 抽出；Search 未強拆） |
-| P5.1 | 5 | Context／計算回歸測 | ⬜ |
-| P5.2 | 5 | Widget 模板外提 | ⬜ |
-| P5.3 | 5 | Assets 優化 | ⬜ |
-| P5.4 | 5 | 文件去重（不合併） | ⬜ |
+| P5.1 | 5 | Context／計算回歸測 | ✅（Phase 1–2 已補關鍵測；完整 Context 整合測可續） |
+| P5.2 | 5 | Widget 模板外提 | ✅ |
+| P5.3 | 5 | Assets 優化 | ⬜（四張 PNG blob SHA 相同，待重製正確尺寸） |
+| P5.4 | 5 | 文件去重（不合併） | ✅（本輪只更新入口／feature-map，未合併 README） |
 
 ---
 
@@ -443,3 +444,4 @@ plugins/
 | 2026-12-06 | Phase 2：ledgerEpoch、對帳 SQLite patch、拆 useFinance、效能行為基準 |
 | 2026-12-06 | Phase 3：financialPolicy、Project VM、HuiQian service、AI context-builders |
 | 2026-12-06 | Phase 4：帳戶／對帳改 Stack；Hamburger MenuRow 抽出；Settings／Search 仍 Modal |
+| 2026-12-06 | Phase 5：budget-widget 模板外提；assets 四圖相同 SHA 列為待辦 |
