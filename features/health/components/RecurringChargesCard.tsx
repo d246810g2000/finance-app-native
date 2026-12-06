@@ -1,11 +1,11 @@
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import AppPressable from '../ui/AppPressable';
-import { useAppTheme } from '../../context/ThemeContext';
-import { formatMoney } from '../../utils/format';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
-import type { RecurringCharge } from '../../services/financialHealthService';
-import { formatRecurringCadence } from '../../services/recurringCharges';
+import AppPressable from '../../../components/ui/AppPressable';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { formatMoney } from '../../../utils/format';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
+import type { RecurringCharge } from '../../../services/financialHealthService';
+import { formatRecurringCadence } from '../../../services/recurringCharges';
 import { RECURRING_PREVIEW, shortDate } from './healthFormat';
 
 type Props = {

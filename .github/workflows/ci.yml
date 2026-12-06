@@ -15,5 +15,5 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci
-      - run: npm run verify
-        # verify = typecheck + invariants + unit tests（不含需本機 CSV 的 fixture）
+      - run: npm run smoke
+        # smoke = verify + Feature Map／feature 共置檢查（不含裝置 Maestro）

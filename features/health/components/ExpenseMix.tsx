@@ -1,9 +1,9 @@
 import React, { memo, useCallback, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import AppPressable from '../ui/AppPressable';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
-import type { HealthDashboard } from '../../viewModels/healthViewModel';
+import AppPressable from '../../../components/ui/AppPressable';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
+import type { HealthDashboard } from '../healthViewModel';
 
 type Props = {
     items: HealthDashboard['structure'];

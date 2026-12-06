@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import { parseCsvData } from '../services/financeService';
+import { parseCsvData } from '../services/csvImportService';
 import { deriveStockData, normalizeStockNoteLines } from '../services/stockTradeService';
 import { RawRecord } from '../types';
 

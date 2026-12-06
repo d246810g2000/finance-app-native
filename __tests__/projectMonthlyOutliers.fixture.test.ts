@@ -12,11 +12,9 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import {
-  parseCsvData,
-  computeProjectLifecycles,
-  extractMerchantName,
-} from '../services/financeService';
+import { parseCsvData } from '../services/csvImportService';
+import { computeProjectLifecycles } from '../services/projectLifecycle';
+import { extractMerchantName } from '../services/merchantParse';
 import { EXCHANGE_RATES } from '../constants';
 import { FOCUS_PROJECTS, STRICT_ATTRIBUTION_FROM_YMD } from '../services/projectDefinitions';
 import { RawRecord } from '../types';

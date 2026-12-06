@@ -1,8 +1,8 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LineChartBicolor } from 'react-native-gifted-charts';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 
 type ChartPoint = { value: number; label: string };
 

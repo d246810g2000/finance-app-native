@@ -4,20 +4,18 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
+import { parseCsvData, analyzeImport, upsertRecordsById } from '../services/csvImportService';
+import { extractMerchantName } from '../services/merchantParse';
+import { transformRecord } from '../services/recordTransform';
+import { summarizePersonalVsSharedBurden } from '../services/burdenService';
+import { computeProjectLifecycles } from '../services/projectLifecycle';
+import { resolveExpenseSplitFactor } from '../services/core/attribution';
 import {
-  parseCsvData,
-  extractMerchantName,
-  analyzeImport,
-  transformRecord,
-  upsertRecordsById,
-  summarizePersonalVsSharedBurden,
-  computeProjectLifecycles,
-  resolveExpenseSplitFactor,
   aggregateMerchants,
   aggregateInvoiceProducts,
   parseInvoiceProducts,
   shortenMerchantName,
-} from '../services/financeService';
+} from '../services/merchantAggregate';
 import { aggregateTravelProjects, rankTravelSpendByYear } from '../services/shared';
 import { RawRecord } from '../types';
 

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { performance } from 'perf_hooks';
-import { parseCsvData } from '../services/financeService';
+import { parseCsvData } from '../services/csvImportService';
 import { buildRecordIndex } from '../services/core/recordIndex';
 import { calculateBudgetStatusForMonths } from '../services/budgetService';
 import { buildWidgetPayload } from '../services/WidgetService';

@@ -72,8 +72,8 @@ checks.push({
 const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
 checks.push({
   id: 'scripts',
-  ok: !!(pkg.scripts?.typecheck && pkg.scripts?.check && pkg.scripts?.verify),
-  detail: 'typecheck / check / verify scripts registered',
+  ok: !!(pkg.scripts?.typecheck && pkg.scripts?.check && pkg.scripts?.verify && pkg.scripts?.smoke),
+  detail: 'typecheck / check / verify / smoke scripts registered',
 });
 
 const ok = checks.every((c) => c.ok);
@@ -82,10 +82,12 @@ const report = {
   repo: 'finance-app-native',
   checks,
   commands: {
+    smoke: 'npm run smoke',
     verify: 'npm run verify',
     unit: 'npm run test:unit',
     fixtures: hasCsv ? 'npm run test:csv' : null,
     featureMap: 'docs/feature-map/README.md',
+    maestro: 'maestro/README.md',
   },
 };
 
@@ -98,7 +100,7 @@ if (JSON_OUT) {
     console.log(`${mark} [${c.id}] ${c.detail}`);
     if (c.next) console.log(`    → ${c.next}`);
   }
-  console.log('\nNext: npm run verify');
+  console.log('\nNext: npm run smoke');
   if (!hasCsv) console.log('Optional: add data/AndroMoney.csv for fixture audits');
 }
 

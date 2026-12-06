@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JSON_OUT = process.argv.includes('--json');
 
-const SOURCE_ROOTS = ['app', 'components', 'context', 'hooks', 'services', 'viewModels', 'utils'];
+const SOURCE_ROOTS = ['app', 'components', 'context', 'features', 'hooks', 'services', 'viewModels', 'utils'];
 const EXT = new Set(['.ts', '.tsx']);
 
 /** @type {{ id: string, file: string, line: number, message: string }[]} */
@@ -90,9 +90,9 @@ for (const file of files) {
   });
 }
 
-// 4) financeService 是相容 facade：新 viewModel／新 service 不應再擴大依賴它（允許既有白名單）
-/** 生產碼禁止依賴 financeService facade（測試除外；facade 僅相容 re-export）。 */
-for (const file of files) {
+/** 禁止依賴 financeService facade（含測試；facade 僅相容 re-export）。 */
+const facadeScan = [...files, ...walk(path.join(ROOT, '__tests__'))];
+for (const file of facadeScan) {
   const r = rel(file);
   if (r === 'services/financeService.ts') continue;
   const text = fs.readFileSync(file, 'utf8');

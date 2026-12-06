@@ -1,0 +1,14 @@
+appId: host.exp.Exponent # Expo Go；正式 APK 請改為 applicationId
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "總覽"
+    timeout: 30000
+- tapOn: "健檢"
+- extendedWaitUntil:
+    visible: "健檢"
+    timeout: 15000
+# 漢堡選單文案依實機調整；找不到時此步可先註解
+# - tapOn:
+#     id: "header-menu"
+# - tapOn: "匯入"

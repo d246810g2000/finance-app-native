@@ -4,7 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/financeService';
+import { parseCsvData } from '../services/csvImportService';
 import {
   aggregateMonth,
   buildMonthlyAggregateCache,

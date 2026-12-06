@@ -1,23 +1,23 @@
 import React, { useState, useCallback, useMemo } from 'react';
-import { formatInteger } from '../utils/format';
+import { formatInteger } from '../../utils/format';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet, ScrollView, Switch, Platform } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
-import { useFinance } from '../context/FinanceContext';
+import { useFinance } from '../../context/FinanceContext';
 import {
     readFileContent,
     parseCsvData,
     analyzeImport,
     type ImportReport,
     type UpsertResult,
-} from '../services/csvImportService';
-import { shareAndroMoneyCsv } from '../services/androMoneyCsvExport';
-import { RawRecord, CustomAccountMappings } from '../types';
+} from '../../services/csvImportService';
+import { shareAndroMoneyCsv } from '../../services/androMoneyCsvExport';
+import { RawRecord, CustomAccountMappings } from '../../types';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
-import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../theme';
-import { useAppTheme } from '../context/ThemeContext';
-import { hapticSuccess, hapticLight } from '../utils/haptics';
+import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../../theme';
+import { useAppTheme } from '../../context/ThemeContext';
+import { hapticSuccess, hapticLight } from '../../utils/haptics';
 import { Ionicons } from '@expo/vector-icons';
-import AccountMappingModal from './account/AccountMappingModal';
+import AccountMappingModal from '../../components/account/AccountMappingModal';
 
 interface UploadSectionProps {
     onUploadSuccess?: () => void;

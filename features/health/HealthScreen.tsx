@@ -1,0 +1,503 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+    ScrollView,
+    StyleSheet,
+    Text,
+    useWindowDimensions,
+    View,
+} from 'react-native';
+import { useIsFocused } from 'expo-router/react-navigation';
+import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
+import { useAppTheme } from '../../context/ThemeContext';
+import { formatMoney } from '../../utils/format';
+import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useIdleReady } from '../../hooks/useIdleReady';
+import { useMonthNavigator } from '../../hooks/useMonthNavigator';
+import { AppColors } from '../../theme';
+import {
+    type HealthInsight,
+    type RecurringCharge,
+} from '../../services/financialHealthService';
+import { formatRecurringCadence } from '../../services/recurringCharges';
+import { buildHealthScreenData } from './healthViewModel';
+import {
+    buildAdvanceDrilldown,
+    buildCashFlowSplitDrilldown,
+    buildCategoryDrilldown,
+    buildDuplicateCandidateDrilldown,
+    buildInsightDrilldown,
+    buildKpiDrilldown,
+    buildRecurringDrilldown,
+    buildScoreDrilldown,
+    buildUntaggedDrilldown,
+    buildUntaggedGroupDrilldown,
+    type HealthDrilldownResult,
+} from './healthDrilldown';
+import { buildDataQualityReport, groupUntaggedRecords } from '../../services/dataQualityService';
+import UntaggedReviewSheet from './components/UntaggedReviewSheet';
+import PickListSheet from './components/PickListSheet';
+import { buildInvestmentValuation } from '../../services/investmentValuationService';
+import { loadStockInfoCache, type StockInfoCache } from '../../services/stockInfoService';
+import { loadStockPriceCache, type StockPriceCache } from '../../services/stockPriceService';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
+import { MonthPageHeader } from '../../components/layout/PageDateHeader';
+import MonthPickerModal from '../../components/layout/MonthPickerModal';
+import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
+import EmptyState from '../../components/ui/EmptyState';
+import CashflowSankeyChart from './components/CashflowSankeyChart';
+import DetailModal from '../../components/DetailModal';
+import HealthKpiCard from './components/HealthKpiCard';
+import HealthGlanceGrid from './components/HealthGlanceGrid';
+import RecurringChargesCard from './components/RecurringChargesCard';
+import AdvanceNetWorthRow from './components/AdvanceNetWorthRow';
+import DataQualitySection from './components/DataQualitySection';
+import ExpenseMix from './components/ExpenseMix';
+import CashflowYearChart from './components/CashflowYearChart';
+import { INSIGHT_BADGE, monthShort, shortDate } from './components/healthFormat';
+
+export default function HealthScreen() {
+    const { width } = useWindowDimensions();
+    const { colors } = useAppTheme();
+    const styles = useMemo(() => createStyles(colors), [colors]);
+    const { records } = useFinanceRecords();
+    const { budgets, budgetConfig, excludedAccounts, customMappings } = useFinanceSettings();
+    const isFocused = useIsFocused();
+    const {
+        targetMonth,
+        monthLabel,
+        showMonthPicker,
+        goPrev,
+        goNext,
+        openMonthPicker,
+        closeMonthPicker,
+        selectMonth,
+    } = useMonthNavigator();
+    const [ownership, setOwnership] = useState<AccountScope>('all');
+    const [drilldown, setDrilldown] = useState<HealthDrilldownResult | null>(null);
+
+    const screenData = useFocusedMemo(
+        isFocused,
+        () => buildHealthScreenData({
+            ownership,
+            excludedAccounts,
+            records,
+            targetMonth,
+            budgetConfig,
+            budgets,
+            isFocused: true,
+            previousDashboard: null,
+            customMappings,
+        }),
+        [
+            ownership,
+            excludedAccounts,
+            records,
+            targetMonth,
+            budgetConfig,
+            budgets,
+            customMappings,
+        ],
+    );
+    const dashboard = screenData.dashboard;
+    const scopedRows = screenData.scopedRows;
+    const accountScopedRows = screenData.accountScopedRows;
+    const advance = screenData.advance;
+    const netWorth = screenData.netWorth;
+
+    const dataQuality = useFocusedMemo(
+        isFocused,
+        () => buildDataQualityReport(records, { excludedAccounts }),
+        [records, excludedAccounts],
+    );
+
+    const [priceCache, setPriceCache] = useState<StockPriceCache | null>(null);
+    const [infoCache, setInfoCache] = useState<StockInfoCache | null>(null);
+    useEffect(() => {
+        let mounted = true;
+        Promise.all([loadStockPriceCache(), loadStockInfoCache()])
+            .then(([prices, info]) => {
+                if (!mounted) return;
+                setPriceCache(prices);
+                setInfoCache(info);
+            })
+            .catch(() => {});
+        return () => {
+            mounted = false;
+        };
+    }, []);
+
+    const valuation = useFocusedMemo(
+        isFocused,
+        () => buildInvestmentValuation(records, priceCache, {
+            accounts: ownership === 'personal'
+                ? PERSONAL_ACCOUNTS
+                : ownership === 'shared'
+                    ? SHARED_ACCOUNTS
+                    : null,
+            infoByName: infoCache?.byName,
+        }),
+        [records, priceCache, infoCache, ownership],
+    );
+
+    const [untaggedVisible, setUntaggedVisible] = useState(false);
+    const [pickSheet, setPickSheet] = useState<'reminders' | 'recurring' | null>(null);
+    const untaggedGroups = useMemo(
+        () => (untaggedVisible ? groupUntaggedRecords(records, { excludedAccounts }) : []),
+        [untaggedVisible, records, excludedAccounts],
+    );
+
+    const chartWidth = Math.max(240, width - 32 - 20);
+    const scopeLabel = ownership === 'personal'
+        ? '個人'
+        : ownership === 'shared'
+            ? '共享'
+            : '全部';
+    const scopeHint = ownership === 'personal'
+        ? '只計個人帳戶，不含沒標專案、旅遊，以及住家、裝潢等共享專案。分帳與投資股票以 50% 計入。'
+        : ownership === 'shared'
+            ? '共享帳戶，加上住家支出、裝潢家具等共享專案。分帳與投資股票以 50% 計入。'
+            : null;
+
+    const openDrilldown = useCallback((next: HealthDrilldownResult) => {
+        setDrilldown({
+            ...next,
+            title: `${scopeLabel} ${next.title}`,
+        });
+    }, [scopeLabel]);
+    const closeDrilldown = useCallback(() => setDrilldown(null), []);
+
+    useEffect(() => {
+        setDrilldown(null);
+        setPickSheet(null);
+    }, [ownership, targetMonth]);
+
+    const openScoreDrilldown = useCallback((scoreKey: keyof typeof dashboard.health.breakdown) => {
+        const rows = scoreKey === 'housingBurden' ? accountScopedRows : scopedRows;
+        openDrilldown(buildScoreDrilldown({
+            scoreKey,
+            score: dashboard.health.breakdown[scoreKey],
+            rows,
+            targetMonth,
+            budgetConfig,
+            budgets,
+        }));
+    }, [accountScopedRows, budgetConfig, budgets, dashboard.health.breakdown, openDrilldown, scopedRows, targetMonth]);
+
+    const openInsightDrilldown = useCallback((insight: HealthInsight) => {
+        const rows = insight.id === 'high-housing-burden' ? accountScopedRows : scopedRows;
+        openDrilldown(buildInsightDrilldown({
+            insight,
+            rows,
+            targetMonth,
+            budgetConfig,
+        }));
+    }, [accountScopedRows, budgetConfig, openDrilldown, scopedRows, targetMonth]);
+
+    const openKpiDrilldown = useCallback((kind: 'income' | 'expense' | 'net') => {
+        openDrilldown(buildKpiDrilldown({ kind, rows: scopedRows, targetMonth }));
+    }, [openDrilldown, scopedRows, targetMonth]);
+
+    const openCategoryDrilldown = useCallback((category: string) => {
+        openDrilldown(buildCategoryDrilldown({ category, rows: scopedRows, targetMonth }));
+    }, [openDrilldown, scopedRows, targetMonth]);
+
+    const openSplitDrilldown = useCallback((
+        kind: 'livingIncome' | 'livingExpense' | 'investmentIncome' | 'investmentExpense',
+    ) => {
+        openDrilldown(buildCashFlowSplitDrilldown({ kind, rows: scopedRows, targetMonth }));
+    }, [openDrilldown, scopedRows, targetMonth]);
+
+    const openAdvanceDrilldown = useCallback(() => {
+        openDrilldown(buildAdvanceDrilldown({ summary: advance }));
+    }, [advance, openDrilldown]);
+
+    const openRecurringDrilldown = useCallback((charge: RecurringCharge) => {
+        openDrilldown(buildRecurringDrilldown({ charge, rows: scopedRows }));
+    }, [openDrilldown, scopedRows]);
+
+    const openReminders = useCallback(() => {
+        const insights = dashboard.insights;
+        const upcoming = dashboard.upcoming;
+        if (insights.length === 1 && upcoming.length === 0) {
+            openInsightDrilldown(insights[0]);
+            return;
+        }
+        if (insights.length === 0 && upcoming.length === 1) {
+            const charge = dashboard.recurring.find((item) => item.id === upcoming[0].chargeId);
+            if (charge) {
+                openRecurringDrilldown(charge);
+                return;
+            }
+        }
+        setPickSheet('reminders');
+    }, [dashboard.insights, dashboard.upcoming, dashboard.recurring, openInsightDrilldown, openRecurringDrilldown]);
+
+    const onPickSelect = useCallback((id: string) => {
+        setPickSheet(null);
+        if (id.startsWith('insight:')) {
+            const insight = dashboard.insights.find((item) => item.id === id.slice('insight:'.length));
+            if (insight) openInsightDrilldown(insight);
+            return;
+        }
+        if (id.startsWith('upcoming:')) {
+            const charge = dashboard.recurring.find((item) => item.id === id.slice('upcoming:'.length));
+            if (charge) openRecurringDrilldown(charge);
+            return;
+        }
+        const charge = dashboard.recurring.find((item) => item.id === id);
+        if (charge) openRecurringDrilldown(charge);
+    }, [dashboard.insights, dashboard.recurring, openInsightDrilldown, openRecurringDrilldown]);
+
+    const openDuplicateDrilldown = useCallback(() => {
+        setDrilldown(buildDuplicateCandidateDrilldown({ report: dataQuality }));
+    }, [dataQuality]);
+
+    const openUntaggedDrilldown = useCallback(() => {
+        setDrilldown(buildUntaggedDrilldown({
+            report: dataQuality,
+            records,
+            excludedAccounts,
+        }));
+    }, [dataQuality, excludedAccounts, records]);
+
+    const openUntaggedSheet = useCallback(() => setUntaggedVisible(true), []);
+
+    const scoreColor = useCallback((score: number | null) => {
+        if (score === null) return colors.textMuted;
+        if (score >= 75) return colors.green;
+        if (score >= 50) return colors.yellow;
+        return colors.red;
+    }, [colors]);
+
+    const chartsReady = useIdleReady(isFocused && !dashboard.health.insufficientData);
+    const canOpenReminders = dashboard.insights.length + dashboard.upcoming.length > 0;
+    const recurringStats = useMemo(() => {
+        let periodic = 0;
+        let inferred = 0;
+        for (const item of dashboard.recurring) {
+            if (item.source === 'periodic') periodic += 1;
+            else if (item.source === 'inferred') inferred += 1;
+        }
+        return { periodic, inferred };
+    }, [dashboard.recurring]);
+    const reminderHint = dashboard.insights.length > 0 && dashboard.upcoming.length > 0
+        ? `即將 ${dashboard.upcoming.length}`
+        : undefined;
+    const reminderValue = dashboard.insights.length > 0
+        ? `${dashboard.insights.length} 則`
+        : dashboard.upcoming.length > 0
+            ? `${dashboard.upcoming.length} 筆即將`
+            : '沒有';
+
+    const reminderSections = useMemo(() => [
+        {
+            key: 'insights',
+            label: dashboard.insights.length ? '規則提醒' : undefined,
+            items: dashboard.insights.map((insight) => ({
+                id: `insight:${insight.id}`,
+                title: insight.title,
+                subtitle: insight.detail,
+                badge: INSIGHT_BADGE[insight.severity],
+            })),
+        },
+        {
+            key: 'upcoming',
+            label: dashboard.upcoming.length ? '即將扣款（45 天內）' : undefined,
+            items: dashboard.upcoming.map((payment) => ({
+                id: `upcoming:${payment.chargeId}`,
+                title: payment.merchant,
+                subtitle: `${payment.date} · ${payment.source === 'periodic' ? '週期' : '偵測'}`,
+                trailing: formatMoney(payment.amount),
+                trailingColor: colors.red,
+            })),
+        },
+    ], [dashboard.insights, dashboard.upcoming, colors.red]);
+    const recurringSections = useMemo(() => [{
+        key: 'recurring',
+        items: dashboard.recurring.map((charge) => ({
+            id: charge.id,
+            title: charge.merchant,
+            subtitle: `${formatRecurringCadence(charge)} · ${charge.occurrences} 次 · 下次 ${shortDate(charge.nextDate)}`,
+            trailing: formatMoney(charge.amount),
+            trailingColor: colors.red,
+            badge: charge.source === 'periodic' ? '週期' : '偵測',
+        })),
+    }], [dashboard.recurring, colors.red]);
+
+    const cashflowYearPoints = useMemo(
+        () => dashboard.cashflowYear.map((item) => ({
+            value: item.remainder,
+            label: monthShort(item.monthKey),
+        })),
+        [dashboard.cashflowYear],
+    );
+
+    const onExpandRecurring = useCallback(() => setPickSheet('recurring'), []);
+
+    return (
+        <View style={styles.root}>
+            <MonthPageHeader
+                dateLabel={monthLabel}
+                subLabel={scopeLabel}
+                onPrev={goPrev}
+                onNext={goNext}
+                onCenterPress={openMonthPicker}
+            />
+            <MonthPickerModal
+                visible={showMonthPicker}
+                selected={targetMonth}
+                onClose={closeMonthPicker}
+                onSelect={selectMonth}
+            />
+
+            <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+                <View style={styles.filterSection}>
+                    <Text style={styles.controlLabel}>帳戶範圍</Text>
+                    <View style={styles.filterControl}>
+                        <AccountScopeSegmented
+                            value={ownership}
+                            onChange={setOwnership}
+                        />
+                    </View>
+                </View>
+                {scopeHint ? <Text style={styles.inlineHelper}>{scopeHint}</Text> : null}
+
+                {dashboard.health.insufficientData ? (
+                    <EmptyState
+                        icon="heart-outline"
+                        title="這個範圍尚無收支資料"
+                        description="換一個月份，或切換帳戶範圍再看"
+                    />
+                ) : (
+                    <>
+                        <HealthKpiCard
+                            health={dashboard.health}
+                            scoreColor={scoreColor}
+                            onKpiPress={openKpiDrilldown}
+                            onScorePress={openScoreDrilldown}
+                        />
+
+                        <CashflowSankeyChart data={dashboard.cashflowSankey} height={200} />
+
+                        <HealthGlanceGrid
+                            cashFlowSplit={dashboard.cashFlowSplit}
+                            savings={dashboard.savings}
+                            behavior={dashboard.behavior}
+                            structure={dashboard.structure}
+                            insightsCount={dashboard.insights.length}
+                            upcomingCount={dashboard.upcoming.length}
+                            reminderValue={reminderValue}
+                            reminderHint={reminderHint}
+                            canOpenReminders={canOpenReminders}
+                            onSplitPress={openSplitDrilldown}
+                            onCategoryPress={openCategoryDrilldown}
+                            onRemindersPress={openReminders}
+                        />
+
+                        <RecurringChargesCard
+                            recurring={dashboard.recurring}
+                            periodicCount={recurringStats.periodic}
+                            inferredCount={recurringStats.inferred}
+                            onChargePress={openRecurringDrilldown}
+                            onExpandAll={onExpandRecurring}
+                        />
+
+                        <AdvanceNetWorthRow
+                            advance={advance}
+                            netWorth={netWorth}
+                            valuation={valuation}
+                            onAdvancePress={openAdvanceDrilldown}
+                        />
+
+                        <DataQualitySection
+                            dataQuality={dataQuality}
+                            onDuplicatePress={openDuplicateDrilldown}
+                            onUntaggedPress={openUntaggedSheet}
+                        />
+
+                        <ExpenseMix
+                            items={dashboard.structure}
+                            onOpenCategory={openCategoryDrilldown}
+                        />
+
+                        <CashflowYearChart
+                            points={cashflowYearPoints}
+                            chartWidth={chartWidth}
+                            chartsReady={chartsReady}
+                        />
+                    </>
+                )}
+            </ScrollView>
+
+            {drilldown ? (
+                <DetailModal
+                    visible
+                    title={drilldown.title}
+                    subtitle={drilldown.subtitle}
+                    records={drilldown.records}
+                    onClose={closeDrilldown}
+                />
+            ) : null}
+
+            <PickListSheet
+                visible={pickSheet != null}
+                title={pickSheet === 'recurring' ? '固定扣款' : '提醒'}
+                subtitle={pickSheet === 'recurring'
+                    ? '點一列看歷次扣款。週期來自 AndroMoney，偵測只是候選'
+                    : '點一則看相關交易'}
+                sections={pickSheet === 'recurring' ? recurringSections : reminderSections}
+                emptyText={pickSheet === 'recurring' ? '沒有固定扣款' : '沒有提醒'}
+                onClose={() => setPickSheet(null)}
+                onSelect={onPickSelect}
+            />
+
+            <UntaggedReviewSheet
+                visible={untaggedVisible}
+                groups={untaggedGroups}
+                totalCount={dataQuality.untagged.count}
+                totalAmountTwd={dataQuality.untagged.amountTwd}
+                share={dataQuality.untagged.share}
+                onClose={() => setUntaggedVisible(false)}
+                onOpenGroup={(group) => {
+                    setUntaggedVisible(false);
+                    setDrilldown(buildUntaggedGroupDrilldown(group));
+                }}
+                onViewAll={() => {
+                    setUntaggedVisible(false);
+                    openUntaggedDrilldown();
+                }}
+            />
+        </View>
+    );
+}
+
+const createStyles = (colors: AppColors) => StyleSheet.create({
+    root: { flex: 1, backgroundColor: colors.surface },
+    content: {
+        paddingVertical: 8,
+        paddingHorizontal: 16,
+        paddingBottom: 40,
+        gap: 10,
+    },
+    filterSection: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 8,
+        marginBottom: 2,
+    },
+    filterControl: { flex: 1 },
+    controlLabel: {
+        color: colors.onSurfaceVariant,
+        fontSize: 12,
+        fontWeight: '800',
+        letterSpacing: 0.6,
+        minWidth: 28,
+    },
+    inlineHelper: {
+        fontSize: 12,
+        lineHeight: 18,
+        color: colors.textMuted,
+        marginBottom: 8,
+    },
+});

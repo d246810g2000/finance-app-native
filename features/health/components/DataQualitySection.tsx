@@ -1,9 +1,9 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { useAppTheme } from '../../context/ThemeContext';
-import { formatInteger } from '../../utils/format';
-import { AppColors } from '../../theme';
-import type { DataQualityReport } from '../../services/dataQualityService';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { formatInteger } from '../../../utils/format';
+import { AppColors } from '../../../theme';
+import type { DataQualityReport } from '../../../services/dataQualityService';
 import { pct } from './healthFormat';
 import { QualityTile } from './HealthMetricTiles';
 

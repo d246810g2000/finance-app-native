@@ -4,7 +4,7 @@ import {
   buildKpiDrilldown,
   buildRecurringDrilldown,
   buildScoreDrilldown,
-} from '../viewModels/healthDrilldown';
+} from '../features/health/healthDrilldown';
 import type { RecurringCharge } from '../services/recurringCharges';
 import type { BudgetGlobalConfig, TransformedRecord } from '../types';
 import type { HealthInsight } from '../services/financialHealthService';

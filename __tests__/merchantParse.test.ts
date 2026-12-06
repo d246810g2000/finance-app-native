@@ -1,10 +1,6 @@
-import {
-  normalizeNoteLines,
-  extractMerchantName,
-  upsertRecordsById,
-  resolveExpenseSplitFactor,
-  parseCsvData,
-} from '../services/financeService';
+import { normalizeNoteLines, extractMerchantName } from '../services/merchantParse';
+import { upsertRecordsById, parseCsvData } from '../services/csvImportService';
+import { resolveExpenseSplitFactor } from '../services/core/attribution';
 import { RawRecord } from '../types';
 
 describe('normalizeNoteLines', () => {

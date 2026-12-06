@@ -1,13 +1,13 @@
-import type { BudgetGlobalConfig, BudgetRule, CustomAccountMappings, RawRecord, TransformedRecord } from '../types';
-import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../constants';
+import type { BudgetGlobalConfig, BudgetRule, CustomAccountMappings, RawRecord, TransformedRecord } from '../../types';
+import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
 import {
   applyHealthScope,
   buildHealthDashboard,
   getIncomeExpenseRows,
   monthEnd,
-} from '../services/financialHealthService';
-import { buildAdvanceSummary, type AdvanceSummary } from '../services/advanceService';
-import { computeNetWorthGrowth, type NetWorthGrowth } from '../services/netWorthService';
+} from '../../services/financialHealthService';
+import { buildAdvanceSummary, type AdvanceSummary } from '../../services/advanceService';
+import { computeNetWorthGrowth, type NetWorthGrowth } from '../../services/netWorthService';
 
 export type HealthDashboard = ReturnType<typeof buildHealthDashboard>;
 

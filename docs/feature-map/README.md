@@ -2,7 +2,7 @@
 
 使用者視角的畫面導覽（Lauren Tan：materialized memory）。給 agent／人類快速抵達正確表面，**少寫會過期的實作細節**。
 
-驗證前先跑：`npm run doctor` → `npm run verify`。
+驗證前先跑：`npm run doctor` → `npm run smoke`。
 
 | 表面 | 怎麼進 | 成功長怎樣 | 細節 |
 |------|--------|------------|------|

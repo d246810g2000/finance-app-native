@@ -2,11 +2,11 @@ import React, { useMemo } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useAppTheme } from '../../context/ThemeContext';
-import { AppColors, RADIUS } from '../../theme';
-import ModalBackdrop from '../ui/ModalBackdrop';
-import BottomSheet from '../ui/BottomSheet';
-import SheetHeader from '../ui/SheetHeader';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { AppColors, RADIUS } from '../../../theme';
+import ModalBackdrop from '../../../components/ui/ModalBackdrop';
+import BottomSheet from '../../../components/ui/BottomSheet';
+import SheetHeader from '../../../components/ui/SheetHeader';
 
 export type PickListItem = {
   id: string;

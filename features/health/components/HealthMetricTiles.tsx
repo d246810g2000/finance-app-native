@@ -1,8 +1,8 @@
 import React, { memo, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import AppPressable from '../ui/AppPressable';
-import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
+import AppPressable from '../../../components/ui/AppPressable';
+import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 
 export const KpiMetric = memo(function KpiMetric({
     label,

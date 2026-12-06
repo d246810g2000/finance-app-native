@@ -15,6 +15,7 @@
     "test": "jest",
     "test:unit": "jest --testPathIgnorePatterns=fixture --testPathIgnorePatterns=csvImportPath --testPathIgnorePatterns=scanUpdateCsv --testPathIgnorePatterns=performanceBenchmark --no-coverage",
     "verify": "npm run check && npm run test:unit",
+    "smoke": "node scripts/smoke.mjs",
     "test:csv": "jest __tests__/androMoneyCsv.fixture.test.ts --no-coverage",
     "analyze:projects": "jest __tests__/projectMonthlyOutliers.fixture.test.ts --no-coverage",
     "analyze:attribution": "jest __tests__/projectAttribution.fixture.test.ts --no-coverage",

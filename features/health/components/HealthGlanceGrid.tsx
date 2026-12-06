@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useAppTheme } from '../../context/ThemeContext';
-import { formatMoney } from '../../utils/format';
-import type { HealthDashboard } from '../../viewModels/healthViewModel';
+import { useAppTheme } from '../../../context/ThemeContext';
+import { formatMoney } from '../../../utils/format';
+import type { HealthDashboard } from '../healthViewModel';
 import { deltaLabel, pct } from './healthFormat';
 import { GlanceTile } from './HealthMetricTiles';
 

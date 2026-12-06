@@ -10,7 +10,9 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData, extractMerchantName, summarizePersonalVsSharedBurden } from '../services/financeService';
+import { parseCsvData } from '../services/csvImportService';
+import { extractMerchantName } from '../services/merchantParse';
+import { summarizePersonalVsSharedBurden } from '../services/burdenService';
 import { EXCHANGE_RATES } from '../constants';
 import {
   FOCUS_PROJECTS,

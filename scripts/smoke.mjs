@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+/**
+ * 煙霧驗證：機械閘 + Feature Map 索引存在性。
+ * 不做 UI 自動化；裝置流見 maestro/README.md。
+ *
+ * Usage:
+ *   npm run smoke
+ *   npm run smoke -- --json
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const JSON_OUT = process.argv.includes('--json');
+
+function run(cmd, args) {
+  const res = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8' });
+  return { ok: res.status === 0, status: res.status ?? 1, out: `${res.stdout || ''}${res.stderr || ''}`.trim() };
+}
+
+const featureMapFiles = [
+  'docs/feature-map/README.md',
+  'docs/feature-map/services.md',
+  'docs/feature-map/dashboard.md',
+  'docs/feature-map/upload.md',
+  'docs/feature-map/health.md',
+  'docs/feature-map/records.md',
+  'docs/feature-map/budget.md',
+  'docs/feature-map/investment.md',
+  'docs/feature-map/travel.md',
+  'docs/feature-map/assistant.md',
+];
+
+const featureRoots = [
+  'features/upload/index.ts',
+  'features/upload/UploadScreen.tsx',
+  'features/health/index.ts',
+  'features/health/HealthScreen.tsx',
+];
+
+const checks = [];
+
+const verify = run('npm', ['run', 'verify', '--silent']);
+checks.push({
+  id: 'verify',
+  ok: verify.ok,
+  detail: verify.ok ? 'npm run verify passed' : verify.out.split('\n').slice(-12).join('\n'),
+  next: verify.ok ? undefined : 'Fix typecheck / invariants / unit tests',
+});
+
+const missingMaps = featureMapFiles.filter((f) => !fs.existsSync(path.join(ROOT, f)));
+checks.push({
+  id: 'feature-map',
+  ok: missingMaps.length === 0,
+  detail: missingMaps.length === 0 ? `${featureMapFiles.length} feature-map docs present` : `missing: ${missingMaps.join(', ')}`,
+});
+
+const missingFeatures = featureRoots.filter((f) => !fs.existsSync(path.join(ROOT, f)));
+checks.push({
+  id: 'feature-colocation',
+  ok: missingFeatures.length === 0,
+  detail: missingFeatures.length === 0 ? 'upload + health feature packages present' : `missing: ${missingFeatures.join(', ')}`,
+});
+
+const thinRoutes = ['app/(tabs)/upload.tsx', 'app/(tabs)/health.tsx'];
+const thick = [];
+for (const f of thinRoutes) {
+  const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  if (!/export\s+\{\s*\w+Screen\s+as\s+default/.test(text) && text.split('\n').length > 8) {
+    thick.push(f);
+  }
+}
+checks.push({
+  id: 'thin-routes',
+  ok: thick.length === 0,
+  detail: thick.length === 0 ? 'upload/health routes are thin re-exports' : `thick routes: ${thick.join(', ')}`,
+});
+
+const ok = checks.every((c) => c.ok);
+const report = {
+  ok,
+  checks,
+  next: ok
+    ? ['Optional device smoke: see maestro/README.md', 'Navigate surfaces via docs/feature-map/README.md']
+    : checks.filter((c) => !c.ok).map((c) => c.next || c.detail),
+};
+
+if (JSON_OUT) {
+  console.log(JSON.stringify(report, null, 2));
+} else {
+  console.log(`smoke: ${ok ? 'ok' : 'FAILED'}\n`);
+  for (const c of checks) {
+    console.log(`${c.ok ? '✓' : '✗'} [${c.id}] ${c.detail}`);
+  }
+  if (report.next?.length) {
+    console.log('\nNext:');
+    for (const n of report.next) console.log(`  - ${n}`);
+  }
+}
+
+process.exitCode = ok ? 0 : 1;

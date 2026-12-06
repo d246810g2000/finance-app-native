@@ -12,6 +12,6 @@
 - [ ] 不把真實 CSV 提交進 git（`data/` gitignore）
 
 ## 相關模組
-- `components/UploadSection.tsx`
-- `services/csvImportService.ts`（`readFileContent`／`parseCsvData`／`analyzeImport`／`upsertRecordsById`）
-- `services/androMoneyCsvExport.ts`
+- Feature 包：`features/upload/`（`UploadScreen`、`UploadSection`）
+- `services/csvImportService.ts`、`services/androMoneyCsvExport.ts`
+- 路由薄殼：`app/(tabs)/upload.tsx`
