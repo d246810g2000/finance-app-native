@@ -5,7 +5,7 @@ import {
   initializeAccountData,
   processAndAggregateRecords,
 } from '../services/aggregationService';
-import { transformRecord } from '../services/financeService';
+import { transformRecord } from '../services/recordTransform';
 import {
   incomeRule,
   isReimbursementCategory,

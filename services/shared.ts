@@ -2,7 +2,7 @@
  * 共用聚合邏輯 — 避免 travel.tsx / project.tsx 重複計算
  */
 import { TransformedRecord } from '../types';
-import { transformRecordsForExport } from './financeService';
+import { transformRecordsForExport } from './recordTransform';
 import { RawRecord } from '../types';
 import { parseFormattedDate } from '../utils/dateUtils';
 

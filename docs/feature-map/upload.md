@@ -1,0 +1,17 @@
+# 匯入（Upload）
+
+## 怎麼進
+- 漢堡選單 → 匯入（隱藏 tab `app/(tabs)/upload.tsx`）
+
+## 使用者在做什麼
+從 AndroMoney 匯出 CSV，匯入本 App 做審視。支援 Big5。
+
+## 成功條件
+- [ ] 選檔後 `analyzeImport` 報告可讀（可匯入列、需複核提示）
+- [ ] 合併保留既有 `isReconciled`
+- [ ] 不把真實 CSV 提交進 git（`data/` gitignore）
+
+## 相關模組
+- `components/UploadSection.tsx`
+- `services/csvImportService.ts`（`readFileContent`／`parseCsvData`／`analyzeImport`／`upsertRecordsById`）
+- `services/androMoneyCsvExport.ts`

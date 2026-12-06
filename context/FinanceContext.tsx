@@ -34,7 +34,8 @@ import {
   loadCreditCardSettings,
   saveCreditCardSettings as saveCreditCardSettingsService,
 } from '../services/creditCardSettingsService';
-import { upsertRecordsById, transformRecordsForExport, UpsertResult } from '../services/financeService';
+import { upsertRecordsById, type UpsertResult } from '../services/csvImportService';
+import { transformRecordsForExport } from '../services/recordTransform';
 import { createPersistenceQueue } from '../services/persistence/persistenceQueue';
 import { createFileSystemRecordsRepository } from '../services/persistence/recordsRepository';
 import { createSQLiteRecordsRepository } from '../services/persistence/sqliteRecordsRepository';

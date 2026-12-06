@@ -14,7 +14,7 @@ import {
   initializeAccountData,
   filterAndSortRecords,
   updateAccountBalancesAndSnapshots,
-} from '../../services/financeService';
+} from '../../services/aggregationService';
 import {
   getLatestClosedPeriod,
   getStatementPeriod,

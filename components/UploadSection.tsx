@@ -7,10 +7,10 @@ import {
     readFileContent,
     parseCsvData,
     analyzeImport,
-    ImportReport,
-    UpsertResult,
-    shareAndroMoneyCsv,
-} from '../services/financeService';
+    type ImportReport,
+    type UpsertResult,
+} from '../services/csvImportService';
+import { shareAndroMoneyCsv } from '../services/androMoneyCsvExport';
 import { RawRecord, CustomAccountMappings } from '../types';
 import Animated, { FadeInDown, FadeInUp } from 'react-native-reanimated';
 import { AppColors, SHADOWS, RADIUS, withContinuousRadius } from '../theme';

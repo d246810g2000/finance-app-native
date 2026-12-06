@@ -15,7 +15,7 @@ import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import { useFinance } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
-import { getCategoryForAccount } from '../../services/financeService';
+import { getCategoryForAccount } from '../../services/core/attribution';
 import {
   getSettingsForCard,
   getStatementGroupNames,

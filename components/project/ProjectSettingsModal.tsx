@@ -10,7 +10,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import ModalBackdrop from '../ui/ModalBackdrop';
 import SheetHandle from '../ui/SheetHandle';
 import BatchBudgetModal from '../budget/BatchBudgetModal';
-import { ProjectLifecycle } from '../../services/financeService';
+import type { ProjectLifecycle } from '../../services/projectLifecycle';
 import { isTravelProjectName, sanitizeSplitProjects } from '../../services/projectDefinitions';
 
 /** 自動預設時間軸：排除日常專案，避免一進來被佔滿 */

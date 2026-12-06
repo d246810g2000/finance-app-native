@@ -1,6 +1,6 @@
 import type { BudgetGlobalConfig, RawRecord, TransformedRecord } from '../types';
 import { countedExpenseAmount, isCountableExpense } from './expenseAccounting';
-import { transformRecord } from './financeService';
+import { transformRecord } from './recordTransform';
 import { projectBenefitSide } from './projectDefinitions';
 
 export type ExpenseLedgerConfig = Pick<BudgetGlobalConfig, 'splitProjects' | 'includedProjects' | 'projectGroups'>;

@@ -3,15 +3,15 @@ import { View, Text, StyleSheet } from 'react-native';
 import { FlashList } from '@shopify/flash-list';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useFinanceRecords } from '../../context/FinanceContext';
+import { filterAndSortRecords } from '../../services/aggregationService';
+import { transformRecordsForExport } from '../../services/recordTransform';
 import {
-    filterAndSortRecords,
-    transformRecordsForExport,
     aggregateMerchants,
     aggregateInvoiceProducts,
-    MerchantAggregate,
-    ProductAggregate,
-    extractMerchantName,
-} from '../../services/financeService';
+    type MerchantAggregate,
+    type ProductAggregate,
+} from '../../services/merchantAggregate';
+import { extractMerchantName } from '../../services/merchantParse';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { useSortKey } from '../../hooks/useSortKey';
 import { useDateRange } from '../../hooks/useDateRange';

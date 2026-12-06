@@ -4,7 +4,7 @@
  */
 import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../constants';
 import { RawRecord, BudgetRule, BudgetGlobalConfig, TransformedRecord } from '../types';
-import { transformRecordsForExport } from './financeService';
+import { transformRecordsForExport } from './recordTransform';
 import { countExpenses } from './monthExpenseLedger';
 import { calculateBudgetStatus, getProjectGroup, includedCategorySpend } from './budgetService';
 import { formatYmdDate, parseFormattedDate, shiftMonth } from '../utils/dateUtils';

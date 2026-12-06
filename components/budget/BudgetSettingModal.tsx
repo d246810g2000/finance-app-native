@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { formatNumber } from '../../utils/format';
 import { View, Text, StyleSheet, Modal, Pressable, TextInput, Alert, ScrollView } from 'react-native';
 import { RawRecord } from '../../types';
-import { getCategoryAverage } from '../../services/financeService';
+import { getCategoryAverage } from '../../services/expenseSpikeService';
 import { loadBudgetConfig } from '../../services/budgetService';
 import { AppColors, RADIUS } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';

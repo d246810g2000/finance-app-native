@@ -14,7 +14,7 @@ import {
   toMonthKey,
 } from '../services/financialHealthService';
 import { parseFormattedDate } from '../utils/dateUtils';
-import { transformRecordsForExport } from '../services/financeService';
+import { transformRecordsForExport } from '../services/recordTransform';
 import type { AdvanceSummary } from '../services/advanceService';
 import { formatRecurringCadence, type RecurringCharge } from '../services/recurringCharges';
 import {

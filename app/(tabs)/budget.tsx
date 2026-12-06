@@ -13,7 +13,7 @@ import { useAppTheme } from '../../context/ThemeContext';
 import { BudgetProgressCard, OtherExpensesCard } from '../../components/budget/BudgetProgressCard';
 import BudgetSettingModal from '../../components/budget/BudgetSettingModal';
 import DetailModalHost from '../../components/DetailModalHost';
-import { detectExpenseSpikes } from '../../services/financeService';
+import { detectExpenseSpikes } from '../../services/expenseSpikeService';
 import { expensesInMonth, presentCountedExpense } from '../../services/monthExpenseLedger';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { useSortKey } from '../../hooks/useSortKey';
