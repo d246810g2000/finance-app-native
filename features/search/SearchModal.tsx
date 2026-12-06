@@ -10,7 +10,15 @@ import { useFinanceUI } from '../../context/FinanceUIContext';
 import { AppColors, RADIUS, SCREEN_EDGE_MIN, withContinuousRadius } from '../../theme';
 import HeaderMenuButton from '../../components/layout/HeaderMenuButton';
 import { DrumDatePicker } from './components/DrumDatePicker';
+import SearchFilterRow from './components/SearchFilterRow';
 import { MOTION_DURATION } from '../../components/ui/motion';
+import {
+    createDefaultSearchFilters,
+    formatSearchDateInput,
+    pickerTitleFor,
+    pickerOptionsFor,
+    type SearchPickerType,
+} from './searchViewModel';
 
 interface SearchModalProps {
     visible: boolean;
@@ -63,19 +71,12 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
     };
 
 
-    const [filters, setFilters] = useState<SearchFilters>(searchFilters || {
-        keyword: '',
-        category: '',
-        startDate: metadata.minDate,
-        endDate: metadata.maxDate,
-        account: '',
-        project: '',
-        minAmount: null,
-        maxAmount: null
-    });
+    const [filters, setFilters] = useState<SearchFilters>(
+        searchFilters || createDefaultSearchFilters(metadata),
+    );
 
     // Picker states
-    const [pickerType, setPickerType] = useState<'category' | 'account' | 'project' | 'date' | null>(null);
+    const [pickerType, setPickerType] = useState<SearchPickerType | null>(null);
     const [tempDateType, setTempDateType] = useState<'start' | 'end' | null>(null);
 
     // Sync with global filters when modal opens
@@ -86,18 +87,8 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
         }
     }, [visible, searchFilters]);
 
-    // Reset with metadata defaults
     const handleReset = () => {
-        setFilters({
-            keyword: '',
-            category: '',
-            startDate: metadata.minDate,
-            endDate: metadata.maxDate,
-            account: '',
-            project: '',
-            minAmount: null,
-            maxAmount: null
-        });
+        setFilters(createDefaultSearchFilters(metadata));
     };
 
     const handleConfirm = () => {
@@ -105,42 +96,12 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
         onClose();
     };
 
-    const openPicker = (type: typeof pickerType) => setPickerType(type);
+    const openPicker = (type: SearchPickerType) => setPickerType(type);
 
     const selectValue = (value: string) => {
-        if (!pickerType) return;
+        if (!pickerType || pickerType === 'date') return;
         setFilters(prev => ({ ...prev, [pickerType]: value }));
         setPickerType(null);
-    };
-
-    const renderFilterRow = (icon: React.ComponentProps<typeof Ionicons>['name'], label: string, value: string, type: typeof pickerType, placeholder: string = '全部') => (
-        <Pressable
-            style={({ pressed }) => [styles.filterRow, pressed && { opacity: 0.7 }]}
-            onPress={() => openPicker(type)}
-            accessibilityRole="button"
-            accessibilityLabel={`篩選${label}，目前 ${value || placeholder}`}
-        >
-            <View style={styles.filterIconLabel}>
-                <View style={styles.filterIconBg}>
-                    <Ionicons name={icon} size={18} color={colors.primary} />
-                </View>
-                <Text style={styles.rowLabel}>{label}</Text>
-            </View>
-            <View style={styles.filterValueContainer}>
-                <Text style={[styles.rowValue, !value && styles.rowPlaceholder]}>
-                    {value || placeholder}
-                </Text>
-                <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </View>
-        </Pressable>
-    );
-
-    const formatDateInput = (date: Date | null) => {
-        if (!date) return '請選擇日期';
-        const y = date.getFullYear();
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const d = String(date.getDate()).padStart(2, '0');
-        return `${y}-${m}-${d}`;
     };
 
     if (!visible && !isRendering) return null;
@@ -186,7 +147,12 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
 
                         <Text style={styles.sectionLabel}>篩選條件</Text>
                         <View style={styles.card}>
-                            {renderFilterRow('pricetag-outline', '類別', filters.category, 'category')}
+                            <SearchFilterRow
+                                icon="pricetag-outline"
+                                label="類別"
+                                value={filters.category}
+                                onPress={() => openPicker('category')}
+                            />
                             <View style={styles.divider} />
 
                             {/* Date Selection */}
@@ -215,7 +181,7 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
                                 >
                                     <Text style={styles.dateLabel}>起始日期</Text>
                                     <Text style={[styles.dateValue, !filters.startDate && styles.rowPlaceholder]}>
-                                        {formatDateInput(filters.startDate)}
+                                        {formatSearchDateInput(filters.startDate)}
                                     </Text>
                                 </Pressable>
 
@@ -227,7 +193,7 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
                                 >
                                     <Text style={styles.dateLabel}>結束日期</Text>
                                     <Text style={[styles.dateValue, !filters.endDate && styles.rowPlaceholder]}>
-                                        {formatDateInput(filters.endDate)}
+                                        {formatSearchDateInput(filters.endDate)}
                                     </Text>
                                 </Pressable>
                             </View>
@@ -267,9 +233,19 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
                             </View>
 
                             <View style={styles.divider} />
-                            {renderFilterRow('card-outline', '帳戶', filters.account, 'account')}
+                            <SearchFilterRow
+                                icon="card-outline"
+                                label="帳戶"
+                                value={filters.account}
+                                onPress={() => openPicker('account')}
+                            />
                             <View style={styles.divider} />
-                            {renderFilterRow('folder-outline', '專案', filters.project, 'project')}
+                            <SearchFilterRow
+                                icon="folder-outline"
+                                label="專案"
+                                value={filters.project}
+                                onPress={() => openPicker('project')}
+                            />
                         </View>
                     </ScrollView>
 
@@ -279,11 +255,7 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
                             <Pressable style={StyleSheet.absoluteFill} onPress={() => setPickerType(null)} />
                             <View style={[styles.pickerContent, { paddingBottom: insets.bottom + 16 }]}>
                                 <View style={styles.pickerHeader}>
-                                    <Text style={styles.pickerTitle}>
-                                        {pickerType === 'category' ? '選擇類別' :
-                                            pickerType === 'account' ? '選擇帳戶' :
-                                                pickerType === 'project' ? '選擇專案' : '選擇日期'}
-                                    </Text>
+                                    <Text style={styles.pickerTitle}>{pickerTitleFor(pickerType)}</Text>
                                     <Pressable
                                         onPress={() => setPickerType(null)}
                                         hitSlop={8}
@@ -309,7 +281,7 @@ export default function SearchModal({ visible, onClose, onApply }: SearchModalPr
                                         <Pressable style={({ pressed }) => [styles.pickerItem, pressed && { backgroundColor: colors.surface }]} onPress={() => selectValue('')}>
                                             <Text style={[styles.pickerItemText, { color: colors.primary }]}>全部</Text>
                                         </Pressable>
-                                        {(metadata as any)[pickerType === 'category' ? 'categories' : pickerType === 'account' ? 'accounts' : 'projects'].map((item: string) => (
+                                        {pickerOptionsFor(metadata, pickerType).map((item) => (
                                             <Pressable key={item} style={({ pressed }) => [styles.pickerItem, pressed && { backgroundColor: colors.surface }]} onPress={() => selectValue(item)}>
                                                 <Text style={styles.pickerItemText}>{item}</Text>
                                             </Pressable>
