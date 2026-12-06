@@ -12,7 +12,7 @@
 |------|------|--------|------------|------|
 | 總覽 Dashboard | 可見 Tab | 底部「總覽」 | 本期收支／資產 KPI；可開帳戶明細 | [dashboard.md](./dashboard.md) |
 | 預算 Budget | 可見 Tab | 底部「預算」 | 分類進度與固定支出合理 | [budget.md](./budget.md) |
-| 健檢 Health | 可見 Tab | 底部「健檢」 | KPI／Sankey／洞察可下鑽 | [health.md](./health.md) |
+| 健檢 Health | 可見 Tab | 底部「健檢」 | KPI／分數可解釋再下鑽；Sankey／洞察 | [health.md](./health.md) |
 | 專案 Project | 可見 Tab | 底部「專案」 | 花費／生命週期／設定 | [project.md](./project.md) |
 | 旅遊 Travel | 可見 Tab + Stack | Tab「旅遊」；點列進 `/travel/[name]` | 年度專案與日明細 | [travel.md](./travel.md) |
 | 投資 Investment | 可見 Tab | 底部「投資」 | 持股／損益／時間線 | [investment.md](./investment.md) |

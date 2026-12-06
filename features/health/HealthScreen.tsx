@@ -57,6 +57,7 @@ import InsightsSection from './components/InsightsSection';
 import { monthProgress } from '../../services/health/monthProgress';
 import RecurringChargesCard from './components/RecurringChargesCard';
 import RecurringManageSheet from './components/RecurringManageSheet';
+import MetricDetailSheet from './components/MetricDetailSheet';
 import AdvanceNetWorthRow from './components/AdvanceNetWorthRow';
 import DataQualitySection from './components/DataQualitySection';
 import ExpenseMix from './components/ExpenseMix';
@@ -69,6 +70,13 @@ import {
     type ManagedRecurringCharge,
 } from '../../services/health/recurringManage';
 import { getUpcomingPayments } from '../../services/health/recurringCharges';
+import {
+    buildMetricExplanation,
+    kpiKindToExplainKind,
+    scoreKeyToExplainKind,
+    type MetricExplainKind,
+    type MetricExplanation,
+} from '../../services/health/metricExplain';
 
 export default function HealthScreen() {
     const { width } = useWindowDimensions();
@@ -98,6 +106,10 @@ export default function HealthScreen() {
     } = useMonthNavigator();
     const [ownership, setOwnership] = useState<AccountScope>('all');
     const [drilldown, setDrilldown] = useState<HealthDrilldownResult | null>(null);
+    const [metricSheet, setMetricSheet] = useState<{
+        explanation: MetricExplanation;
+        drilldown: HealthDrilldownResult | null;
+    } | null>(null);
 
     const screenData = useFocusedMemo(
         isFocused,
@@ -212,9 +224,54 @@ export default function HealthScreen() {
         });
     }, [scopeLabel]);
     const closeDrilldown = useCallback(() => setDrilldown(null), []);
+    const closeMetricSheet = useCallback(() => setMetricSheet(null), []);
+
+    const withScopeTitle = useCallback((next: HealthDrilldownResult): HealthDrilldownResult => ({
+        ...next,
+        title: `${scopeLabel} ${next.title}`,
+    }), [scopeLabel]);
+
+    const openMetricSheet = useCallback((
+        kind: MetricExplainKind,
+        nextDrilldown: HealthDrilldownResult | null,
+    ) => {
+        const scoped = nextDrilldown ? withScopeTitle(nextDrilldown) : null;
+        const explanation = buildMetricExplanation(kind, {
+            targetMonth,
+            scopeLabel,
+            breakdown: dashboard.health.breakdown,
+            score: dashboard.health.score,
+            kpi: dashboard.health.kpi,
+            cashFlowSplit: dashboard.cashFlowSplit,
+            savingsAverageRate: dashboard.savings.averageRate,
+            avgDailyExpense: dashboard.behavior.avgDaily,
+            txnCount: dashboard.behavior.txnCount,
+            sourceCounts: { [kind]: scoped?.records.length ?? 0 },
+        });
+        setMetricSheet({ explanation, drilldown: scoped });
+    }, [
+        dashboard.behavior.avgDaily,
+        dashboard.behavior.txnCount,
+        dashboard.cashFlowSplit,
+        dashboard.health.breakdown,
+        dashboard.health.kpi,
+        dashboard.health.score,
+        dashboard.savings.averageRate,
+        scopeLabel,
+        targetMonth,
+        withScopeTitle,
+    ]);
+
+    const openMetricRecords = useCallback(() => {
+        if (!metricSheet?.drilldown) return;
+        const next = metricSheet.drilldown;
+        setMetricSheet(null);
+        setDrilldown(next);
+    }, [metricSheet]);
 
     useEffect(() => {
         setDrilldown(null);
+        setMetricSheet(null);
         setPickSheet(null);
         setRecurringManageVisible(false);
         setDataQualityManageVisible(false);
@@ -222,15 +279,22 @@ export default function HealthScreen() {
 
     const openScoreDrilldown = useCallback((scoreKey: keyof typeof dashboard.health.breakdown) => {
         const rows = scoreKey === 'housingBurden' ? accountScopedRows : scopedRows;
-        openDrilldown(buildScoreDrilldown({
-            scoreKey,
-            score: dashboard.health.breakdown[scoreKey],
-            rows,
-            targetMonth,
-            budgetConfig,
-            budgets,
-        }));
-    }, [accountScopedRows, budgetConfig, budgets, dashboard.health.breakdown, openDrilldown, scopedRows, targetMonth]);
+        openMetricSheet(
+            scoreKeyToExplainKind(scoreKey),
+            buildScoreDrilldown({
+                scoreKey,
+                score: dashboard.health.breakdown[scoreKey],
+                rows,
+                targetMonth,
+                budgetConfig,
+                budgets,
+            }),
+        );
+    }, [accountScopedRows, budgetConfig, budgets, dashboard.health.breakdown, openMetricSheet, scopedRows, targetMonth]);
+
+    const openScoreTotalExplain = useCallback(() => {
+        openMetricSheet('scoreTotal', null);
+    }, [openMetricSheet]);
 
     const openInsightDrilldown = useCallback((insight: HealthInsight) => {
         const rows = insight.id === 'high-housing-burden' ? accountScopedRows : scopedRows;
@@ -243,8 +307,11 @@ export default function HealthScreen() {
     }, [accountScopedRows, budgetConfig, openDrilldown, scopedRows, targetMonth]);
 
     const openKpiDrilldown = useCallback((kind: 'income' | 'expense' | 'net') => {
-        openDrilldown(buildKpiDrilldown({ kind, rows: scopedRows, targetMonth }));
-    }, [openDrilldown, scopedRows, targetMonth]);
+        openMetricSheet(
+            kpiKindToExplainKind(kind),
+            buildKpiDrilldown({ kind, rows: scopedRows, targetMonth }),
+        );
+    }, [openMetricSheet, scopedRows, targetMonth]);
 
     const openCategoryDrilldown = useCallback((category: string) => {
         openDrilldown(buildCategoryDrilldown({ category, rows: scopedRows, targetMonth }));
@@ -255,6 +322,31 @@ export default function HealthScreen() {
     ) => {
         openDrilldown(buildCashFlowSplitDrilldown({ kind, rows: scopedRows, targetMonth }));
     }, [openDrilldown, scopedRows, targetMonth]);
+
+    const openLivingNetExplain = useCallback(() => {
+        openMetricSheet(
+            'livingNet',
+            buildCashFlowSplitDrilldown({ kind: 'livingExpense', rows: scopedRows, targetMonth }),
+        );
+    }, [openMetricSheet, scopedRows, targetMonth]);
+
+    const openInvestmentNetExplain = useCallback(() => {
+        openMetricSheet(
+            'investmentNet',
+            buildCashFlowSplitDrilldown({ kind: 'investmentExpense', rows: scopedRows, targetMonth }),
+        );
+    }, [openMetricSheet, scopedRows, targetMonth]);
+
+    const openSavingsRateExplain = useCallback(() => {
+        openMetricSheet('savingsRate', null);
+    }, [openMetricSheet]);
+
+    const openAvgDailyExplain = useCallback(() => {
+        openMetricSheet(
+            'avgDaily',
+            buildKpiDrilldown({ kind: 'expense', rows: scopedRows, targetMonth }),
+        );
+    }, [openMetricSheet, scopedRows, targetMonth]);
 
     const openAdvanceDrilldown = useCallback(() => {
         openDrilldown(buildAdvanceDrilldown({ summary: advance }));
@@ -441,6 +533,7 @@ export default function HealthScreen() {
                             scoreColor={scoreColor}
                             onKpiPress={openKpiDrilldown}
                             onScorePress={openScoreDrilldown}
+                            onScoreTotalPress={openScoreTotalExplain}
                         />
 
                         <InsightsSection
@@ -462,6 +555,10 @@ export default function HealthScreen() {
                             reminderHint={reminderHint}
                             canOpenReminders={canOpenReminders}
                             onSplitPress={openSplitDrilldown}
+                            onLivingNetPress={openLivingNetExplain}
+                            onInvestmentNetPress={openInvestmentNetExplain}
+                            onSavingsRatePress={openSavingsRateExplain}
+                            onAvgDailyPress={openAvgDailyExplain}
                             onCategoryPress={openCategoryDrilldown}
                             onRemindersPress={openReminders}
                         />
@@ -503,6 +600,13 @@ export default function HealthScreen() {
                     </>
                 )}
             </ScrollView>
+
+            <MetricDetailSheet
+                visible={metricSheet != null}
+                explanation={metricSheet?.explanation ?? null}
+                onClose={closeMetricSheet}
+                onViewRecords={metricSheet?.drilldown ? openMetricRecords : undefined}
+            />
 
             {drilldown ? (
                 <DetailModal

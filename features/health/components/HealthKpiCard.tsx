@@ -15,6 +15,7 @@ type Props = {
     scoreColor: (score: number | null) => string;
     onKpiPress: (kind: 'income' | 'expense' | 'net') => void;
     onScorePress: (scoreKey: ScoreKey) => void;
+    onScoreTotalPress?: () => void;
 };
 
 export default function HealthKpiCard({
@@ -22,6 +23,7 @@ export default function HealthKpiCard({
     scoreColor,
     onKpiPress,
     onScorePress,
+    onScoreTotalPress,
 }: Props) {
     const { colors } = useAppTheme();
     const styles = useMemo(() => createStyles(colors), [colors]);
@@ -65,6 +67,7 @@ export default function HealthKpiCard({
                     label="分數"
                     value={scoreValue}
                     valueColor={scoreValueColor}
+                    onPress={onScoreTotalPress}
                     colors={colors}
                 />
             </View>

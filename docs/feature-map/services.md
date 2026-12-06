@@ -21,6 +21,7 @@
 | 財務目標／假設現金流 | `goals/*` |
 | 對帳／信用卡結帳日 | `reconciliation/*` |
 | 財務健檢（型別／口徑／聚合／Sankey／分數） | `health/*`（`financialHealthService` 仍 re-export 相容） |
+| 健檢指標可解釋文案 | `health/metricExplain` |
 | 投資（持股／股價／估值） | `investment/*` |
 | 通知／小工具 | `platform/*` |
 | 帳戶歸屬／金額日期／RecordIndex | `core/*` |

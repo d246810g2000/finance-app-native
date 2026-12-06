@@ -10,10 +10,11 @@
 - [ ] 固定支出可確認／忽略／停用；即將扣款不含已忽略／已停止；狀態不寫回 AndroMoney
 - [ ] 資料品質中心：重複／未標／稽核可複核；資訊提示與需複核分開；prefs 不改帳本
 - [ ] Sankey 與現金流分類一致
+- [ ] KPI／分數／生活投資結餘／結餘率／日均：先開 MetricDetailSheet（期間・口徑・公式・排除・筆數），再可選查看明細
 
 ## 相關模組
-- Feature 包：`features/health/`（畫面、drilldown、`InsightsSection`、components）
-- 領域：`services/health/*`（types／scope／monthProgress／aggregateDateWindow／rules／ranking／outlier、cashFlow、recurring、advance、dataQuality）
+- Feature 包：`features/health/`（畫面、drilldown、`InsightsSection`、`MetricDetailSheet`、components）
+- 領域：`services/health/*`（types／scope／monthProgress／aggregateDateWindow／rules／ranking／outlier、metricExplain、cashFlow、recurring、advance、dataQuality）
 - 商家趨勢：`services/merchant/merchantTrendService.ts`
 - 路由薄殼：`app/(tabs)/health.tsx`
-- 實作規格：[docs/specs/p0-p1-insights-center.md](../specs/p0-p1-insights-center.md)
+- 實作規格：[docs/specs/p0-p1-insights-center.md](../specs/p0-p1-insights-center.md)、[docs/specs/p5-metric-detail-sheet.md](../specs/p5-metric-detail-sheet.md)

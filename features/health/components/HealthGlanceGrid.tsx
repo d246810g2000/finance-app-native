@@ -17,6 +17,10 @@ type Props = {
     reminderHint?: string;
     canOpenReminders: boolean;
     onSplitPress: (kind: 'livingIncome' | 'livingExpense' | 'investmentIncome' | 'investmentExpense') => void;
+    onLivingNetPress?: () => void;
+    onInvestmentNetPress?: () => void;
+    onSavingsRatePress?: () => void;
+    onAvgDailyPress?: () => void;
     onCategoryPress: (category: string) => void;
     onRemindersPress: () => void;
 };
@@ -32,6 +36,10 @@ export default function HealthGlanceGrid({
     reminderHint,
     canOpenReminders,
     onSplitPress,
+    onLivingNetPress,
+    onInvestmentNetPress,
+    onSavingsRatePress,
+    onAvgDailyPress,
     onCategoryPress,
     onRemindersPress,
 }: Props) {
@@ -41,12 +49,12 @@ export default function HealthGlanceGrid({
     const topCategory = structure[0];
 
     const onLiving = useCallback(
-        () => onSplitPress('livingExpense'),
-        [onSplitPress],
+        () => (onLivingNetPress ? onLivingNetPress() : onSplitPress('livingExpense')),
+        [onLivingNetPress, onSplitPress],
     );
     const onInvestment = useCallback(
-        () => onSplitPress('investmentExpense'),
-        [onSplitPress],
+        () => (onInvestmentNetPress ? onInvestmentNetPress() : onSplitPress('investmentExpense')),
+        [onInvestmentNetPress, onSplitPress],
     );
     const onTopCategory = useCallback(
         () => {
@@ -89,6 +97,7 @@ export default function HealthGlanceGrid({
                 label="現金結餘率"
                 value={pct(savings.averageRate, 0)}
                 hint="近 12 個月合計"
+                onPress={onSavingsRatePress}
                 colors={colors}
             />
             <GlanceTile
@@ -96,6 +105,7 @@ export default function HealthGlanceGrid({
                 label="日均支出"
                 value={formatMoney(behavior.avgDaily)}
                 hint={`${behavior.txnCount} 筆`}
+                onPress={onAvgDailyPress}
                 colors={colors}
             />
             <GlanceTile
