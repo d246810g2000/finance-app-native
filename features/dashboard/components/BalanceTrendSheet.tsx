@@ -14,6 +14,7 @@ import type { BottomSheetSwipe } from '../../../hooks/useBottomSheetSwipe';
 import PeriodCard from './PeriodCard';
 import type { DashboardStyles } from './dashboardStyles';
 import type { AssetPeriodHistory } from '../assetViewModel';
+import type { CashflowForecast } from '../../../services/goals/cashflowForecast';
 
 export interface WealthProjection {
     monthlyCash: number;
@@ -32,6 +33,7 @@ interface BalanceTrendSheetProps {
     styles: DashboardStyles;
     totalBalance: number;
     wealthProjection: WealthProjection | null;
+    cashflowForecast?: CashflowForecast | null;
     periods: AssetPeriodHistory[];
     comboChart: BalanceComboChart | null;
 }
@@ -43,6 +45,7 @@ export default function BalanceTrendSheet({
     styles,
     totalBalance,
     wealthProjection,
+    cashflowForecast = null,
     periods,
     comboChart,
 }: BalanceTrendSheetProps) {
@@ -102,6 +105,32 @@ export default function BalanceTrendSheet({
                                 <Text style={[typography.bodySm, styles.projectionFoot, { color: colors.textMuted }]}>
                                     個人份額口徑：${formatInteger(wealthProjection.monthlyShare)}／月（共同專案與投資已折半，僅供對照）
                                 </Text>
+                            </View>
+                        ) : null}
+
+                        {cashflowForecast ? (
+                            <View style={styles.projectionCard}>
+                                <View style={styles.projectionHeader}>
+                                    <Ionicons name="calendar-outline" size={18} color={colors.primary} style={styles.projectionIcon} />
+                                    <Text style={{ ...typography.body, fontWeight: '800', color: colors.primary }}>未來六個月現金流（假設）</Text>
+                                </View>
+                                <Text style={[typography.bodySm, styles.projectionDesc, { color: colors.textSecondary }]}>
+                                    假設每月收入 ${formatInteger(cashflowForecast.assumptions.avgMonthlyIncome)}
+                                    、變動支出 ${formatInteger(cashflowForecast.assumptions.avgMonthlyVariableExpense)}
+                                    、已確認固定 ${formatInteger(cashflowForecast.assumptions.confirmedFixedMonthly)}
+                                    （取近 {cashflowForecast.assumptions.sampleMonths || '—'} 期日常均；非投資報酬預測）
+                                </Text>
+                                {cashflowForecast.months.map((row) => (
+                                    <View key={row.label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>
+                                        <Text style={{ ...typography.bodySm, color: colors.textPrimary, fontWeight: '600' }}>{row.label}</Text>
+                                        <Text style={{ ...typography.bodySm, color: row.net >= 0 ? colors.green : colors.red }}>
+                                            淨 {row.net >= 0 ? '+' : ''}{formatInteger(row.net)}
+                                        </Text>
+                                        <Text style={{ ...typography.bodySm, color: colors.textPrimary, fontWeight: '700' }}>
+                                            ${formatInteger(row.endBalance)}
+                                        </Text>
+                                    </View>
+                                ))}
                             </View>
                         ) : null}
 

@@ -16,6 +16,7 @@
 | `travel/` | 旅遊專案聚合 |
 | `merchant/` | 商家／品項 |
 | `budget/` | 預算 |
+| `goals/` | 財務目標 prefs、進度、六個月假設現金流 |
 | `reconciliation/` | 對帳、信用卡設定 |
 | `account/` | 帳戶顯示／對照 |
 | `platform/` | 通知、Widget |

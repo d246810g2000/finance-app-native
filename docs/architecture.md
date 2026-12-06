@@ -120,6 +120,7 @@ features/<name>/
 | `travel/` | 旅遊專案聚合 |
 | `merchant/` | 商家／品項聚合 |
 | `budget/` | 預算規則與狀態 |
+| `goals/` | 財務目標與假設制現金流（不改帳本） |
 | `reconciliation/` | 對帳、信用卡結帳日 |
 | `account/` | 帳戶顯示／對照設定 |
 | `platform/` | 通知、Widget |

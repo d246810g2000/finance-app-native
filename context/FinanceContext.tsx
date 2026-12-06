@@ -51,6 +51,15 @@ import {
   type DataQualityReviewStatus,
 } from '../services/health/dataQualityPrefsService';
 import {
+  loadFinancialGoals,
+  saveFinancialGoals as saveFinancialGoalsService,
+} from '../services/goals/goalsPrefsService';
+import {
+  removeGoal as removeGoalState,
+  upsertGoal as upsertGoalState,
+} from '../services/goals/goalsService';
+import type { FinancialGoal, FinancialGoalsState } from '../services/goals/goalsTypes';
+import {
   syncSnapshotByUid,
   hasSnapshotLedgerChanges,
   type UpsertResult,
@@ -125,6 +134,9 @@ export interface FinanceSettingsContextType {
   setRecurringChargeStatus: (chargeId: string, status: RecurringManageStatus) => Promise<void>;
   dataQualityPrefs: DataQualityPrefs;
   setDataQualityItemStatus: (itemId: string, status: DataQualityReviewStatus) => Promise<void>;
+  financialGoals: FinancialGoalsState;
+  upsertFinancialGoal: (goal: FinancialGoal) => Promise<void>;
+  removeFinancialGoal: (goalId: string) => Promise<void>;
 }
 
 export type FinanceContextType = FinanceRecordsContextType & FinanceSettingsContextType;
@@ -187,6 +199,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
   const [globalExcludeTravel, setGlobalExcludeTravel] = useState(false);
   const [recurringPrefs, setRecurringPrefs] = useState<RecurringPrefs>({ byId: {} });
   const [dataQualityPrefs, setDataQualityPrefs] = useState<DataQualityPrefs>({ byId: {} });
+  const [financialGoals, setFinancialGoals] = useState<FinancialGoalsState>({ goals: [] });
   const [customMappings, setCustomMappings] = useState<CustomAccountMappings>({});
   const [excludedAccounts, setExcludedAccounts] = useState<string[]>([]);
   const [budgetConfig, setBudgetConfig] = useState<BudgetGlobalConfig>({
@@ -240,7 +253,8 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       loadProjectPrefs(),
       loadRecurringPrefs(),
       loadDataQualityPrefs(),
-    ]).then(([mappings, exclusions, config, rules, cards, projectPrefs, recurring, qualityPrefs]) => {
+      loadFinancialGoals(),
+    ]).then(([mappings, exclusions, config, rules, cards, projectPrefs, recurring, qualityPrefs, goals]) => {
       setCustomMappings(mappings);
       setExcludedAccounts(exclusions);
       setBudgetConfig(config);
@@ -249,6 +263,7 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       setGlobalExcludeTravel(projectPrefs.globalExcludeTravel);
       setRecurringPrefs(recurring);
       setDataQualityPrefs(qualityPrefs);
+      setFinancialGoals(goals);
     });
   }, []);
 
@@ -351,6 +366,37 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       throw error;
     }
   }, []);
+
+  const upsertFinancialGoal = useCallback(async (goal: FinancialGoal) => {
+    try {
+      const next = upsertGoalState(financialGoals, {
+        ...goal,
+        updatedAt: new Date().toISOString(),
+      });
+      await saveFinancialGoalsService(next);
+      setFinancialGoals(next);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to save financial goal', error);
+      showPersistenceIssueAlert('無法儲存財務目標。');
+      setPersistenceError('無法儲存財務目標。');
+      throw error;
+    }
+  }, [financialGoals]);
+
+  const removeFinancialGoal = useCallback(async (goalId: string) => {
+    try {
+      const next = removeGoalState(financialGoals, goalId);
+      await saveFinancialGoalsService(next);
+      setFinancialGoals(next);
+      setPersistenceError(null);
+    } catch (error) {
+      console.error('Failed to remove financial goal', error);
+      showPersistenceIssueAlert('無法刪除財務目標。');
+      setPersistenceError('無法刪除財務目標。');
+      throw error;
+    }
+  }, [financialGoals]);
 
   const personalAccounts = useMemo(() => {
     const base = PERSONAL_ACCOUNTS.filter((acc) => {
@@ -573,6 +619,9 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       setRecurringChargeStatus,
       dataQualityPrefs,
       setDataQualityItemStatus,
+      financialGoals,
+      upsertFinancialGoal,
+      removeFinancialGoal,
     }),
     [
       globalExcludeTravel,
@@ -593,6 +642,9 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
       setRecurringChargeStatus,
       dataQualityPrefs,
       setDataQualityItemStatus,
+      financialGoals,
+      upsertFinancialGoal,
+      removeFinancialGoal,
     ],
   );
 

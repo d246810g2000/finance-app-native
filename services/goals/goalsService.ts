@@ -1,0 +1,55 @@
+import type { FinancialGoal, FinancialGoalsState, GoalProgress } from './goalsTypes';
+
+function monthsBetween(asOf: Date, targetYmd: string): number | null {
+  if (!/^\d{8}$/.test(targetYmd)) return null;
+  const y = Number(targetYmd.slice(0, 4));
+  const m = Number(targetYmd.slice(4, 6));
+  const d = Number(targetYmd.slice(6, 8));
+  if (!y || !m || !d) return null;
+  const target = new Date(y, m - 1, d);
+  const ms = target.getTime() - asOf.getTime();
+  if (ms <= 0) return 0;
+  return Math.max(1, Math.ceil(ms / (30 * 24 * 60 * 60 * 1000)));
+}
+
+export function computeGoalProgress(goal: FinancialGoal, asOf: Date = new Date()): GoalProgress {
+  const remaining = Math.max(0, goal.targetAmount - goal.currentAmount);
+  const progressPct = goal.targetAmount > 0
+    ? Math.min(1, Math.max(0, goal.currentAmount / goal.targetAmount))
+    : 0;
+  const monthsLeft = goal.targetDateYmd ? monthsBetween(asOf, goal.targetDateYmd) : null;
+  const suggestedMonthly =
+    monthsLeft !== null && monthsLeft > 0 ? Math.ceil(remaining / monthsLeft) : null;
+  return { goal, remaining, progressPct, monthsLeft, suggestedMonthly };
+}
+
+export function listGoalProgress(
+  state: FinancialGoalsState,
+  asOf: Date = new Date(),
+): GoalProgress[] {
+  return state.goals
+    .map((goal) => computeGoalProgress(goal, asOf))
+    .sort((a, b) => {
+      if (a.progressPct !== b.progressPct) return a.progressPct - b.progressPct;
+      return a.goal.name.localeCompare(b.goal.name, 'zh-Hant');
+    });
+}
+
+export function upsertGoal(
+  state: FinancialGoalsState,
+  goal: FinancialGoal,
+): FinancialGoalsState {
+  const idx = state.goals.findIndex((g) => g.id === goal.id);
+  const next = [...state.goals];
+  if (idx >= 0) next[idx] = goal;
+  else next.push(goal);
+  return { goals: next };
+}
+
+export function removeGoal(state: FinancialGoalsState, goalId: string): FinancialGoalsState {
+  return { goals: state.goals.filter((g) => g.id !== goalId) };
+}
+
+export function createGoalId(): string {
+  return `goal_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+}

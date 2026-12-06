@@ -13,6 +13,8 @@ import { formatNumber } from '../../utils/format';
 import { RangePageHeader } from '../../components/layout/PageDateHeader';
 import BalanceTrendSheet from './components/BalanceTrendSheet';
 import SavingsRateSheet from './components/SavingsRateSheet';
+import GoalsCard from './components/GoalsCard';
+import GoalsManageSheet from './components/GoalsManageSheet';
 import HeaderActionButton from '../../components/layout/HeaderActionButton';
 import { DetailModalHost } from '../detail';
 import { AccountSettingsModal } from '../account';
@@ -32,6 +34,16 @@ import { AccountRatioPanel } from './components/AccountRatioPanel';
 import { AccountGroupCard } from './components/AccountTree';
 import { createDashboardStyles } from './components/dashboardStyles';
 import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
+import { listGoalProgress } from '../../services/goals/goalsService';
+import {
+    buildCashflowForecast,
+    deriveVariableExpenseAverage,
+} from '../../services/goals/cashflowForecast';
+import { detectRecurringCharges } from '../../services/health/financialHealthService';
+import {
+    applyRecurringPrefs,
+    summarizeRecurringManage,
+} from '../../services/health/recurringManage';
 
 // SegmentedControl 以 memo 包裝，選項陣列必須保持穩定參考才會跳過重繪。
 type SegmentOption<T extends string> = {
@@ -47,7 +59,15 @@ const ACCOUNT_VIEW_OPTIONS: SegmentOption<'list' | 'ratio'>[] = [
 
 export default function DashboardScreen() {
     const { records, recordIndex, ledgerEpoch } = useFinanceRecords();
-    const { budgetConfig, excludedAccounts, saveExcludedAccounts } = useFinanceSettings();
+    const {
+        budgetConfig,
+        excludedAccounts,
+        saveExcludedAccounts,
+        financialGoals,
+        upsertFinancialGoal,
+        removeFinancialGoal,
+        recurringPrefs,
+    } = useFinanceSettings();
     const { colors, typography, assetClassColors } = useAppTheme();
     const isFocused = useIsFocused();
     const { pageAction, clearPageAction } = useFinanceUI();
@@ -162,8 +182,14 @@ export default function DashboardScreen() {
 
     const [savingsModalVisible, setSavingsModalVisible] = useState(false);
     const [balanceModalVisible, setBalanceModalVisible] = useState(false);
+    const [goalsSheetVisible, setGoalsSheetVisible] = useState(false);
     const balanceSwipe = useBottomSheetSwipe(() => setBalanceModalVisible(false), balanceModalVisible);
     const savingsSwipe = useBottomSheetSwipe(() => setSavingsModalVisible(false), savingsModalVisible);
+
+    const goalProgress = useMemo(
+        () => listGoalProgress(financialGoals),
+        [financialGoals],
+    );
 
     // SummaryCard / SegmentedControl 都是 memo 元件，回呼需保持穩定。
     const openBalanceModal = useCallback(() => setBalanceModalVisible(true), []);
@@ -243,6 +269,30 @@ export default function DashboardScreen() {
         };
     }, [durationInDays, past12PeriodsData]);
 
+    const cashflowForecast = useMemo(() => {
+        if (!balanceModalVisible || past12PeriodsData.length === 0) return null;
+        const sample = past12PeriodsData;
+        const avgIncome = sample.reduce((sum, item) => sum + item.income, 0) / sample.length;
+        const avgExpense = sample.reduce((sum, item) => sum + item.expense, 0) / sample.length;
+        const managed = applyRecurringPrefs(detectRecurringCharges(records), recurringPrefs);
+        const fixed = summarizeRecurringManage(managed).monthlyConfirmed;
+        return buildCashflowForecast({
+            startingBalance: periodSummary.totalBalance,
+            asOf: new Date(),
+            months: 6,
+            avgMonthlyIncome: avgIncome,
+            avgMonthlyVariableExpense: deriveVariableExpenseAverage(avgExpense, fixed),
+            confirmedFixedMonthly: fixed,
+            sampleMonths: sample.length,
+        });
+    }, [
+        balanceModalVisible,
+        past12PeriodsData,
+        records,
+        recurringPrefs,
+        periodSummary.totalBalance,
+    ]);
+
     const accountTableData = useMemo(
         () => buildAccountTableData(aggregatedSummary, collapsedGroups),
         [aggregatedSummary, collapsedGroups],
@@ -300,6 +350,11 @@ export default function DashboardScreen() {
                 colors={colors}
                 styles={styles}
                 splitProjects={budgetConfig.splitProjects}
+            />
+
+            <GoalsCard
+                progressList={goalProgress}
+                onPress={() => setGoalsSheetVisible(true)}
             />
 
             {/* Account List and Ratio Visualization Area */}
@@ -377,6 +432,7 @@ export default function DashboardScreen() {
                     styles={styles}
                     totalBalance={periodSummary.totalBalance}
                     wealthProjection={wealthProjection}
+                    cashflowForecast={cashflowForecast}
                     periods={past12PeriodsData}
                     comboChart={savingsComboChart}
                 />
@@ -390,6 +446,16 @@ export default function DashboardScreen() {
                     styles={styles}
                     periods={past12PeriodsData}
                     rateChart={savingsRateChart}
+                />
+            ) : null}
+
+            {goalsSheetVisible ? (
+                <GoalsManageSheet
+                    visible
+                    progressList={goalProgress}
+                    onClose={() => setGoalsSheetVisible(false)}
+                    onUpsert={(goal) => { void upsertFinancialGoal(goal); }}
+                    onRemove={(goalId) => { void removeFinancialGoal(goalId); }}
                 />
             ) : null}
         </ScrollView>

@@ -18,6 +18,7 @@
 | 旅遊專案聚合 | `travel/travelAggregate` |
 | 帳戶顯示設定 | `account/accountConfigService` |
 | 預算 | `budget/budgetService` |
+| 財務目標／假設現金流 | `goals/*` |
 | 對帳／信用卡結帳日 | `reconciliation/*` |
 | 財務健檢（型別／口徑／聚合／Sankey／分數） | `health/*`（`financialHealthService` 仍 re-export 相容） |
 | 投資（持股／股價／估值） | `investment/*` |
