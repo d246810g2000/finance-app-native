@@ -8,4 +8,6 @@ export * from './investmentValuationService';
 export * from './portfolioService';
 export * from './stockInfoService';
 export * from './stockPriceService';
+export * from './stockTradeTypes';
+export * from './stockNoteParse';
 export * from './stockTradeService';

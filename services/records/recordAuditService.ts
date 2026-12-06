@@ -13,6 +13,27 @@ import {
 } from '../project/projectAdoptionDates';
 import { PROJECT_DEFINITION_BY_NAME, ProjectDefinition } from '../project/projectDefinitions';
 import type { RawRecord } from '../../types';
+import type {
+  AuditKind,
+  AuditSeverity,
+  RecordAuditFinding,
+  RecordAuditOptions,
+  RecordAuditSummary,
+} from './recordAuditTypes';
+import {
+  cat,
+  isExpenseRecord,
+  isIncomeRecord,
+  isPaidOnBehalfRecord,
+  isSystemRecord,
+  isTransferRecord,
+  notes,
+  project,
+  recordId,
+  sub,
+  twdAmount,
+  ymd,
+} from './recordAuditClassify';
 
 export {
   PROJECT_ADOPTION_FROM_YMD,
@@ -23,105 +44,20 @@ export {
   projectAdoptedFromYmd,
 } from '../project/projectAdoptionDates';
 
-export type AuditSeverity = 'high' | 'medium' | 'low' | 'info';
-export type AuditKind =
-  | 'wrong_project'
-  | 'suspicious_category'
-  | 'empty_note'
-  | 'unclear_note'
-  | 'category_mismatch'
-  | 'transfer_with_project'
-  | 'empty_project'
-  | 'daifu_unpaired'
-  | 'info';
-
-export type RecordAuditFinding = {
-  id: string;
-  severity: AuditSeverity;
-  kind: AuditKind;
-  recordId: string;
-  date: string;
-  amount: number;
-  category: string;
-  sub: string;
-  project: string;
-  pay: string;
-  recv: string;
-  merchant: string;
-  notes: string;
-  suggestProject: string | null;
-  suggestCategory: string | null;
-  suggestSub: string | null;
-  reason: string;
-  /** 改此欄是否影響帳戶餘額 */
-  affectsBalance: boolean;
-};
-
-export type RecordAuditSummary = {
-  totalRecords: number;
-  findings: RecordAuditFinding[];
-  byKind: Record<string, number>;
-  bySeverity: Record<AuditSeverity, number>;
-  hints: string[];
-};
-
-export type RecordAuditOptions = {
-  /** YYYYMMDD，預設不過濾 */
-  fromYmd?: string;
-  /** 最多回傳筆數（依 severity 排序後截斷） */
-  limit?: number;
-};
-
-function twdAmount(r: RawRecord): number {
-  const raw = String(r['金額'] || '').replace(/[,￥$€£]/g, '').trim();
-  return Math.abs(parseFloat(raw) || 0);
-}
-
-function ymd(r: RawRecord): string {
-  return String(r['日期'] || '').replace(/\D/g, '').slice(0, 8);
-}
-
-function cat(r: RawRecord): string {
-  return String(r['分類'] || r['主類別'] || '').trim();
-}
-
-function sub(r: RawRecord): string {
-  return String(r['子分類'] || '').trim();
-}
-
-function project(r: RawRecord): string {
-  return String(r['專案'] || '').trim();
-}
-
-function notes(r: RawRecord): string {
-  return String(r['備註'] || '').trim();
-}
-
-function recordId(r: RawRecord): string {
-  return String(r.id || r['Id'] || r.uid || r['uid'] || '').trim();
-}
-
-export function isSystemRecord(r: RawRecord): boolean {
-  return cat(r) === 'SYSTEM';
-}
-
-export function isTransferRecord(r: RawRecord): boolean {
-  return cat(r) === '轉帳' || Boolean(r['付款(轉出)'] && r['收款(轉入)']);
-}
-
-export function isPaidOnBehalfRecord(r: RawRecord): boolean {
-  return cat(r) === '代付' || (cat(r) === '其他' && sub(r) === '代付');
-}
-
-export function isExpenseRecord(r: RawRecord): boolean {
-  if (isSystemRecord(r) || isTransferRecord(r) || isPaidOnBehalfRecord(r)) return false;
-  return Boolean(r['付款(轉出)'] && !r['收款(轉入)']);
-}
-
-export function isIncomeRecord(r: RawRecord): boolean {
-  if (isSystemRecord(r) || isTransferRecord(r)) return false;
-  return Boolean(r['收款(轉入)'] && !r['付款(轉出)']);
-}
+export type {
+  AuditKind,
+  AuditSeverity,
+  RecordAuditFinding,
+  RecordAuditOptions,
+  RecordAuditSummary,
+} from './recordAuditTypes';
+export {
+  isExpenseRecord,
+  isIncomeRecord,
+  isPaidOnBehalfRecord,
+  isSystemRecord,
+  isTransferRecord,
+} from './recordAuditClassify';
 
 function isCategoryFallbackMerchant(merchant: string): boolean {
   return /^(餐飲食品|居家生活|運輸交通|休閒娛樂|人情交際|汽機車|其他|費用|理財投資|投資收入)-/.test(merchant);

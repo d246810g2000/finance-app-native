@@ -16,12 +16,13 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { TravelProject } from '../../../services/travel/travelAggregate';
-import TravelStoryCard, {
+import TravelStoryCard from './TravelStoryCard';
+import {
     STORY_CAPTURE_WIDTH,
     STORY_CAPTURE_HEIGHT,
     STORY_STYLE_OPTIONS,
-    StoryStyleId,
-} from './TravelStoryCard';
+    type StoryStyleId,
+} from './travelStoryTheme';
 
 export function useTravelStoryShare() {
     const storyRef = useRef<View>(null);
