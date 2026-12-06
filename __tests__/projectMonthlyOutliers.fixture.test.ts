@@ -12,11 +12,11 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/csvImportService';
-import { computeProjectLifecycles } from '../services/projectLifecycle';
-import { extractMerchantName } from '../services/merchantParse';
+import { parseCsvData } from '../services/records/csvImportService';
+import { computeProjectLifecycles } from '../services/project/projectLifecycle';
+import { extractMerchantName } from '../services/merchant/merchantParse';
 import { EXCHANGE_RATES } from '../constants';
-import { FOCUS_PROJECTS, STRICT_ATTRIBUTION_FROM_YMD } from '../services/projectDefinitions';
+import { FOCUS_PROJECTS, STRICT_ATTRIBUTION_FROM_YMD } from '../services/project/projectDefinitions';
 import { RawRecord } from '../types';
 
 const FIXTURE_PATH = path.join(__dirname, '..', 'data', 'AndroMoney.csv');
@@ -24,7 +24,7 @@ const REPORT_PATH = path.join(__dirname, '..', 'data', 'project-monthly-outliers
 const fixtureExists = fs.existsSync(FIXTURE_PATH);
 const describeFixture = fixtureExists ? describe : describe.skip;
 
-/** @deprecated 改從 services/projectDefinitions 匯入；此處再 export 以相容舊用法 */
+/** @deprecated 改從 services/project/projectDefinitions 匯入；此處再 export 以相容舊用法 */
 export { FOCUS_PROJECTS };
 
 /** 額外用關鍵字抓近似專案（例如婚禮相關） */

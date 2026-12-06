@@ -56,22 +56,20 @@
 
 ## 技術架構
 
+完整契約（分層、路由樹、同名資料夾）：**[docs/architecture.md](docs/architecture.md)**。  
+表面導覽：[docs/feature-map/README.md](docs/feature-map/README.md)。Agent 入口：[AGENTS.md](AGENTS.md)。
+
 ```
 finance-app-native/
-├── app/                        # 薄路由（re-export features）
-│   ├── (tabs)/_layout.tsx      # Tab 殼／漢堡／lazy 模態
-│   └── travel/[name].tsx
-├── features/                   # 畫面共置（dashboard／budget／detail／account…）
-├── components/
-│   ├── layout/                 # PageChrome、DateRangeSelector、TabBarIcon…
-│   └── ui/                     # 共用 primitive
-├── services/
-│   ├── core/                   # recordIndex、attribution、parsing
-│   ├── persistence/            # SQLite（僅經 FinanceContext）
-│   ├── csvImportService.ts · aggregationService.ts · …
-│   ├── WidgetService.ts · NotificationService.ts
-├── context/ · scripts/ · theme.ts · types.ts
-└── app.json
+├── app/                        # URL 殼（薄 re-export；見 app/README.md）
+│   ├── (tabs)/                 # 可見＋隱藏 Tab
+│   └── travel/[name].tsx       # Stack 明細（≠ Tab 列表）
+├── features/                   # 畫面共置（見 features/README.md）
+├── services/<domain>/          # 純邏輯（health／ledger／records／…）
+├── components/{ui,layout}/     # 跨 feature primitive
+├── context/ · hooks/ · utils/
+├── docs/architecture.md        # 架構地圖
+└── docs/feature-map/           # 表面地圖
 ```
 
 ### Tech Stack

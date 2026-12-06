@@ -1,7 +1,7 @@
 import {
   filterAndSortRecords,
   processAndAggregateRecords,
-} from '../services/aggregationService';
+} from '../services/ledger/aggregationService';
 import type { RawRecord } from '../types';
 
 const base = {

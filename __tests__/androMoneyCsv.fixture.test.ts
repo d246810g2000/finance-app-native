@@ -4,19 +4,19 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData, analyzeImport, upsertRecordsById } from '../services/csvImportService';
-import { extractMerchantName } from '../services/merchantParse';
-import { transformRecord } from '../services/recordTransform';
-import { summarizePersonalVsSharedBurden } from '../services/burdenService';
-import { computeProjectLifecycles } from '../services/projectLifecycle';
+import { parseCsvData, analyzeImport, upsertRecordsById } from '../services/records/csvImportService';
+import { extractMerchantName } from '../services/merchant/merchantParse';
+import { transformRecord } from '../services/records/recordTransform';
+import { summarizePersonalVsSharedBurden } from '../services/ledger/burdenService';
+import { computeProjectLifecycles } from '../services/project/projectLifecycle';
 import { resolveExpenseSplitFactor } from '../services/core/attribution';
 import {
   aggregateMerchants,
   aggregateInvoiceProducts,
   parseInvoiceProducts,
   shortenMerchantName,
-} from '../services/merchantAggregate';
-import { aggregateTravelProjects, rankTravelSpendByYear } from '../services/travelAggregate';
+} from '../services/merchant/merchantAggregate';
+import { aggregateTravelProjects, rankTravelSpendByYear } from '../services/travel/travelAggregate';
 import { RawRecord } from '../types';
 
 const FIXTURE_PATH = path.join(__dirname, '..', 'data', 'AndroMoney.csv');

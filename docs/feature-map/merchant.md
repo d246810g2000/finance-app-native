@@ -12,4 +12,4 @@
 
 ## 相關模組
 - Feature：`features/merchant/`
-- `services/merchantAggregate.ts`、`services/merchantParse.ts`
+- `services/merchant/merchantAggregate.ts`、`services/merchant/merchantParse.ts`

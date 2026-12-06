@@ -10,4 +10,4 @@
 
 ## 相關模組
 - `features/project/`（`ProjectScreen`、`ProjectSettingsModal`）
-- `services/projectLifecycle.ts`、`services/projectDefinitions.ts`
+- `services/project/projectLifecycle.ts`、`services/project/projectDefinitions.ts`

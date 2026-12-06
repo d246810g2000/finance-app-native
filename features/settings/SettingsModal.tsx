@@ -11,7 +11,7 @@ import SheetHandle from '../../components/ui/SheetHandle';
 import { useBottomSheetSwipe } from '../../components/ui/useBottomSheetSwipe';
 import BottomSheetGestureWrapper from '../../components/ui/BottomSheetGestureWrapper';
 import { useFinanceRecords } from '../../context/FinanceContext';
-import NotificationService from '../../services/NotificationService';
+import NotificationService from '../../services/platform/notificationService';
 
 interface SettingsModalProps {
     visible: boolean;

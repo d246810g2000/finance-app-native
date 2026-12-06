@@ -1,5 +1,5 @@
-import { normalizeNoteLines, extractMerchantName } from '../services/merchantParse';
-import { upsertRecordsById, parseCsvData } from '../services/csvImportService';
+import { normalizeNoteLines, extractMerchantName } from '../services/merchant/merchantParse';
+import { upsertRecordsById, parseCsvData } from '../services/records/csvImportService';
 import { resolveExpenseSplitFactor } from '../services/core/attribution';
 import { RawRecord } from '../types';
 

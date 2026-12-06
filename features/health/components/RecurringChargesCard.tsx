@@ -4,8 +4,8 @@ import AppPressable from '../../../components/ui/AppPressable';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { formatMoney } from '../../../utils/format';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
-import type { RecurringCharge } from '../../../services/financialHealthService';
-import { formatRecurringCadence } from '../../../services/recurringCharges';
+import type { RecurringCharge } from '../../../services/health/financialHealthService';
+import { formatRecurringCadence } from '../../../services/health/recurringCharges';
 import { RECURRING_PREVIEW, shortDate } from './healthFormat';
 
 type Props = {

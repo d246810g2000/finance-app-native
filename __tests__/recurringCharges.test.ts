@@ -1,8 +1,8 @@
 import {
   detectRecurringCharges,
   getUpcomingPayments,
-} from '../services/financialHealthService';
-import { parsePeriodic, formatRecurringCadence } from '../services/recurringCharges';
+} from '../services/health/financialHealthService';
+import { parsePeriodic, formatRecurringCadence } from '../services/health/recurringCharges';
 import { RawRecord } from '../types';
 
 const base = {

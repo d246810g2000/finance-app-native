@@ -1,10 +1,10 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { performance } from 'perf_hooks';
-import { parseCsvData } from '../services/csvImportService';
+import { parseCsvData } from '../services/records/csvImportService';
 import { buildRecordIndex } from '../services/core/recordIndex';
-import { calculateBudgetStatusForMonths } from '../services/budgetService';
-import { buildWidgetPayload } from '../services/WidgetService';
+import { calculateBudgetStatusForMonths } from '../services/budget/budgetService';
+import { buildWidgetPayload } from '../services/platform/widgetService';
 import type { BudgetGlobalConfig, BudgetRule } from '../types';
 
 const run = process.env.RUN_PERF_BENCHMARK === '1' ? it : it.skip;

@@ -17,8 +17,8 @@ import { AppColors } from '../../theme';
 import {
     type HealthInsight,
     type RecurringCharge,
-} from '../../services/financialHealthService';
-import { formatRecurringCadence } from '../../services/recurringCharges';
+} from '../../services/health/financialHealthService';
+import { formatRecurringCadence } from '../../services/health/recurringCharges';
 import { buildHealthScreenData } from './healthViewModel';
 import {
     buildAdvanceDrilldown,
@@ -33,7 +33,7 @@ import {
     buildUntaggedGroupDrilldown,
     type HealthDrilldownResult,
 } from './healthDrilldown';
-import { buildDataQualityReport, groupUntaggedRecords } from '../../services/dataQualityService';
+import { buildDataQualityReport, groupUntaggedRecords } from '../../services/health/dataQualityService';
 import UntaggedReviewSheet from './components/UntaggedReviewSheet';
 import PickListSheet from './components/PickListSheet';
 import { buildInvestmentValuation } from '../../services/investment/investmentValuationService';

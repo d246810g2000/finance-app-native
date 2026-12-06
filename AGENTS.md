@@ -7,7 +7,7 @@
 ```bash
 npm install
 npm run doctor          # 環境健檢（可加 -- --json）
-npm run smoke           # verify + Feature Map／feature 共置
+npm run smoke           # verify + Feature Map／feature 共置／架構文件
 npm start
 ```
 
@@ -18,7 +18,17 @@ npm start
 | `npm run test:csv` / `audit:records` / `analyze:*` | 依賴 `data/AndroMoney.csv`（gitignore） |
 | 裝置 UI 煙霧 | 可選：[maestro/README.md](maestro/README.md) |
 
-導覽：[docs/feature-map/README.md](docs/feature-map/README.md) · 模組：[docs/feature-map/services.md](docs/feature-map/services.md) · 驗證 skill：`.agents/skills/verify-app/`
+## 導覽（開發者／agent 從這裡開始）
+
+| 文件 | 用途 |
+|------|------|
+| **[docs/architecture.md](docs/architecture.md)** | **分層、路由樹、同名資料夾、新功能放哪**（先讀） |
+| [docs/feature-map/README.md](docs/feature-map/README.md) | 使用者表面 → 怎麼進、成功長怎樣 |
+| [docs/feature-map/services.md](docs/feature-map/services.md) | 該 `import` 哪個 service |
+| [app/README.md](app/README.md) | 為何有 `app/travel/`、隱藏 Tab |
+| [features/README.md](features/README.md) | Feature 包慣例 |
+| [services/README.md](services/README.md) | 領域目錄一覽 |
+| 驗證 skill | `.agents/skills/verify-app/` |
 
 不變式以 `scripts/check-invariants.mjs` 為準。
 
@@ -26,16 +36,23 @@ npm start
 
 - **唯讀審視**：帳在 AndroMoney；這裡只審視。禁止在 App 內改金額／專案。允許寫入：對帳、匯入合併、設定。
 - Mutation 只經 `context/FinanceContext.tsx`；UI 不碰 persistence／sqlite。
-- **禁止** `import financeService`（檔案已移除）。用 `csvImportService`、`recordTransform`、`aggregationService`、`merchantAggregate`、`projectLifecycle`、`expenseSpikeService`、`burdenService`、`core/attribution`、`androMoneyCsvExport`。
+- **禁止** `import financeService`（檔案已移除）。用 `records/*`、`ledger/*`、`health/*`、`project/*`、`investment/*`、`merchant/*`、`core/*`。
 - 金額：`convertAmountToTwd`。日期：`parseFormattedDate`／`Date(y,m,d)`（禁字串 `new Date('YYYY…')`）。
 - 分帳只看 `config.splitProjects`。AI 助手只送彙總、不送逐筆。
 
 ## 架構速覽
 
-- 路由 `app/` 保持**薄**；功能共置在 `features/<name>/`（含 `dashboard`／`shell`／`travel`／`detail`／`account`／`settings` 等）。新功能優先同形；`components/ui`／`layout` 僅放跨 feature 共用 primitive。
+```
+app/           → URL／導航殼（薄 re-export）
+features/      → 畫面＋該頁 viewModel（功能共置）
+services/<d>/  → 純領域邏輯（health／ledger／records／…）
+context/       → 唯一 mutation 閘道
+components/    → 僅 ui／layout 跨 feature primitive
+```
+
+- 同名不是重複：`app/travel`（路由）≠ `features/travel`（UI）≠ `services/travel`（聚合）。詳見 architecture。
 - v1 實機驗收：[docs/feature-map/launch-checklist.md](docs/feature-map/launch-checklist.md)
-- 商業邏輯 `services/`（pure）；畫面聚合放 `features/*/`（與 UI 共置）。
-- 儲存：SQLite `finance_records.db`；`raw_json` 為來源。讀取聚合優先 `RecordIndex`；寫入前 `sanitizeRawRecord`。schema 以 `user_version` 遷移（見 `sqliteRecordsRepository`）。
+- 儲存：SQLite `finance_records.db`；`raw_json` 為來源。讀取優先 `RecordIndex`；寫入前 `sanitizeRawRecord`。
 - 原生 `android/`／`ios/` gitignored；UI 用 `theme.ts` M3。
 
 ## Testing / hygiene

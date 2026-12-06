@@ -1,5 +1,5 @@
 import type { RawRecord } from '../../types';
-import { extractMerchantName } from '../merchantParse';
+import { extractMerchantName } from '../merchant/merchantParse';
 import {
   convertAmountToTwd,
   getDateKey,

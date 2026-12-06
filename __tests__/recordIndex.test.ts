@@ -6,7 +6,7 @@ import {
   selectRecordsByPeriod,
   toQueryRawRecords,
 } from '../services/core/recordIndex';
-import { filterAndSortRecords } from '../services/aggregationService';
+import { filterAndSortRecords } from '../services/ledger/aggregationService';
 
 const expense = (id: string, date: string, amount: string, project = '') => ({
   id,

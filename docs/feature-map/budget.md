@@ -10,4 +10,4 @@
 
 ## 相關模組
 - `features/budget/`（薄路由 `app/(tabs)/budget.tsx`）
-- `services/budgetService.ts`
+- `services/budget/budgetService.ts`

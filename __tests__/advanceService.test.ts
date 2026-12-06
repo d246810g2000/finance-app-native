@@ -1,4 +1,4 @@
-import { buildAdvanceSummary, isAdvanceExpense, isAdvanceRecovery } from '../services/advanceService';
+import { buildAdvanceSummary, isAdvanceExpense, isAdvanceRecovery } from '../services/health/advanceService';
 import type { RawRecord } from '../types';
 
 const base = {

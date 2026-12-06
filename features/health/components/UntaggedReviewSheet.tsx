@@ -8,7 +8,7 @@ import { AppColors, RADIUS } from '../../../theme';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import BottomSheet from '../../../components/ui/BottomSheet';
 import SheetHeader from '../../../components/ui/SheetHeader';
-import type { UntaggedGroup } from '../../../services/dataQualityService';
+import type { UntaggedGroup } from '../../../services/health/dataQualityService';
 
 interface UntaggedReviewSheetProps {
     visible: boolean;

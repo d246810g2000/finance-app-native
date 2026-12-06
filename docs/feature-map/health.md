@@ -10,5 +10,5 @@
 
 ## 相關模組
 - Feature 包：`features/health/`（畫面、drilldown、components）
-- 領域：`financialHealthTypes`、`financialHealthScope`、`financialHealthService`、`cashFlowClassification`、`recurringCharges`
+- 領域：`services/health/*`（types／scope／helpers／aggregate／sankey／service、cashFlow、recurring、advance、dataQuality）
 - 路由薄殼：`app/(tabs)/health.tsx`

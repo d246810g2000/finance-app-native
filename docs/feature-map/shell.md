@@ -16,3 +16,4 @@
 - `features/shell/`（TabLayout、HamburgerMenu）
 - `components/layout/`（HeaderMenuButton、TabBarIcon、PageChrome…）
 - `context/FinanceUIContext`（選單／搜尋／對帳 UI 狀態）
+- 路由契約：[architecture.md](../architecture.md)、[app/README.md](../../app/README.md)

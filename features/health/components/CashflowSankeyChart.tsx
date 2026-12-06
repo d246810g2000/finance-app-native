@@ -8,7 +8,7 @@ import type {
   CashflowSankey,
   CashflowSankeyColorKey,
   CashflowSankeyNode,
-} from '../../../services/financialHealthService';
+} from '../../../services/health/financialHealthService';
 
 type LaidOutNode = CashflowSankeyNode & {
   x: number;

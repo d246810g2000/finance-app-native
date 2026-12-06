@@ -14,4 +14,4 @@
 ## 相關模組
 - `features/dashboard/`（畫面、元件、`dashboardViewModel`／`assetViewModel`）
 - `features/account/`（帳戶明細／帳戶顯示設定）
-- `services/aggregationService.ts`、`services/netWorthService.ts`
+- `services/ledger/aggregationService.ts`、`services/ledger/netWorthService.ts`

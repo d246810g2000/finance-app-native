@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { analyzeImport, parseCsvData } from '../services/csvImportService';
+import { analyzeImport, parseCsvData } from '../services/records/csvImportService';
 
 const FIXTURE_PATH = path.join(__dirname, '..', 'data', 'AndroMoney.csv');
 const fixtureExists = fs.existsSync(FIXTURE_PATH);

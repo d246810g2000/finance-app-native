@@ -11,5 +11,5 @@
 
 ## 相關模組
 - Feature：`features/reconciliation/`
-- `services/reconciliationService.ts`、`services/creditCardSettingsService.ts`
+- `services/reconciliation/reconciliationService.ts`、`services/reconciliation/creditCardSettingsService.ts`
 - 入口：`app/(tabs)/_layout.tsx`（lazy Modal）、漢堡選單

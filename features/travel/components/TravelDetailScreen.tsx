@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
-import { TravelProject } from '../../../services/travelAggregate';
+import { TravelProject } from '../../../services/travel/travelAggregate';
 import DateCapsuleFilter from './DateCapsuleFilter';
 import TravelOverviewTab from './TravelOverviewTab';
 import TravelDayTab from './TravelDayTab';

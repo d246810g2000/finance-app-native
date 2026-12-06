@@ -5,7 +5,7 @@ import { PieChart } from 'react-native-gifted-charts';
 import { AppColors, RADIUS, SHADOWS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { TransformedRecord } from '../../../types';
-import { TravelProject } from '../../../services/travelAggregate';
+import { TravelProject } from '../../../services/travel/travelAggregate';
 import { formatCapsuleDateLabel } from './DateCapsuleFilter';
 import TravelHighlightCard from './TravelHighlightCard';
 import TravelRankingCard from './TravelRankingCard';

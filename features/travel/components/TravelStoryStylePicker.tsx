@@ -15,7 +15,7 @@ import * as Sharing from 'expo-sharing';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
-import { TravelProject } from '../../../services/travelAggregate';
+import { TravelProject } from '../../../services/travel/travelAggregate';
 import TravelStoryCard, {
     STORY_CAPTURE_WIDTH,
     STORY_CAPTURE_HEIGHT,

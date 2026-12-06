@@ -16,7 +16,7 @@ import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import SectionHeader from '../../components/ui/SectionHeader';
-import { aggregateTravelProjects, rankTravelSpendByYear, TravelProject } from '../../services/travelAggregate';
+import { aggregateTravelProjects, rankTravelSpendByYear, TravelProject } from '../../services/travel/travelAggregate';
 import { endOfYear, parseFormattedDate, startOfYear } from '../../utils/dateUtils';
 
 const travelProjectKeyExtractor = (item: TravelProject) => item.name;

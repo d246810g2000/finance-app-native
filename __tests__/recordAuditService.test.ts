@@ -2,7 +2,7 @@ import {
   auditRecords,
   previewSingleRecordFix,
   applySingleRecordFix,
-} from '../services/recordAuditService';
+} from '../services/records/recordAuditService';
 import type { RawRecord } from '../types';
 
 function expense(partial: Partial<RawRecord> = {}): RawRecord {

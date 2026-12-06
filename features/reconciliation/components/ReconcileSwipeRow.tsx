@@ -20,7 +20,7 @@ import { RawRecord } from '../../../types';
 import {
   getRecordSpendAmount,
   resolveRecordCardName,
-} from '../../../services/reconciliationService';
+} from '../../../services/reconciliation/reconciliationService';
 import { parseFormattedDate, zeroPadDate } from '../../../utils/dateUtils';
 
 interface ReconcileSwipeRowProps {

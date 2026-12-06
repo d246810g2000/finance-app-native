@@ -16,7 +16,7 @@ import {
   buildMonthlyAggregateCache,
   getIncomeExpenseRows,
   HEALTH_SCORE_WEIGHTS,
-} from '../services/financialHealthService';
+} from '../services/health/financialHealthService';
 import { RawRecord, BudgetRule, BudgetGlobalConfig } from '../types';
 
 const config: BudgetGlobalConfig = {

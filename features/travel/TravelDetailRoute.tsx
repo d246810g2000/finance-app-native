@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFinanceRecords } from '../../context/FinanceContext';
 import { useAppTheme } from '../../context/ThemeContext';
-import { aggregateTravelProjects } from '../../services/travelAggregate';
+import { aggregateTravelProjects } from '../../services/travel/travelAggregate';
 import TravelDetailScreen from './components/TravelDetailScreen';
 import EmptyState from '../../components/ui/EmptyState';
 

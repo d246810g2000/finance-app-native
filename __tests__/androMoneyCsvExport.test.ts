@@ -1,11 +1,11 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/csvImportService';
+import { parseCsvData } from '../services/records/csvImportService';
 import {
   ANDRO_MONEY_CSV_HEADERS,
   recordToAndroMoneyRow,
   serializeAndroMoneyCsv,
-} from '../services/androMoneyCsvExport';
+} from '../services/records/androMoneyCsvExport';
 import type { RawRecord } from '../types';
 
 const FIXTURE_PATH = path.join(__dirname, '..', 'data', 'AndroMoney.csv');

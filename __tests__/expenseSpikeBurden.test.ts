@@ -1,5 +1,5 @@
-import { detectExpenseSpikes } from '../services/expenseSpikeService';
-import { listBurdenExpenses, summarizePersonalVsSharedBurden } from '../services/burdenService';
+import { detectExpenseSpikes } from '../services/ledger/expenseSpikeService';
+import { listBurdenExpenses, summarizePersonalVsSharedBurden } from '../services/ledger/burdenService';
 import { RawRecord } from '../types';
 
 describe('detectExpenseSpikes', () => {

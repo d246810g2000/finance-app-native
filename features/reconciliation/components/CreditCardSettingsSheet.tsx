@@ -12,7 +12,7 @@ import { CreditCardSettings } from '../../../types';
 import {
   clampStatementDay,
   DEFAULT_STATEMENT_DAY,
-} from '../../../services/creditCardSettingsService';
+} from '../../../services/reconciliation/creditCardSettingsService';
 
 interface CreditCardSettingsSheetProps {
   visible: boolean;

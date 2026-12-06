@@ -12,8 +12,8 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/csvImportService';
-import { extractMerchantName } from '../services/merchantParse';
+import { parseCsvData } from '../services/records/csvImportService';
+import { extractMerchantName } from '../services/merchant/merchantParse';
 import { EXCHANGE_RATES } from '../constants';
 import {
   FOCUS_PROJECTS,
@@ -21,7 +21,7 @@ import {
   PROJECT_DEFINITIONS,
   ProjectDefinition,
   STRICT_ATTRIBUTION_FROM_YMD,
-} from '../services/projectDefinitions';
+} from '../services/project/projectDefinitions';
 import { RawRecord } from '../types';
 
 const FIXTURE_PATH = path.join(__dirname, '..', 'data', 'AndroMoney.csv');

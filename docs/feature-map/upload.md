@@ -13,5 +13,5 @@
 
 ## 相關模組
 - Feature 包：`features/upload/`（`UploadScreen`、`UploadSection`）
-- `services/csvImportService.ts`、`services/androMoneyCsvExport.ts`
+- `services/records/csvImportService.ts`、`services/records/androMoneyCsvExport.ts`
 - 路由薄殼：`app/(tabs)/upload.tsx`

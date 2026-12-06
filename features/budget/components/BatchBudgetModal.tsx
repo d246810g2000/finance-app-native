@@ -3,7 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { View, Text, StyleSheet, Modal, Pressable, TextInput, ScrollView, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { RawRecord, BudgetRule, BudgetGlobalConfig } from '../../../types';
-import { getCategoryAverage } from '../../../services/expenseSpikeService';
+import { getCategoryAverage } from '../../../services/ledger/expenseSpikeService';
 import { AppColors, RADIUS } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';

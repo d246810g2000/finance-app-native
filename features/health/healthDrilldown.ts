@@ -2,8 +2,8 @@
  * 健檢鑽取：把分數／提醒／結構對應到可開 DetailModal 的交易列表。
  */
 import type { BudgetGlobalConfig, BudgetRule, RawRecord, TransformedRecord } from '../../types';
-import { classifyCashFlowBucket, isInvestmentFeeExpense } from '../../services/cashFlowClassification';
-import { getProjectGroup } from '../../services/budgetService';
+import { classifyCashFlowBucket, isInvestmentFeeExpense } from '../../services/health/cashFlowClassification';
+import { getProjectGroup } from '../../services/budget/budgetService';
 import {
   HEALTH_SCORE_WEIGHTS,
   type HealthInsight,
@@ -12,17 +12,17 @@ import {
   monthEnd,
   monthStart,
   toMonthKey,
-} from '../../services/financialHealthService';
+} from '../../services/health/financialHealthService';
 import { parseFormattedDate } from '../../utils/dateUtils';
-import { transformRecordsForExport } from '../../services/recordTransform';
-import type { AdvanceSummary } from '../../services/advanceService';
-import { formatRecurringCadence, type RecurringCharge } from '../../services/recurringCharges';
+import { transformRecordsForExport } from '../../services/records/recordTransform';
+import type { AdvanceSummary } from '../../services/health/advanceService';
+import { formatRecurringCadence, type RecurringCharge } from '../../services/health/recurringCharges';
 import {
   flattenDuplicateRecords,
   flattenUntaggedRecords,
   type DataQualityReport,
   type UntaggedGroup,
-} from '../../services/dataQualityService';
+} from '../../services/health/dataQualityService';
 
 export type HealthDrilldownResult = {
   title: string;

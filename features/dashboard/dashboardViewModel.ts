@@ -4,14 +4,14 @@ import {
   filterAndSortRecords,
   initializeAccountData,
   processAndAggregateRecords,
-} from '../../services/aggregationService';
+} from '../../services/ledger/aggregationService';
 import type { RecordIndex } from '../../services/core/recordIndex';
-import { transformRecord } from '../../services/recordTransform';
+import { transformRecord } from '../../services/records/recordTransform';
 import {
   incomeRule,
   isReimbursementCategory,
   splitFactor,
-} from '../../services/incomeScope';
+} from '../../services/ledger/incomeScope';
 import { ASSET_CLASSES, getAssetClass } from '../../constants';
 
 export interface DashboardAggregation {

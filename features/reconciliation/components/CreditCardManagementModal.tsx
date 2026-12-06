@@ -24,7 +24,7 @@ import {
   clearStatementGroup,
   clampStatementDay,
   DEFAULT_STATEMENT_DAY,
-} from '../../../services/creditCardSettingsService';
+} from '../../../services/reconciliation/creditCardSettingsService';
 import { CreditCardSettings } from '../../../types';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import SheetHeader from '../../../components/ui/SheetHeader';

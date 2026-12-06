@@ -10,8 +10,8 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import SheetHandle from '../../../components/ui/SheetHandle';
 import BatchBudgetModal from '../../budget/components/BatchBudgetModal';
-import type { ProjectLifecycle } from '../../../services/projectLifecycle';
-import { isTravelProjectName, sanitizeSplitProjects } from '../../../services/projectDefinitions';
+import type { ProjectLifecycle } from '../../../services/project/projectLifecycle';
+import { isTravelProjectName, sanitizeSplitProjects } from '../../../services/project/projectDefinitions';
 
 /** 自動預設時間軸：排除日常專案，避免一進來被佔滿 */
 const AUTO_EXCLUDE_NAMES = new Set(['正常開銷', '共同開銷']);

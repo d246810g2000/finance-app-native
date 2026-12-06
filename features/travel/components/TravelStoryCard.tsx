@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { PieChart } from 'react-native-gifted-charts';
 import { withContinuousRadius } from '../../../theme';
-import { TravelProject } from '../../../services/travelAggregate';
+import { TravelProject } from '../../../services/travel/travelAggregate';
 import {
     buildStoryCategories,
     buildStoryTopExpenses,

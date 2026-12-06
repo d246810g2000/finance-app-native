@@ -9,8 +9,8 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/csvImportService';
-import { auditRecords } from '../services/recordAuditService';
+import { parseCsvData } from '../services/records/csvImportService';
+import { auditRecords } from '../services/records/recordAuditService';
 
 const ROOT = path.join(__dirname, '..');
 const DEFAULT_CSV = path.join(ROOT, 'data', 'AndroMoney.csv');

@@ -8,7 +8,7 @@ import {
   isInStatementPeriod,
   filterStatementGroupRecords,
   computeGroupReconMetrics,
-} from '../services/reconciliationService';
+} from '../services/reconciliation/reconciliationService';
 import { RawRecord } from '../types';
 
 describe('reconciliationService periods', () => {

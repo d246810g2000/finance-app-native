@@ -1,0 +1,352 @@
+import type { RawRecord, AccountsSummaryMap, CustomAccountMappings, TrendDataPoint } from '../../types';
+import { ACCOUNT_CATEGORIES } from '../../constants';
+import {
+  getCategoryForAccount as getCategoryForAccountCore,
+} from '../core/attribution';
+import {
+  convertAmountToTwd,
+  getDateKey as getIsoDateKey,
+} from '../core/parsing';
+import {
+  buildRecordIndex,
+  selectLedgerRecords,
+  toQueryRawRecords,
+  type RecordIndex,
+} from '../core/recordIndex';
+import { incomeRule, isReimbursementCategory, splitFactor } from './incomeScope';
+
+const getCategoryForAccount = getCategoryForAccountCore;
+
+/**
+ * 首頁收支 KPI 與健檢用同一套口徑：
+ * - 收入只算所得（代付回款、期初、轉帳不算）
+ * - 支出排除代付
+ * - 共同專案折半，投資股票依帳戶判斷
+ * 帳戶餘額不吃這套，永遠是實際金額。
+ */
+function countedIncome(row: RawRecord, amount: number, splitProjects: readonly string[], account: string): number {
+  const rule = incomeRule(row['分類'] || row['主類別'] || '', row['子分類'] || '');
+  if (!rule.countsAsIncome) return 0;
+  return amount * splitFactor(row['專案'] || '', splitProjects, account);
+}
+
+function countedExpense(row: RawRecord, amount: number, splitProjects: readonly string[], account: string): number {
+  const category = row['分類'] || row['主類別'] || '';
+  const sub = row['子分類'] || '';
+  if (category === 'SYSTEM' || isReimbursementCategory(category, sub)) return 0;
+  return amount * splitFactor(row['專案'] || '', splitProjects, account);
+}
+
+// 輔助函數：初始化帳戶數據 - 確保包含所有已定義的帳戶，不僅限於有交易的
+export const initializeAccountData = (rawRecords: RawRecord[], accountFilter: string[] | null = null, excludedAccounts: string[] = [], customMappings: CustomAccountMappings = {}): { accountRunningBalances: { [key: string]: number }, finalAccountsSummary: AccountsSummaryMap } => {
+  const accountRunningBalances: { [key: string]: number } = {};
+  const finalAccountsSummary: AccountsSummaryMap = {};
+  const allKnownAccountNames = new Set<string>();
+
+  if (accountFilter) {
+    accountFilter.forEach(account => allKnownAccountNames.add(account));
+  } else {
+    Object.values(ACCOUNT_CATEGORIES).flat().forEach(account => allKnownAccountNames.add(String(account)));
+    Object.keys(customMappings).forEach(account => allKnownAccountNames.add(account));
+    rawRecords.forEach(row => {
+      if (row['收款(轉入)']) allKnownAccountNames.add(String(row['收款(轉入)']));
+      if (row['付款(轉出)']) allKnownAccountNames.add(String(row['付款(轉出)']));
+    });
+  }
+
+  allKnownAccountNames.forEach(accountName => {
+    // 排除特定帳戶
+    if (!excludedAccounts.includes(accountName)) {
+      accountRunningBalances[accountName] = 0;
+      finalAccountsSummary[accountName] = {
+        income: 0,
+        expenditure: 0,
+        balance: 0,
+        category: getCategoryForAccount(accountName, customMappings)
+      };
+    }
+  });
+
+  return { accountRunningBalances, finalAccountsSummary };
+};
+
+/**
+ * 篩選／排序交易列。日期口徑與 `RecordIndex` 相同。
+ * 若呼叫端已有 `recordIndex`（且對應同一批 records），傳入可避免重複正規化。
+ */
+export const filterAndSortRecords = (
+  rawRecords: RawRecord[],
+  startDate: Date | null = null,
+  endDate: Date | null = null,
+  recordIndex?: RecordIndex,
+): RawRecord[] => {
+  const index = recordIndex ?? buildRecordIndex(rawRecords);
+  return toQueryRawRecords(selectLedgerRecords(index, startDate, endDate));
+};
+
+// 輔助函數：更新帳戶餘額和快照
+export const updateAccountBalancesAndSnapshots = (filteredRecords: RawRecord[], accountRunningBalances: { [key: string]: number }): void => {
+  filteredRecords.forEach(row => {
+    const amount = convertAmountToTwd(row['金額'], row['幣別']);
+
+    const incomeAccountName = row['收款(轉入)'];
+    const expenseAccountName = row['付款(轉出)'];
+
+    if (incomeAccountName && accountRunningBalances.hasOwnProperty(incomeAccountName)) {
+      accountRunningBalances[incomeAccountName] += amount;
+    }
+    if (expenseAccountName && accountRunningBalances.hasOwnProperty(expenseAccountName)) {
+      accountRunningBalances[expenseAccountName] -= amount;
+    }
+  });
+};
+
+export const generateTrendData = (
+  rawRecords: RawRecord[],
+  startDateOfPeriod: Date,
+  endDateOfPeriod: Date,
+  durationInDays: number,
+  accountFilter: string[] | null = null,
+  excludedAccounts: string[] = [],
+  splitProjects: readonly string[] = [],
+  recordIndex?: RecordIndex,
+) => {
+  const index = recordIndex ?? buildRecordIndex(rawRecords);
+  const { accountRunningBalances: initialAccountsState } = initializeAccountData(rawRecords, accountFilter, excludedAccounts);
+
+  const sortedAllRecords = index.sorted.filter(
+    record => !record.isSystem && record.category !== 'SYSTEM' && record.date,
+  );
+
+  if (sortedAllRecords.length === 0) {
+    return { trendData: [], fullDailyBalanceSnapshots: new Map<string, { [key: string]: number }>(), minDateOverall: null, maxDateOverall: null };
+  }
+
+  const fullDailyBalanceSnapshots = new Map<string, { [key: string]: number }>();
+  const fullDailyIncomeExpense = new Map<string, { income: number, expense: number }>();
+
+  const currentOverallBalances: { [key: string]: number } = JSON.parse(JSON.stringify(initialAccountsState));
+
+  const minDateOverall = sortedAllRecords[0].date!;
+  const maxDateOverall = sortedAllRecords[sortedAllRecords.length - 1].date!;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const finalDateForSnapshots = maxDateOverall.getTime() > today.getTime() ? maxDateOverall : today;
+
+  let dailyCursor = new Date(minDateOverall);
+  dailyCursor.setHours(0, 0, 0, 0);
+  let cursor = 0;
+  while (dailyCursor.getTime() <= finalDateForSnapshots.getTime()) {
+    const dateKey = getIsoDateKey(dailyCursor);
+    let dayIncome = 0;
+    let dayExpense = 0;
+
+    if (dailyCursor.getTime() <= maxDateOverall.getTime()) {
+      while (cursor < sortedAllRecords.length && sortedAllRecords[cursor].dateKey === dateKey) {
+        const normalized = sortedAllRecords[cursor];
+        const row = normalized.raw;
+        const amount = Math.round(normalized.amountTwd);
+
+        const incomeAccountName = normalized.incomeAccount;
+        const expenseAccountName = normalized.expenseAccount;
+        const isIncomeAccountInFilter = Boolean(incomeAccountName && currentOverallBalances.hasOwnProperty(incomeAccountName));
+        const isExpenseAccountInFilter = Boolean(expenseAccountName && currentOverallBalances.hasOwnProperty(expenseAccountName));
+
+        // Balance updates must include ALL transactions to be accurate
+        if (isIncomeAccountInFilter) {
+          currentOverallBalances[incomeAccountName] += amount;
+        }
+        if (isExpenseAccountInFilter) {
+          currentOverallBalances[expenseAccountName] -= amount;
+        }
+
+        const isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
+        const isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
+
+        if (isIncome) {
+          dayIncome += countedIncome(row, amount, splitProjects, incomeAccountName);
+        } else if (isExpense) {
+          dayExpense += countedExpense(row, amount, splitProjects, expenseAccountName);
+        }
+
+        cursor++;
+      }
+    }
+
+    fullDailyBalanceSnapshots.set(dateKey, { ...currentOverallBalances });
+    fullDailyIncomeExpense.set(dateKey, { income: dayIncome, expense: dayExpense });
+    dailyCursor.setDate(dailyCursor.getDate() + 1);
+  }
+
+  const trendData: TrendDataPoint[] = [];
+  const isDailyView = durationInDays < 89;
+  let chartCursor = new Date(startDateOfPeriod);
+  chartCursor.setHours(0, 0, 0, 0);
+
+  let prevDayForChartStart = new Date(startDateOfPeriod.getTime() - (1000 * 60 * 60 * 24));
+  const prevDayKeyForChartStart = getIsoDateKey(prevDayForChartStart);
+  const initialSnapshot = fullDailyBalanceSnapshots.get(prevDayKeyForChartStart);
+  let currentRenderTotalBalance = initialSnapshot ? Object.values(initialSnapshot).reduce((s: number, v: number) => s + v, 0) : 0;
+
+  while (chartCursor.getTime() <= endDateOfPeriod.getTime()) {
+    const dateKeyDaily = getIsoDateKey(chartCursor);
+    let incomeForPeriod = 0;
+    let expenseForPeriod = 0;
+    let balanceForPoint = currentRenderTotalBalance;
+
+    if (isDailyView) {
+      const dailyAgg = fullDailyIncomeExpense.get(dateKeyDaily);
+      if (dailyAgg) {
+        incomeForPeriod = dailyAgg.income;
+        expenseForPeriod = dailyAgg.expense;
+      }
+      if (fullDailyBalanceSnapshots.has(dateKeyDaily)) {
+        balanceForPoint = Object.values(fullDailyBalanceSnapshots.get(dateKeyDaily)!).reduce((s: number, v: number) => s + v, 0);
+      }
+    } else {
+      let tempMonthIncome = 0;
+      let tempMonthExpense = 0;
+      let lastSnapshotForMonth: { [key: string]: number } | null = null;
+      let monthDayCursor = new Date(chartCursor.getFullYear(), chartCursor.getMonth(), 1);
+      let actualMonthEndDate = new Date(chartCursor.getFullYear(), chartCursor.getMonth() + 1, 0);
+      if (actualMonthEndDate.getTime() > endDateOfPeriod.getTime()) actualMonthEndDate = new Date(endDateOfPeriod);
+
+      while (monthDayCursor.getTime() <= actualMonthEndDate.getTime()) {
+        const dailyKey = getIsoDateKey(monthDayCursor);
+        const dailyAgg = fullDailyIncomeExpense.get(dailyKey);
+        if (dailyAgg) {
+          tempMonthIncome += dailyAgg.income;
+          tempMonthExpense += dailyAgg.expense;
+        }
+        if (fullDailyBalanceSnapshots.has(dailyKey)) lastSnapshotForMonth = fullDailyBalanceSnapshots.get(dailyKey)!;
+        monthDayCursor.setDate(monthDayCursor.getDate() + 1);
+      }
+      incomeForPeriod = tempMonthIncome;
+      expenseForPeriod = tempMonthExpense;
+      if (lastSnapshotForMonth) {
+        balanceForPoint = Object.values(lastSnapshotForMonth).reduce((s: number, v: number) => s + v, 0);
+      }
+    }
+
+    currentRenderTotalBalance = balanceForPoint;
+
+    trendData.push({
+      date: new Date(chartCursor),
+      income: Math.round(incomeForPeriod),
+      expense: Math.round(expenseForPeriod),
+      balance: Math.round(balanceForPoint)
+    });
+
+    if (isDailyView) {
+      chartCursor.setDate(chartCursor.getDate() + 1);
+    } else {
+      chartCursor.setMonth(chartCursor.getMonth() + 1);
+      chartCursor.setDate(1);
+    }
+  }
+
+  return { trendData, fullDailyBalanceSnapshots, minDateOverall, maxDateOverall: finalDateForSnapshots };
+};
+
+export const processAndAggregateRecords = (
+  rawRecords: RawRecord[],
+  chartStartDate: Date | null,
+  chartEndDate: Date | null,
+  accountFilter: string[] | null = null,
+  excludedAccounts: string[] = [],
+  customMappings: CustomAccountMappings = {},
+  splitProjects: readonly string[] = [],
+  recordIndex?: RecordIndex,
+) => {
+  if (!chartStartDate || !chartEndDate) {
+    return { aggregatedSummary: {}, dailyTrend: [], periodSummary: { totalBalance: 0, totalIncome: 0, totalExpense: 0 }, previousPeriodSummary: { totalBalance: 0, totalIncome: 0, totalExpense: 0 } };
+  }
+
+  const index = recordIndex ?? buildRecordIndex(rawRecords);
+  const { accountRunningBalances: initialAllAccountsState } = initializeAccountData(rawRecords, accountFilter, excludedAccounts, customMappings);
+  let currentAccumulatedBalancesForSummary = { ...initialAllAccountsState };
+  const recordsUpToChartEndDate = filterAndSortRecords(rawRecords, null, chartEndDate, index);
+  updateAccountBalancesAndSnapshots(recordsUpToChartEndDate, currentAccumulatedBalancesForSummary);
+
+  const finalAccountsSummary: AccountsSummaryMap = {};
+  Object.keys(currentAccumulatedBalancesForSummary).forEach(accName => {
+    finalAccountsSummary[accName] = {
+      income: 0,
+      expenditure: 0,
+      balance: Math.round(currentAccumulatedBalancesForSummary[accName]),
+      category: getCategoryForAccount(accName, customMappings)
+    };
+  });
+
+  const durationInDays = Math.ceil(Math.abs(chartEndDate.getTime() - chartStartDate.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+  const { trendData: dailyTrend, fullDailyBalanceSnapshots } = generateTrendData(
+    rawRecords,
+    chartStartDate,
+    chartEndDate,
+    durationInDays,
+    accountFilter,
+    excludedAccounts,
+    splitProjects,
+    index,
+  );
+
+  let periodSummary = { totalBalance: 0, totalIncome: 0, totalExpense: 0 };
+  const chartEndDateKey = getIsoDateKey(chartEndDate);
+  if (fullDailyBalanceSnapshots.has(chartEndDateKey)) {
+    periodSummary.totalBalance = Math.round(Object.values(fullDailyBalanceSnapshots.get(chartEndDateKey)!).reduce((s: number, v: number) => s + v, 0));
+  } else {
+    // Fallback: same cumulative balances used by 帳戶明細.
+    periodSummary.totalBalance = Math.round(
+      Object.values(finalAccountsSummary).reduce((sum, account) => sum + account.balance, 0),
+    );
+  }
+
+  const recordsInCurrentChartPeriod = filterAndSortRecords(rawRecords, chartStartDate, chartEndDate, index);
+  recordsInCurrentChartPeriod.forEach(row => {
+    const amount = Math.round(convertAmountToTwd(row['金額'], row['幣別']));
+    const incomeAccountName = row['收款(轉入)'] ? String(row['收款(轉入)']) : '';
+    const expenseAccountName = row['付款(轉出)'] ? String(row['付款(轉出)']) : '';
+    const isIncomeAccountInFilter = Boolean(incomeAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(incomeAccountName) && (!accountFilter || accountFilter.includes(incomeAccountName)));
+    const isExpenseAccountInFilter = Boolean(expenseAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(expenseAccountName) && (!accountFilter || accountFilter.includes(expenseAccountName)));
+
+    const isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
+    const isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
+
+    if (isIncome) {
+      periodSummary.totalIncome += countedIncome(row, amount, splitProjects, incomeAccountName);
+    } else if (isExpense) {
+      periodSummary.totalExpense += countedExpense(row, amount, splitProjects, expenseAccountName);
+    }
+  });
+
+  let previousPeriodSummary = { totalBalance: 0, totalIncome: 0, totalExpense: 0 };
+  const ONE_DAY_MS = 1000 * 60 * 60 * 24;
+  const durationMs = durationInDays * ONE_DAY_MS;
+  const prevEndDate = new Date(chartStartDate.getTime() - ONE_DAY_MS);
+  const prevStartDate = new Date(prevEndDate.getTime() - durationMs + ONE_DAY_MS);
+  const prevEndDateKey = getIsoDateKey(prevEndDate);
+  if (fullDailyBalanceSnapshots.has(prevEndDateKey)) {
+    previousPeriodSummary.totalBalance = Math.round(Object.values(fullDailyBalanceSnapshots.get(prevEndDateKey)!).reduce((s: number, v: number) => s + v, 0));
+  }
+  const recordsInPrevChartPeriod = filterAndSortRecords(rawRecords, prevStartDate, prevEndDate, index);
+  recordsInPrevChartPeriod.forEach(row => {
+    const amount = Math.round(convertAmountToTwd(row['金額'], row['幣別']));
+    const incomeAccountName = row['收款(轉入)'] ? String(row['收款(轉入)']) : '';
+    const expenseAccountName = row['付款(轉出)'] ? String(row['付款(轉出)']) : '';
+    const isIncomeAccountInFilter = Boolean(incomeAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(incomeAccountName) && (!accountFilter || accountFilter.includes(incomeAccountName)));
+    const isExpenseAccountInFilter = Boolean(expenseAccountName && currentAccumulatedBalancesForSummary.hasOwnProperty(expenseAccountName) && (!accountFilter || accountFilter.includes(expenseAccountName)));
+
+    const isIncome = isIncomeAccountInFilter && !isExpenseAccountInFilter;
+    const isExpense = isExpenseAccountInFilter && !isIncomeAccountInFilter;
+
+    if (isIncome) {
+      previousPeriodSummary.totalIncome += countedIncome(row, amount, splitProjects, incomeAccountName);
+    } else if (isExpense) {
+      previousPeriodSummary.totalExpense += countedExpense(row, amount, splitProjects, expenseAccountName);
+    }
+  });
+
+  return { aggregatedSummary: finalAccountsSummary, dailyTrend, periodSummary, previousPeriodSummary };
+};
+

@@ -1,4 +1,4 @@
-import { upsertRecordsById } from '../services/csvImportService';
+import { upsertRecordsById } from '../services/records/csvImportService';
 import { RawRecord } from '../types';
 
 describe('upsertRecordsById reconciliation fields', () => {

@@ -8,22 +8,22 @@
  */
 import type { BudgetGlobalConfig, BudgetRule, CustomAccountMappings } from '../../types';
 import { parseFormattedDate } from '../../utils/dateUtils';
-import { initializeAccountData, updateAccountBalancesAndSnapshots } from '../aggregationService';
-import { calculateBudgetStatus } from '../budgetService';
+import { initializeAccountData, updateAccountBalancesAndSnapshots } from '../ledger/aggregationService';
+import { calculateBudgetStatus } from '../budget/budgetService';
 import {
     buildMonthlyAggregateCache,
     detectRecurringCharges,
     getIncomeExpenseRows,
     toMonthKey,
     type HealthScopeOptions,
-} from '../financialHealthService';
+} from '../health/financialHealthService';
 import { buildCurrentHoldings, buildPortfolio } from '../investment/portfolioService';
 import { deriveStockData } from '../investment/stockTradeService';
-import { buildAdvanceSummary } from '../advanceService';
-import { buildDataQualityReport } from '../dataQualityService';
+import { buildAdvanceSummary } from '../health/advanceService';
+import { buildDataQualityReport } from '../health/dataQualityService';
 import type { RecordIndex } from '../core/recordIndex';
-import { PROJECT_DEFINITIONS } from '../projectDefinitions';
-import { classifyCashFlowBucket } from '../cashFlowClassification';
+import { PROJECT_DEFINITIONS } from '../project/projectDefinitions';
+import { classifyCashFlowBucket } from '../health/cashFlowClassification';
 
 /** 資本／事件專案不列入日常現金流；旅遊專案用 YYMMDD- 前綴。 */
 const CAPITAL_OR_EVENT_PROJECTS = new Set(
@@ -603,7 +603,7 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
         }
     }
 
-    // ── 資料品質（與健檢頁共用 services/dataQualityService） ──
+    // ── 資料品質（與健檢頁共用 services/health/dataQualityService） ──
     const dataQuality = buildDataQualityReport(input.index.records, {
         excludedAccounts: input.excludedAccounts,
         today,

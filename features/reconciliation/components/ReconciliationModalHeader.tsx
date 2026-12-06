@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AppColors } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import SheetHandle from '../../../components/ui/SheetHandle';
-import { formatPeriodRangeLabel, StatementPeriod } from '../../../services/reconciliationService';
+import { formatPeriodRangeLabel, StatementPeriod } from '../../../services/reconciliation/reconciliationService';
 
 interface GroupDayInfo {
   inconsistent: boolean;

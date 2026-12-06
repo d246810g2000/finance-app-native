@@ -21,6 +21,7 @@ function run(cmd, args) {
 }
 
 const featureMapFiles = [
+  'docs/architecture.md',
   'docs/feature-map/README.md',
   'docs/feature-map/services.md',
   'docs/feature-map/dashboard.md',
@@ -37,6 +38,9 @@ const featureMapFiles = [
   'docs/feature-map/merchant.md',
   'docs/feature-map/shell.md',
   'docs/feature-map/launch-checklist.md',
+  'app/README.md',
+  'features/README.md',
+  'services/README.md',
 ];
 
 const featureRoots = [
@@ -77,11 +81,23 @@ const featureRoots = [
   'features/shell/TabLayout.tsx',
   'features/shell/HamburgerMenu.tsx',
   'features/travel/TravelDetailRoute.tsx',
-  'services/travelAggregate.ts',
-  'services/financialHealthTypes.ts',
-  'services/financialHealthScope.ts',
+  'services/travel/index.ts',
+  'services/travel/travelAggregate.ts',
+  'services/health/index.ts',
+  'services/health/financialHealthService.ts',
+  'services/ledger/index.ts',
+  'services/ledger/aggregationService.ts',
   'services/investment/index.ts',
   'services/investment/stockTradeService.ts',
+  'services/project/index.ts',
+  'services/project/projectLifecycle.ts',
+  'services/records/index.ts',
+  'services/records/csvImportService.ts',
+  'services/merchant/index.ts',
+  'services/budget/index.ts',
+  'services/reconciliation/index.ts',
+  'services/platform/index.ts',
+  'services/account/index.ts',
 ];
 
 const checks = [];
@@ -98,7 +114,9 @@ const missingMaps = featureMapFiles.filter((f) => !fs.existsSync(path.join(ROOT,
 checks.push({
   id: 'feature-map',
   ok: missingMaps.length === 0,
-  detail: missingMaps.length === 0 ? `${featureMapFiles.length} feature-map docs present` : `missing: ${missingMaps.join(', ')}`,
+  detail: missingMaps.length === 0
+    ? `${featureMapFiles.length} architecture + feature-map docs present`
+    : `missing: ${missingMaps.join(', ')}`,
 });
 
 const missingFeatures = featureRoots.filter((f) => !fs.existsSync(path.join(ROOT, f)));
@@ -137,12 +155,42 @@ checks.push({
     : `thick routes: ${thick.join(', ')}`,
 });
 
+const servicesDir = path.join(ROOT, 'services');
+const flatServiceTs = fs.existsSync(servicesDir)
+  ? fs.readdirSync(servicesDir).filter((name) => name.endsWith('.ts') || name.endsWith('.tsx'))
+  : [];
+checks.push({
+  id: 'services-domains',
+  ok: flatServiceTs.length === 0,
+  detail: flatServiceTs.length === 0
+    ? 'services/ root has no flat modules (domain folders only)'
+    : `flat services files: ${flatServiceTs.join(', ')}`,
+  next: 'Move modules into services/<domain>/ — see docs/architecture.md',
+});
+
+const travelDetail = path.join(ROOT, 'app/travel/[name].tsx');
+const travelDetailText = fs.existsSync(travelDetail) ? fs.readFileSync(travelDetail, 'utf8') : '';
+const travelThin =
+  /export\s+\{\s*default\s*\}\s+from\s+['"].*TravelDetailRoute['"]/.test(travelDetailText)
+  || travelDetailText.split('\n').filter(Boolean).length <= 3;
+checks.push({
+  id: 'travel-stack-route',
+  ok: fs.existsSync(travelDetail) && travelThin,
+  detail: fs.existsSync(travelDetail) && travelThin
+    ? 'app/travel/[name] is thin Stack shell'
+    : 'app/travel/[name].tsx missing or thick — must re-export TravelDetailRoute',
+  next: 'Keep Stack detail as one-line re-export; see app/README.md',
+});
+
 const ok = checks.every((c) => c.ok);
 const report = {
   ok,
   checks,
   next: ok
-    ? ['Optional device smoke: see maestro/README.md', 'Navigate surfaces via docs/feature-map/README.md']
+    ? [
+      'Read docs/architecture.md then docs/feature-map/README.md',
+      'Optional device smoke: see maestro/README.md',
+    ]
     : checks.filter((c) => !c.ok).map((c) => c.next || c.detail),
 };
 

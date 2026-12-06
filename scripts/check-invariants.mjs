@@ -99,7 +99,7 @@ for (const file of facadeScan) {
     'no-finance-service-import',
     file,
     1,
-    '禁止 import financeService；改用 csvImportService／recordTransform／aggregationService／merchantAggregate／…',
+    '禁止 import financeService；改用 records/*／project/*／aggregationService／merchantAggregate／…',
   );
 }
 

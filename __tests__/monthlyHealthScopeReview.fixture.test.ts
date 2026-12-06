@@ -4,7 +4,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/csvImportService';
+import { parseCsvData } from '../services/records/csvImportService';
 import {
   aggregateMonth,
   buildMonthlyAggregateCache,
@@ -14,7 +14,7 @@ import {
   applyHealthScope,
   toMonthKey,
   type HealthScopeOptions,
-} from '../services/financialHealthService';
+} from '../services/health/financialHealthService';
 import type { BudgetGlobalConfig, RawRecord } from '../types';
 
 const FIXTURE = path.join(__dirname, '..', 'data', 'AndroMoney.csv');

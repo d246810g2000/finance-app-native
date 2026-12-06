@@ -1,7 +1,7 @@
 import {
     HEALTH_SCORE_WEIGHTS,
     type HealthInsight,
-} from '../../../services/financialHealthService';
+} from '../../../services/health/financialHealthService';
 
 export const SCORE_PARTS = [
     ['生活結餘', 'livingSurplus', HEALTH_SCORE_WEIGHTS.livingSurplus],

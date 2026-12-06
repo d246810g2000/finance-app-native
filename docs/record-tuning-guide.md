@@ -96,4 +96,4 @@
 
 - 專案定義詳情：[`docs/project-definitions.md`](project-definitions.md)
 - AI 記帳 skill：`.cursor/skills/andro-money-projects/SKILL.md`
-- 程式碼：`services/projectDefinitions.ts`、`services/recordAuditService.ts`
+- 程式碼：`services/project/projectDefinitions.ts`、`services/records/recordAuditService.ts`

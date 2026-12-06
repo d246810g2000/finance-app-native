@@ -5,7 +5,7 @@ import {
   isReimbursementCategory,
   isSharedAccount,
   splitFactor,
-} from '../services/incomeScope';
+} from '../services/ledger/incomeScope';
 
 describe('incomeScope', () => {
   it('maps AndroMoney categories to income kinds', () => {

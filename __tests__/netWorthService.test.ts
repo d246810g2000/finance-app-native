@@ -1,4 +1,4 @@
-import { computeNetWorthAsOf, computeNetWorthGrowth } from '../services/netWorthService';
+import { computeNetWorthAsOf, computeNetWorthGrowth } from '../services/ledger/netWorthService';
 import type { RawRecord } from '../types';
 
 const base = {

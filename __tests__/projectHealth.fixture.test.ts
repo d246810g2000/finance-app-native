@@ -6,14 +6,14 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/csvImportService';
-import { extractMerchantName } from '../services/merchantParse';
+import { parseCsvData } from '../services/records/csvImportService';
+import { extractMerchantName } from '../services/merchant/merchantParse';
 import { EXCHANGE_RATES } from '../constants';
 import {
   FOCUS_PROJECTS,
   STRICT_ATTRIBUTION_FROM_YMD,
   PROJECT_DEFINITION_BY_NAME,
-} from '../services/projectDefinitions';
+} from '../services/project/projectDefinitions';
 import { RawRecord } from '../types';
 
 const FIXTURE = path.join(__dirname, '..', 'data', 'AndroMoney.csv');

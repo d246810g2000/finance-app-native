@@ -70,10 +70,10 @@
 | **重構** | `getIncomeExpenseRows`、`buildHealthDashboard`、`computeCashFlowSplitMonth`、`evaluateHealthRules`、首頁 `processAndAggregateRecords` 全部改呼叫同一 classifier | `financialHealthService.ts`、`aggregationService.ts`、`cashFlowClassification.ts` | 事實 2 |
 | **新增** | 支出三桶 `living`／`project`／`untagged`（投資費用另計），UI 必須同時顯示三桶 | `viewModels/dashboardViewModel.ts`、`app/(tabs)/index.tsx`、`health.tsx` | 事實 3 |
 | **修 bug** | `未分類` 帳戶歸到「其他」資產類別並顯示，不可靜默丟棄 | `viewModels/dashboardViewModel.ts`、`constants.ts` | 事實 4 |
-| **新增** | `netWorthService`：非證券帳戶用帳面、證券戶用市值／成本／帳面三態，輸出 `valuation` 與 `coverage` | 新增 `services/netWorthService.ts` | 事實 5 |
+| **新增** | `netWorthService`：非證券帳戶用帳面、證券戶用市值／成本／帳面三態，輸出 `valuation` 與 `coverage` | 新增 `services/ledger/netWorthService.ts` | 事實 5 |
 | **重構** | 固定支出偵測改為 **Periodic 優先**：`Periodic` → 商家＋金額容差 → 排除 <100 元與 <3 期 | `financialHealthService.ts` | 事實 6、7、8 |
 | **接 UI** | 投資集中度卡（top1／top3／帳戶配置／`concentrationStatus`） | `app/(tabs)/investment.tsx` | 事實 9 |
-| **新增** | 匯入後「疑似重複」與「未標專案」審核清單，重用 `analyzeImport().reviewHints` | `components/UploadSection.tsx`、`services/recordAuditService.ts` | 事實 10 |
+| **新增** | 匯入後「疑似重複」與「未標專案」審核清單，重用 `analyzeImport().reviewHints` | `components/UploadSection.tsx`、`services/records/recordAuditService.ts` | 事實 10 |
 | **修 bug** | `AccountInvestmentSummary.principal` 註解與語意改成「累計轉入」，`discrepancy` 改名為 `netTransferVsCost`，或直接移除 | `viewModels/accountInvestmentViewModel.ts` | 事實 13 |
 | **新增** | 所有月度聚合加 `asOf` 截止，預設今天 | `financialHealthService.ts` | 事實 14 |
 
@@ -100,11 +100,11 @@
 | 能力 | 現況 | 主要位置 | 判定 |
 |---|---|---|---|
 | 匯入正規化 | 中文欄名 → `NormalizedRecord`；`buildRecordIndex` 是共用衍生層 | `services/core/recordIndex.ts` | ✅ 可重用 |
-| 交易去重 | 以 `uid`／`id` 增量合併；`upsertRecordsById` | `services/csvImportService.ts` | ✅ 可重用 |
+| 交易去重 | 以 `uid`／`id` 增量合併；`upsertRecordsById` | `services/records/csvImportService.ts` | ✅ 可重用 |
 | 轉帳／代付辨識 | `normalizeTransaction` 回傳 `transfer`／`special`；統計時排除 | `services/core/transactionNormalization.ts` | ✅ 可重用 |
 | 投資辨識 | 從證券帳戶轉帳備註解析買賣、股息、公司配股 | `services/investment/stockTradeService.ts` | ✅ 可重用；注意資料品質 |
 | 專案分類／分帳 | `splitProjects` 專案折半；專案定義與採用日 | `services/core/attribution.ts`、`projectDefinitions.ts`、`projectAdoptionDates.ts` | ✅ 可重用 |
-| 財務健檢與 KPI | 分數、收支、儲蓄率、結構、趨勢、洞察、訂閱、即將付款、成就 | `services/financialHealthService.ts` | 🟡 引擎完整、UI 只用一部分 |
+| 財務健檢與 KPI | 分數、收支、儲蓄率、結構、趨勢、洞察、訂閱、即將付款、成就 | `services/health/financialHealthService.ts` | 🟡 引擎完整、UI 只用一部分 |
 | 生活成本 vs 一次性 | `projectLens` 可切 `daily` / `project` / `all` | `financialHealthService.ts` | 🟡 UI 未暴露 |
 | 淨資產 | 首頁加總帳戶餘額；投資市值另計 | `aggregationService.ts`、`portfolioService.ts` | ❌ 缺統一公式 |
 | 資產配置／集中度 | 持倉配置圖在持股明細；`concentrationStatus` 未用 | `portfolioService.ts`、`InvestmentPnlSection.tsx` | 🟡 資料有、首頁沒有 |
@@ -350,7 +350,7 @@ type AnalysisQuery = {
 
 | # | 任務 | 檔案 | 完成條件 |
 |---|---|---|---|
-| 1.1 | 淨資產服務 | 新增 `services/netWorthService.ts` | 口徑正確、缺價 fallback、測試齊全 |
+| 1.1 | 淨資產服務 | 新增 `services/ledger/netWorthService.ts` | 口徑正確、缺價 fallback、測試齊全 |
 | 1.2 | 淨資產 ViewModel | 新增 `viewModels/netWorthViewModel.ts` | 產出首頁卡＋組成＋月度變化 |
 | 1.3 | 首頁 hero | `app/(tabs)/index.tsx` | 淨資產、本期變化、資產／負債組成可點擊 |
 | 1.4 | 分析口徑控制 | 新增 `components/analysis/AnalysisLensControl.tsx` | 首頁／健檢頁可切四種口徑 |
@@ -396,7 +396,7 @@ type AnalysisQuery = {
 
 ### Task A：建立淨資產服務
 
-- 新增 `services/netWorthService.ts`
+- 新增 `services/ledger/netWorthService.ts`
 - 輸入：`RawRecord[]`、`AccountsSummaryMap`、`StockPosition[]`、`StockPriceCache`、`excludedAccounts`
 - 重用：`SECURITIES_ACCOUNTS`（`stockTradeService.ts`）、`buildPortfolio`（`portfolioService.ts`）、`ASSET_CLASSES`（`constants.ts`）
 - 測試：`__tests__/netWorthService.test.ts`
@@ -495,7 +495,7 @@ type AnalysisQuery = {
 
 **PR3（原第一刀）**：淨資產垂直切片。
 
-1. `services/netWorthService.ts` + 測試
+1. `services/ledger/netWorthService.ts` + 測試
 2. `viewModels/netWorthViewModel.ts` + 測試
 3. 首頁多一張「淨資產」卡（放在最上方）
 4. 點擊卡 → 顯示資產／負債組成與估值覆蓋率
@@ -509,15 +509,15 @@ type AnalysisQuery = {
 
 ### 已完成
 
-1. **收入口徑**：新增 `services/incomeScope.ts`，用 `countsAsIncome`／`recurring`／`cashIn` 三個旗標分類 15 種收入。首頁、健檢、AI、首頁 12 期趨勢都共用同一套規則。
-2. **代墊**：新增 `services/advanceService.ts`。代付兩側都不進收支 KPI，但健檢頁新增「代墊未回收」卡與明細；`代付` 同時有付款與收款的列視為轉帳，不算代墊。
-3. **淨資產**：新增 `services/netWorthService.ts`，只算帳面餘額（不含未實現投資損益）；健檢頁顯示「帳面淨資產成長」。
+1. **收入口徑**：新增 `services/ledger/incomeScope.ts`，用 `countsAsIncome`／`recurring`／`cashIn` 三個旗標分類 15 種收入。首頁、健檢、AI、首頁 12 期趨勢都共用同一套規則。
+2. **代墊**：新增 `services/health/advanceService.ts`。代付兩側都不進收支 KPI，但健檢頁新增「代墊未回收」卡與明細；`代付` 同時有付款與收款的列視為轉帳，不算代墊。
+3. **淨資產**：新增 `services/ledger/netWorthService.ts`，只算帳面餘額（不含未實現投資損益）；健檢頁顯示「帳面淨資產成長」。
 4. **現金結餘率**：首頁與健檢改名，並把 12 個月平均改成「合計淨額 ÷ 合計收入」，避免低收入月份被放大。
 5. **首頁口徑標註**：首頁 KPI 下方可展開口徑說明；收入／支出明細的金額已按同一份額折半，列表合計會等於卡片。
 6. **AI context**：`advances` 與新口徑 notes 已同步，compact profile 仍只送聚合數字。
 7. **分帳設定 UI**：`ProjectSettingsModal` 的「分帳規則」改為列出所有含旅遊的專案，每個專案直接標示 `50%`／`全額`，並顯示目前折半的專案摘要。旅遊列標「旅遊」徽章且開關禁用。
 8. **旅遊防護**：新增 `projectDefinitions.isTravelProjectName`／`sanitizeSplitProjects`，載入、儲存與 `splitFactor` 三處都會擋掉旅遊專案，舊設定殘留也不會被折半；新增 `services/splitRules.test.ts`。
-9. **資料品質**：新增 `services/dataQualityService.ts`（重複候選、未標專案、缺時間、未來日期、外幣、空商家），`aiContext` 改用它，畫面與 AI 不再各算一套。健檢頁新增「資料品質」卡，可點開看未標專案明細與重複候選（同組相鄰）。實測全部期間：重複 31 組／62 筆、未標專案 306 筆／$881,607（佔支出 8.8%）。
+9. **資料品質**：新增 `services/health/dataQualityService.ts`（重複候選、未標專案、缺時間、未來日期、外幣、空商家），`aiContext` 改用它，畫面與 AI 不再各算一套。健檢頁新增「資料品質」卡，可點開看未標專案明細與重複候選（同組相鄰）。實測全部期間：重複 31 組／62 筆、未標專案 306 筆／$881,607（佔支出 8.8%）。
 
 ### 2026-11-02 追加
 

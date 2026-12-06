@@ -5,9 +5,9 @@ import {
   buildHealthDashboard,
   getIncomeExpenseRows,
   monthEnd,
-} from '../../services/financialHealthService';
-import { buildAdvanceSummary, type AdvanceSummary } from '../../services/advanceService';
-import { computeNetWorthGrowth, type NetWorthGrowth } from '../../services/netWorthService';
+} from '../../services/health/financialHealthService';
+import { buildAdvanceSummary, type AdvanceSummary } from '../../services/health/advanceService';
+import { computeNetWorthGrowth, type NetWorthGrowth } from '../../services/ledger/netWorthService';
 
 export type HealthDashboard = ReturnType<typeof buildHealthDashboard>;
 

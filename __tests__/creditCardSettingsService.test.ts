@@ -5,7 +5,7 @@ import {
   getGroupStatementDay,
   applyStatementGroup,
   clearStatementGroup,
-} from '../services/creditCardSettingsService';
+} from '../services/reconciliation/creditCardSettingsService';
 import { CreditCardSettingsMap } from '../types';
 
 describe('creditCardSettingsService statement groups', () => {

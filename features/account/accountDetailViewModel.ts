@@ -3,7 +3,7 @@ import {
   filterAndSortRecords,
   initializeAccountData,
   updateAccountBalancesAndSnapshots,
-} from '../../services/aggregationService';
+} from '../../services/ledger/aggregationService';
 import type { RecordIndex } from '../../services/core/recordIndex';
 import { convertAmountToTwd } from '../../services/core/parsing';
 import { getRawRecordDate } from '../../services/core/rawRecord';

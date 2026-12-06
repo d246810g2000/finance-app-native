@@ -2,7 +2,7 @@ import {
   classifyCashFlowBucket,
   accumulateCashFlowSplit,
   emptyCashFlowSplit,
-} from '../services/cashFlowClassification';
+} from '../services/health/cashFlowClassification';
 
 describe('cashFlowClassification', () => {
   it('classifies investment income by category not project', () => {

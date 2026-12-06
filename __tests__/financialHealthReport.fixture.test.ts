@@ -10,15 +10,15 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { parseCsvData } from '../services/csvImportService';
-import { extractMerchantName } from '../services/merchantParse';
-import { summarizePersonalVsSharedBurden } from '../services/burdenService';
+import { parseCsvData } from '../services/records/csvImportService';
+import { extractMerchantName } from '../services/merchant/merchantParse';
+import { summarizePersonalVsSharedBurden } from '../services/ledger/burdenService';
 import { EXCHANGE_RATES } from '../constants';
 import {
   FOCUS_PROJECTS,
   PROJECT_DEFINITIONS,
   STRICT_ATTRIBUTION_FROM_YMD,
-} from '../services/projectDefinitions';
+} from '../services/project/projectDefinitions';
 import { RawRecord } from '../types';
 
 const FIXTURE = path.join(__dirname, '..', 'data', 'AndroMoney.csv');

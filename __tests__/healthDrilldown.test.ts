@@ -5,9 +5,9 @@ import {
   buildRecurringDrilldown,
   buildScoreDrilldown,
 } from '../features/health/healthDrilldown';
-import type { RecurringCharge } from '../services/recurringCharges';
+import type { RecurringCharge } from '../services/health/recurringCharges';
 import type { BudgetGlobalConfig, TransformedRecord } from '../types';
-import type { HealthInsight } from '../services/financialHealthService';
+import type { HealthInsight } from '../services/health/financialHealthService';
 
 const config: BudgetGlobalConfig = {
   includedProjects: ['正常開銷', '共同開銷', '住家支出'],

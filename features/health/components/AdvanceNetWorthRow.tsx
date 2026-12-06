@@ -2,10 +2,10 @@ import React, { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { formatInteger, formatMoney } from '../../../utils/format';
-import type { AdvanceSummary } from '../../../services/advanceService';
+import type { AdvanceSummary } from '../../../services/health/advanceService';
 import type { InvestmentValuation } from '../../../services/investment/investmentValuationService';
 import { formatValuationDate } from '../../../services/investment/investmentValuationService';
-import type { NetWorthGrowth } from '../../../services/netWorthService';
+import type { NetWorthGrowth } from '../../../services/ledger/netWorthService';
 import { QualityTile } from './HealthMetricTiles';
 
 type Props = {

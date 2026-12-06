@@ -1,0 +1,50 @@
+/**
+ * 財務健檢共用日期／列輔助函式。
+ */
+import type { RawRecord, TransformedRecord } from '../../types';
+import { parseFormattedDate, shiftMonth } from '../../utils/dateUtils';
+
+export function toMonthKey(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+/** @deprecated 請改從 `utils/dateUtils` 匯入。 */
+export { shiftMonth };
+
+export function monthStart(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), 1);
+}
+
+export function monthEnd(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth() + 1, 0, 23, 59, 59, 999);
+}
+
+export function recordDate(r: TransformedRecord | RawRecord): Date {
+  const raw = (r as TransformedRecord)['日期'] || (r as RawRecord)['日期'] || '';
+  return parseFormattedDate(String(raw));
+}
+
+export function inMonth(d: Date, target: Date): boolean {
+  return d.getFullYear() === target.getFullYear() && d.getMonth() === target.getMonth();
+}
+
+export function pctChange(curr: number, prev: number): number | null {
+  if (prev === 0) return curr === 0 ? 0 : null;
+  return ((curr - prev) / Math.abs(prev)) * 100;
+}
+
+export function roundMoney(n: number): number {
+  return Math.round(n);
+}
+
+export function expenseAbs(r: TransformedRecord): number {
+  return Math.abs(r['金額'] || 0);
+}
+
+export function isExpense(r: TransformedRecord): boolean {
+  return r['記錄類型'] === '支出';
+}
+
+export function isIncome(r: TransformedRecord): boolean {
+  return r['記錄類型'] === '收入';
+}

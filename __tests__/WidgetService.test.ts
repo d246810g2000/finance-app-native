@@ -1,5 +1,5 @@
-import { buildWidgetPayload } from '../services/WidgetService';
-import { calculateBudgetStatus, calculateBudgetStatusForMonths } from '../services/budgetService';
+import { buildWidgetPayload } from '../services/platform/widgetService';
+import { calculateBudgetStatus, calculateBudgetStatusForMonths } from '../services/budget/budgetService';
 import type { BudgetGlobalConfig, BudgetRule, RawRecord } from '../types';
 
 const config: BudgetGlobalConfig = {

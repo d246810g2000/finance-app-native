@@ -23,24 +23,24 @@ import {
   saveCustomAccountMappings,
   loadExcludedAccounts,
   saveExcludedAccounts as saveExcludedAccountsService,
-} from '../services/accountConfigService';
+} from '../services/account/accountConfigService';
 import {
   loadBudgetConfig,
   saveBudgetConfig as saveBudgetConfigService,
   loadBudgets,
   saveBudgets as saveBudgetsService,
-} from '../services/budgetService';
+} from '../services/budget/budgetService';
 import {
   loadCreditCardSettings,
   saveCreditCardSettings as saveCreditCardSettingsService,
-} from '../services/creditCardSettingsService';
-import { upsertRecordsById, type UpsertResult } from '../services/csvImportService';
-import { transformRecordsForExport } from '../services/recordTransform';
+} from '../services/reconciliation/creditCardSettingsService';
+import { upsertRecordsById, type UpsertResult } from '../services/records/csvImportService';
+import { transformRecordsForExport } from '../services/records/recordTransform';
 import { createPersistenceQueue } from '../services/persistence/persistenceQueue';
 import { createFileSystemRecordsRepository } from '../services/persistence/recordsRepository';
 import { createSQLiteRecordsRepository } from '../services/persistence/sqliteRecordsRepository';
 import { showPersistenceIssueAlert } from '../services/persistence/persistenceFeedback';
-import { createRecordSynchronizer } from '../services/recordSyncService';
+import { createRecordSynchronizer } from '../services/records/recordSyncService';
 import { buildRecordIndex, type RecordIndex } from '../services/core/recordIndex';
 import { sanitizeRawRecord } from '../services/core/rawRecord';
 import { parseFormattedDate } from '../utils/dateUtils';
