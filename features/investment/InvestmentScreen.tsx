@@ -46,6 +46,7 @@ import InvestmentTimelineSection from './components/InvestmentTimelineSection';
 import InvestmentPnlSection from './components/InvestmentPnlSection';
 import HuiQianSection from './components/HuiQianSection';
 import { roundStockPrincipal } from '../../services/investment/stockTradeService';
+import { hasHuiQianData as recordsHaveHuiQian } from '../../services/investment/huiQianService';
 import {
   createDefaultInvestmentDateRange,
 } from '../../services/investment/investmentFilters';
@@ -201,10 +202,7 @@ export default function InvestmentScreen() {
     ? formatSyncLabel(priceCache.syncedAt)
     : '尚未同步';
   const hasStockData = computedHasStockData;
-  const hasHuiQianData = useMemo(
-    () => records.some(record => record['收款(轉入)'] === '25號會錢'),
-    [records],
-  );
+  const hasHuiQianData = useMemo(() => recordsHaveHuiQian(records), [records]);
 
   const openDetail = useCallback((panel: DetailPanel) => setDetailPanel(panel), []);
   const openHoldingsDetail = useCallback(() => openDetail('holdings'), [openDetail]);

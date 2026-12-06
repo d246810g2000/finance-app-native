@@ -12,16 +12,9 @@ import SheetHandle from '../../../components/ui/SheetHandle';
 import BatchBudgetModal from '../../budget/components/BatchBudgetModal';
 import type { ProjectLifecycle } from '../../../services/project/projectLifecycle';
 import { isTravelProjectName, sanitizeSplitProjects } from '../../../services/project/projectDefinitions';
+import { getAutoTimelineProjectNames } from '../projectViewModel';
 
-/** 自動預設時間軸：排除日常專案，避免一進來被佔滿 */
-const AUTO_EXCLUDE_NAMES = new Set(['正常開銷', '共同開銷']);
-
-export function getAutoTimelineProjectNames(lifecycles: ProjectLifecycle[]): string[] {
-    return lifecycles
-        .filter((l) => l.monthSpan >= 2 && l.totalExpense >= 50000 && !AUTO_EXCLUDE_NAMES.has(l.name))
-        .slice(0, 6)
-        .map((l) => l.name);
-}
+export { getAutoTimelineProjectNames };
 
 /** 設定可勾選清單：所有有支出的專案（含正常／共同開銷） */
 export function getTimelineCandidateProjects(lifecycles: ProjectLifecycle[]): ProjectLifecycle[] {

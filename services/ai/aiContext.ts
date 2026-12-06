@@ -8,23 +8,17 @@
  */
 import type { BudgetGlobalConfig } from '../../types';
 import { parseFormattedDate } from '../../utils/dateUtils';
-import { initializeAccountData, updateAccountBalancesAndSnapshots } from '../ledger/aggregationService';
-import { calculateBudgetStatus } from '../budget/budgetService';
 import {
     buildMonthlyAggregateCache,
     detectRecurringCharges,
     getIncomeExpenseRows,
-    toMonthKey,
     type HealthScopeOptions,
 } from '../health/financialHealthService';
-import { buildCurrentHoldings, buildPortfolio } from '../investment/portfolioService';
-import { deriveStockData } from '../investment/stockTradeService';
 import { buildAdvanceSummary } from '../health/advanceService';
 import { buildDataQualityReport } from '../health/dataQualityService';
 import { PROJECT_DEFINITIONS } from '../project/projectDefinitions';
 import { classifyCashFlowBucket } from '../health/cashFlowClassification';
 import type {
-    AssistantAccountItem,
     AssistantContext,
     AssistantContextInput,
 } from './aiContextTypes';
@@ -40,6 +34,9 @@ import {
     rowDate,
     toAmountItems,
 } from './aiContextBuilders';
+import { buildAssistantAccounts } from './context-builders/accountSummary';
+import { buildAssistantBudget } from './context-builders/budgetSummary';
+import { buildAssistantPortfolio } from './context-builders/investmentSummary';
 
 export type {
     AssistantAccountItem,
@@ -171,87 +168,14 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
         .filter(value => value > 0);
     const net = income - expense;
 
-    // ── 帳戶餘額（含未分類帳戶；排除設定中隱藏的帳戶） ──
-    const { accountRunningBalances, finalAccountsSummary } = initializeAccountData(
+    const accounts = buildAssistantAccounts({
         recordsUpToToday,
-        null,
-        input.excludedAccounts ?? [],
-        input.customMappings ?? {},
-    );
-    // initializeAccountData 只建立帳戶；實際餘額要再套用交易。
-    updateAccountBalancesAndSnapshots(
-        recordsUpToToday.filter(record => (
-            String(record['分類'] ?? '') !== 'SYSTEM'
-            && String(record['主類別'] ?? '') !== 'SYSTEM'
-        )),
-        accountRunningBalances,
-    );
-    const categoryBalances: Record<string, number> = {};
-    const accountItems: AssistantAccountItem[] = [];
-    let assets = 0;
-    let liabilities = 0;
-    const uncategorizedAccounts: string[] = [];
+        excludedAccounts: input.excludedAccounts,
+        customMappings: input.customMappings,
+    });
 
-    for (const [name, runningBalance] of Object.entries(accountRunningBalances)) {
-        const balance = round(runningBalance);
-        if (balance === 0) continue;
-        const category = finalAccountsSummary[name]?.category || '未分類';
-        categoryBalances[category] = (categoryBalances[category] ?? 0) + balance;
-        if (balance > 0) assets += balance;
-        else liabilities += -balance;
-        if (category === '未分類') uncategorizedAccounts.push(name);
-        accountItems.push({ name, category, balance });
-    }
-    accountItems.sort((a, b) => Math.abs(b.balance) - Math.abs(a.balance));
-
-    // ── 投資組合（只算成本；沒有報價就不推論市值） ──
-    let portfolio: AssistantContext['portfolio'] = {
-        holdingCount: 0,
-        totalCost: 0,
-        top1Share: 0,
-        top3Share: 0,
-        holdings: [],
-        dividendsTotal: 0,
-        hasMarketQuotes: false,
-    };
-    try {
-        const parsed = deriveStockData(recordsUpToToday);
-        const result = buildPortfolio(parsed.trades);
-        // 同一檔股票可能分散在多個帳戶；集中度要用合併後的口徑。
-        const accountByHolding = new Map<string, Set<string>>();
-        for (const position of result.positions) {
-            const key = position.symbol || `name:${position.name}`;
-            const accounts = accountByHolding.get(key) ?? new Set<string>();
-            accounts.add(position.account);
-            accountByHolding.set(key, accounts);
-        }
-        const holdings = buildCurrentHoldings(result.positions)
-            .filter(position => position.shares > 0 && position.totalCost > 0)
-            .sort((a, b) => b.totalCost - a.totalCost);
-        const totalCost = holdings.reduce((sum, position) => sum + position.totalCost, 0);
-        const share = (value: number) => totalCost > 0 ? round1((value / totalCost) * 100) : 0;
-        portfolio = {
-            holdingCount: holdings.length,
-            totalCost: round(totalCost),
-            top1Share: holdings[0] ? share(holdings[0].totalCost) : 0,
-            top3Share: share(holdings.slice(0, 3).reduce((sum, position) => sum + position.totalCost, 0)),
-            holdings: holdings.slice(0, 8).map(position => {
-                const accounts = Array.from(accountByHolding.get(position.id) ?? []);
-                return {
-                    name: position.name,
-                    symbol: position.symbol,
-                    account: accounts.length === 1 ? accounts[0] : '多個帳戶',
-                    shares: position.shares,
-                    cost: round(position.totalCost),
-                    share: share(position.totalCost),
-                };
-            }),
-            dividendsTotal: round(parsed.dividends.reduce((sum, dividend) => sum + dividend.amount, 0)),
-            hasMarketQuotes: false,
-        };
-    } catch {
-        // 股票備註格式壞掉時，不讓整個助手失效。
-    }
+    // 投資組合（只算成本；沒有報價就不推論市值）
+    const portfolio = buildAssistantPortfolio(recordsUpToToday);
 
     // ── 固定扣款（heuristic，仍是既有規則的輸出） ──
     let recurringCandidates: AssistantContext['recurringCandidates'] = [];
@@ -279,40 +203,14 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
         recurringCandidates = [];
     }
 
-    // ── 預算（只有使用者設過預算才送） ──
-    let budget: AssistantContext['budget'] = null;
-    if ((input.budgets?.length ?? 0) > 0) {
-        try {
-            const status = calculateBudgetStatus(
-                input.index.records,
-                input.budgets ?? [],
-                today,
-                budgetConfig,
-                input.index,
-            );
-            budget = {
-                month: currentMonthKey,
-                totalDailyBudget: round(status.totalDailyBudget),
-                totalDailySpent: round(status.totalDailySpent),
-                totalDailyRemaining: round(status.totalDailyBudget - status.totalDailySpent),
-                unbudgetedDailySpent: round(status.dailyUnbudgetedSpent),
-                totalFixedSpent: round(status.totalFixedSpent),
-                items: [...status.dailyStatuses]
-                    .sort((a, b) => b.percentage - a.percentage)
-                    .slice(0, 6)
-                    .map(item => ({
-                        category: item.rule.category,
-                        limit: round(item.originalLimit ?? item.rule.monthlyLimit),
-                        spent: round(item.spent),
-                        remaining: round((item.originalLimit ?? item.rule.monthlyLimit) - item.spent),
-                        percentage: round1(item.percentage),
-                        status: item.status,
-                    })),
-            };
-        } catch {
-            budget = null;
-        }
-    }
+    const budget = buildAssistantBudget({
+        records: input.index.records,
+        budgets: input.budgets,
+        budgetConfig,
+        index: input.index,
+        today,
+        currentMonthKey,
+    });
 
     // ── 資料品質（與健檢頁共用 services/health/dataQualityService） ──
     const dataQuality = buildDataQualityReport(input.index.records, {
@@ -424,22 +322,7 @@ export function buildAssistantContext(input: AssistantContextInput): AssistantCo
         incomeBySource: toAmountItems(incomeSourceTotals, income, 6),
         expenseByProject: toAmountItems(projectTotals, expense, 10),
         topMerchants: toAmountItems(merchantTotals, expense, 8),
-        accounts: {
-            assets: round(assets),
-            liabilities: round(liabilities),
-            netWorth: round(assets - liabilities),
-            byCategory: Object.entries(categoryBalances)
-                .sort(([, a], [, b]) => Math.abs(b) - Math.abs(a))
-                .map(([name, balance]) => ({
-                    name,
-                    amount: round(balance),
-                    share: assets + liabilities > 0
-                        ? round1((Math.abs(balance) / (assets + liabilities)) * 100)
-                        : 0,
-                })),
-            top: accountItems.slice(0, 8),
-            uncategorizedAccounts,
-        },
+        accounts,
         portfolio,
         recurringCandidates,
         budget,

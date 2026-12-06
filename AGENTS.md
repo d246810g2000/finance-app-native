@@ -43,8 +43,8 @@ npm start
 - Context hooks：`useFinanceRecords`／`useFinanceSettings`／`useFinanceUI` 優先；`useFinance()` 僅在確實兩者都要時。財務聚合依賴 `ledgerEpoch` 或 `recordIndex`（對帳不遞增 `ledgerEpoch`）。
 - **禁止** `import financeService`（檔案已移除）。用 `records/*`、`ledger/*`、`health/*`、`project/*`、`investment/*`、`merchant/*`、`core/*`。
 - 金額：`convertAmountToTwd`。日期：`parseFormattedDate`／`Date(y,m,d)`（禁字串 `new Date('YYYY…')`）。
-- 分帳只准走 `splitFactor`／`resolveExpenseSplitFactor`（同一實作；旅遊不折、投資股票看共享帳戶）。AI 助手只送彙總、不送逐筆。
-- 未知幣別不可當 1:1；經 `convertAmountToTwd`／`resolveExchangeRate`，未知則排除加總。
+- 分帳／匯率新碼優先 `services/core/financialPolicy`（`splitFactor`／`resolveExpenseSplitFactor`／`resolveExchangeRate`；旅遊不折、投資股票看共享帳戶）。AI 助手只送彙總、不送逐筆。
+- 未知幣別不可當 1:1；未知則排除加總。
 
 ## 架構速覽
 

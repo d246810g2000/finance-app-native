@@ -408,11 +408,11 @@ plugins/
 | P2.2 | 2 | 精確 Context 訂閱 | ✅ |
 | P2.3 | 2 | SQLite 增量寫入 | ✅ |
 | P2.4 | 2 | 效能基準 | ✅ |
-| P3.1 | 3 | Financial Policy 模組 | ⬜ |
-| P3.2 | 3 | Project ViewModel | ⬜ |
-| P3.3 | 3 | Upload／Budget／Records VM | ⬜ |
-| P3.4 | 3 | HuiQian Service | ⬜ |
-| P3.5 | 3 | AI context-builders | ⬜ |
+| P3.1 | 3 | Financial Policy 模組 | ✅ |
+| P3.2 | 3 | Project ViewModel | ✅ |
+| P3.3 | 3 | Upload／Budget／Records VM | ⬜（按痛點，本 Phase 未強做） |
+| P3.4 | 3 | HuiQian Service | ✅ |
+| P3.5 | 3 | AI context-builders | ✅ |
 | P4.1 | 4 | 選擇性 Modal→Stack | ⬜ |
 | P4.2 | 4 | Menu／Account／Search 瘦身 | ⬜ |
 | P5.1 | 5 | Context／計算回歸測 | ⬜ |
@@ -441,3 +441,4 @@ plugins/
 | 2026-12-06 | 初版：合併 Gemini 合理項 + 資料正確性 P0 + 分 Phase 驗收 |
 | 2026-12-06 | Phase 1 全項落地：遷移標記、匯率 Policy、CSV 多行、分帳統一、merge 副作用、設定寫入拋錯 |
 | 2026-12-06 | Phase 2：ledgerEpoch、對帳 SQLite patch、拆 useFinance、效能行為基準 |
+| 2026-12-06 | Phase 3：financialPolicy、Project VM、HuiQian service、AI context-builders |

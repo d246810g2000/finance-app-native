@@ -6,7 +6,7 @@
 
 | 目錄 | 職責 |
 |------|------|
-| `core/` | RecordIndex、raw 消毒、金額日期、歸屬 |
+| `core/` | RecordIndex、raw 消毒、金額日期、歸屬；匯率／分帳請走 `financialPolicy` |
 | `persistence/` | SQLite／JSON（**僅** FinanceContext） |
 | `records/` | CSV 匯入、transform、稽核、同步、匯出 |
 | `ledger/` | 帳戶聚合、月份帳本、收入口徑、淨資產、異常／負擔 |

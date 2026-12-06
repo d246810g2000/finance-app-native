@@ -6,9 +6,7 @@ import { LineChart } from 'react-native-gifted-charts';
 import { useNavigation } from 'expo-router/react-navigation';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useFinanceUI } from '../../context/FinanceUIContext';
-import { filterAndSortRecords } from '../../services/ledger/aggregationService';
-import { transformRecordsForExport } from '../../services/records/recordTransform';
-import { computeProjectLifecycles, type ProjectLifecycle } from '../../services/project/projectLifecycle';
+import { type ProjectLifecycle } from '../../services/project/projectLifecycle';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { useSortKey } from '../../hooks/useSortKey';
 import { useDateRange } from '../../hooks/useDateRange';
@@ -26,21 +24,23 @@ import SortChips from '../../components/ui/SortChips';
 import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import SectionHeader from '../../components/ui/SectionHeader';
-import ProjectSettingsModal, { getAutoTimelineProjectNames } from './components/ProjectSettingsModal';
-import { TRAVEL_PROJECT_REGEX } from '../../services/travel/travelAggregate';
+import ProjectSettingsModal from './components/ProjectSettingsModal';
 import { Ionicons } from '@expo/vector-icons';
 import ModalBackdrop from '../../components/ui/ModalBackdrop';
+import {
+    buildProjectList,
+    buildProjectPeriodDetail,
+    buildTimelineProjects,
+    clampProjectRangeEnd,
+    computeProjectLifecycles,
+    listExpenseCategories,
+    type ProjectListItem,
+    type ProjectSortKey,
+} from './projectViewModel';
 
-interface ProjectData {
-    name: string;
-    totalExpense: number;
-    recordCount: number;
-    avgPerRecord: number;
-}
+const projectKeyExtractor = (item: ProjectListItem) => item.name;
 
-const projectKeyExtractor = (item: ProjectData) => item.name;
-
-type SortKey = 'expense_desc' | 'expense_asc' | 'count_desc' | 'count_asc' | 'avg_desc' | 'avg_asc' | 'name_asc' | 'name_desc';
+type SortKey = ProjectSortKey;
 
 
 const PROJECT_SORT_OPTIONS: { key: string; label: string }[] = [
@@ -56,7 +56,7 @@ const ProjectRow = memo(function ProjectRow({
     isLongTerm,
     onPress,
 }: {
-    item: ProjectData;
+    item: ProjectListItem;
     isLongTerm: boolean;
     onPress: (name: string) => void;
 }) {
@@ -77,13 +77,6 @@ const ProjectRow = memo(function ProjectRow({
         />
     );
 });
-
-/** 篩選結束日不超過今天，避免顯示未來排程 */
-function clampToToday(end: Date): Date {
-    const today = new Date();
-    today.setHours(23, 59, 59, 999);
-    return end.getTime() > today.getTime() ? today : end;
-}
 
 export default function ProjectScreen() {
     const { width: windowWidth } = useWindowDimensions();
@@ -134,91 +127,29 @@ export default function ProjectScreen() {
         [records],
     );
 
-    const lifecyclesByName = useMemo(() => {
-        const map: { [k: string]: ProjectLifecycle } = {};
-        allLifecycles.forEach((l) => { map[l.name] = l; });
-        return map;
-    }, [allLifecycles]);
-
-    const projectsData = useMemo(() => {
-        const filtered = filterAndSortRecords(records, startDate, clampToToday(endDate), recordIndex);
-        const transformed = transformRecordsForExport(filtered);
-        const projectStats: { [key: string]: { count: number; expense: number } } = {};
-
-        transformed.forEach((r) => {
-            if (r['記錄類型'] !== '支出' || !r['專案']) return;
-            if (globalExcludeTravel && TRAVEL_PROJECT_REGEX.test(r['專案'])) return;
-            const name = r['專案'];
-            if (!projectStats[name]) projectStats[name] = { count: 0, expense: 0 };
-            projectStats[name].expense += Math.abs(r['金額']);
-            projectStats[name].count += 1;
-        });
-
-        const arr = Object.entries(projectStats).map(([name, stats]) => ({
-            name,
-            totalExpense: Math.round(stats.expense),
-            recordCount: stats.count,
-            avgPerRecord: Math.round(stats.expense / stats.count),
-        }));
-
-        return arr.sort((a, b) => {
-            switch (sortKey) {
-                case 'expense_desc': return b.totalExpense - a.totalExpense;
-                case 'expense_asc': return a.totalExpense - b.totalExpense;
-                case 'count_desc': return b.recordCount - a.recordCount;
-                case 'count_asc': return a.recordCount - b.recordCount;
-                case 'avg_desc': return b.avgPerRecord - a.avgPerRecord;
-                case 'avg_asc': return a.avgPerRecord - b.avgPerRecord;
-                case 'name_asc': return a.name.localeCompare(b.name);
-                case 'name_desc': return b.name.localeCompare(a.name);
-                default: return b.totalExpense - a.totalExpense;
-            }
-        });
-    }, [records, recordIndex, startDate, endDate, globalExcludeTravel, sortKey]);
+    const projectsData = useMemo(() => buildProjectList({
+        records,
+        recordIndex,
+        startDate,
+        endDate,
+        globalExcludeTravel,
+        sortKey,
+    }), [records, recordIndex, startDate, endDate, globalExcludeTravel, sortKey]);
 
     const totalExpenseAll = useMemo(
         () => projectsData.reduce((sum, p) => sum + p.totalExpense, 0),
         [projectsData]
     );
 
-    const largeProjects = useMemo(() => {
-        const names =
-            budgetConfig.timelineProjects != null
-                ? budgetConfig.timelineProjects
-                : getAutoTimelineProjectNames(allLifecycles);
-        const list = names
-            .map((name) => lifecyclesByName[name])
-            .filter((l): l is ProjectLifecycle => !!l);
+    const largeProjects = useMemo(
+        () => buildTimelineProjects(allLifecycles, budgetConfig.timelineProjects),
+        [allLifecycles, budgetConfig.timelineProjects],
+    );
 
-        // 取選中專案中「最近一個有資料的月份」，依該月花費由高到低
-        let latestMonth = '';
-        list.forEach((l) => {
-            l.monthlySpend.forEach((m) => {
-                if (m.month > latestMonth) latestMonth = m.month;
-            });
-        });
-
-        const spendInLatest = (l: ProjectLifecycle) =>
-            latestMonth
-                ? l.monthlySpend.find((m) => m.month === latestMonth)?.amount ?? 0
-                : 0;
-
-        return [...list].sort((a, b) => {
-            const diff = spendInLatest(b) - spendInLatest(a);
-            if (diff !== 0) return diff;
-            return b.totalExpense - a.totalExpense;
-        });
-    }, [allLifecycles, lifecyclesByName, budgetConfig.timelineProjects]);
-
-    const uniqueCategories = useMemo(() => {
-        const cats = new Set<string>();
-        records.forEach((r) => {
-            if (r['付款(轉出)'] && !r['收款(轉入)'] && r['分類'] && r['分類'] !== 'SYSTEM' && r['分類'] !== '代付') {
-                cats.add(r['分類']);
-            }
-        });
-        return Array.from(cats).sort();
-    }, [records]);
+    const uniqueCategories = useMemo(
+        () => listExpenseCategories(records),
+        [records],
+    );
 
     const largeProjectNames = useMemo(
         () => new Set(largeProjects.map((l) => l.name)),
@@ -236,12 +167,15 @@ export default function ProjectScreen() {
     /** 下方列表：一律開目前日期區間明細 */
     const openPeriodDetail = useCallback(
         (projectName: string) => {
-            const filtered = filterAndSortRecords(records, startDate, clampToToday(endDate), recordIndex);
-            const transformed = transformRecordsForExport(filtered).filter(
-                (r) => r['專案'] === projectName && r['記錄類型'] === '支出'
+            const data = buildProjectPeriodDetail(
+                records,
+                projectName,
+                startDate,
+                endDate,
+                recordIndex,
             );
             setLifecycleModal(null);
-            openDetailModal(`${projectName}（篩選區間）`, transformed);
+            openDetailModal(`${projectName}（篩選區間）`, data);
         },
         [records, recordIndex, startDate, endDate, openDetailModal]
     );
@@ -256,12 +190,15 @@ export default function ProjectScreen() {
             if (isNaN(y) || isNaN(m)) return;
 
             const monthStart = new Date(y, m, 1, 0, 0, 0, 0);
-            const monthEnd = clampToToday(new Date(y, m + 1, 0, 23, 59, 59, 999));
+            const monthEnd = clampProjectRangeEnd(new Date(y, m + 1, 0, 23, 59, 59, 999));
             if (monthStart.getTime() > monthEnd.getTime()) return;
 
-            const filtered = filterAndSortRecords(records, monthStart, monthEnd, recordIndex);
-            const data = transformRecordsForExport(filtered).filter(
-                (r) => r['專案'] === projectName && r['記錄類型'] === '支出'
+            const data = buildProjectPeriodDetail(
+                records,
+                projectName,
+                monthStart,
+                monthEnd,
+                recordIndex,
             );
 
             setLifecycleModal(null);
@@ -300,7 +237,7 @@ export default function ProjectScreen() {
     }, [lifecycleModal, colors, openMonthDetail]);
 
     const renderItem = useCallback(
-        ({ item }: { item: ProjectData }) => (
+        ({ item }: { item: ProjectListItem }) => (
             <ProjectRow
                 item={item}
                 isLongTerm={largeProjectNames.has(item.name)}
