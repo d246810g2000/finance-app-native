@@ -7,9 +7,9 @@ import {
   formatMoney,
   formatPercent,
   formatQuotePrice,
-} from '../../../utils/investmentFormat';
+} from '../investmentFormat';
 
-/** 表格沿用舊名稱，實作集中在 utils/investmentFormat。 */
+/** 表格沿用舊名稱，實作集中在 features/investment/investmentFormat。 */
 export const formatTableMoney = formatMoney;
 export const formatTablePercent = formatPercent;
 export const formatTableDate = formatDate;

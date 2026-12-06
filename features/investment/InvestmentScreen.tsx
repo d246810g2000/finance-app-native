@@ -4,7 +4,7 @@ import {
   formatShortDateRange,
   formatSyncLabel,
   pnlColor,
-} from '../../utils/investmentFormat';
+} from './investmentFormat';
 import { formatDecimal } from '../../utils/format';
 import {
   ActivityIndicator,

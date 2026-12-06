@@ -8,7 +8,7 @@ import {
   formatPercent,
   formatQuotePrice,
   pnlColor,
-} from '../utils/investmentFormat';
+} from '../features/investment/investmentFormat';
 
 describe('chart label helpers', () => {
   it('compacts amounts for chart axes', () => {

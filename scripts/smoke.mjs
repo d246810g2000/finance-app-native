@@ -34,6 +34,7 @@ const featureMapFiles = [
   'docs/feature-map/reconciliation.md',
   'docs/feature-map/travel.md',
   'docs/feature-map/assistant.md',
+  'docs/feature-map/merchant.md',
   'docs/feature-map/launch-checklist.md',
 ];
 
@@ -71,6 +72,10 @@ const featureRoots = [
   'features/account/AccountDetailModal.tsx',
   'features/settings/index.ts',
   'features/settings/SettingsModal.tsx',
+  'features/shell/index.ts',
+  'features/shell/TabLayout.tsx',
+  'features/travel/TravelDetailRoute.tsx',
+  'services/travelAggregate.ts',
 ];
 
 const checks = [];

@@ -54,3 +54,6 @@ yarn-error.*
 # data（真實消費紀錄，禁止提交）
 /data/
 
+# test coverage artifacts
+/coverage/
+

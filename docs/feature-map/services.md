@@ -11,6 +11,7 @@
 | 商家／發票品項聚合 | `merchantAggregate` |
 | 商家名稱抽取 | `merchantParse` |
 | 專案生命週期 | `projectLifecycle` |
+| 旅遊專案聚合 | `travelAggregate`（原 `shared`） |
 | 異常消費／分類月均 | `expenseSpikeService` |
 | 個人／共同負擔 | `burdenService` |
 | 帳戶歸屬／分帳係數 | `core/attribution` |

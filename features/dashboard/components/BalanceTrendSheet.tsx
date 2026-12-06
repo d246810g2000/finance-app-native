@@ -13,7 +13,7 @@ import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGesture
 import type { BottomSheetSwipe } from '../../../components/ui/useBottomSheetSwipe';
 import PeriodCard from './PeriodCard';
 import type { DashboardStyles } from './dashboardStyles';
-import type { AssetPeriodHistory } from '../../../viewModels/assetViewModel';
+import type { AssetPeriodHistory } from '../assetViewModel';
 
 export interface WealthProjection {
     monthlyCash: number;

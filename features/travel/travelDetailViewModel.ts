@@ -1,6 +1,6 @@
 import { CATEGORY_COLORS } from '../../theme';
 import type { TransformedRecord } from '../../types';
-import type { TravelProject } from '../../services/shared';
+import type { TravelProject } from '../../services/travelAggregate';
 
 export type TravelDetailView =
   | { mode: 'overview' }

@@ -32,13 +32,13 @@ npm start
 
 ## 架構速覽
 
-- 路由 `app/` 保持**薄**；功能共置在 `features/<name>/`（含 `dashboard`／`records`／`budget`／`detail`／`account`／`settings` 等）。新功能優先同形；`components/ui`／`layout` 僅放跨 feature 共用 primitive。
+- 路由 `app/` 保持**薄**；功能共置在 `features/<name>/`（含 `dashboard`／`shell`／`travel`／`detail`／`account`／`settings` 等）。新功能優先同形；`components/ui`／`layout` 僅放跨 feature 共用 primitive。
 - v1 實機驗收：[docs/feature-map/launch-checklist.md](docs/feature-map/launch-checklist.md)
-- 商業邏輯 `services/`（pure）；跨 feature 的畫面聚合可留 `viewModels/`，feature 專用聚合放 `features/*/`.
+- 商業邏輯 `services/`（pure）；畫面聚合放 `features/*/`（與 UI 共置）。
 - 儲存：SQLite `finance_records.db`；`raw_json` 為來源。讀取聚合優先 `RecordIndex`；寫入前 `sanitizeRawRecord`。schema 以 `user_version` 遷移（見 `sqliteRecordsRepository`）。
 - 原生 `android/`／`ios/` gitignored；UI 用 `theme.ts` M3。
 
 ## Testing / hygiene
 
-- Jest = Node + ts-jest；邏輯測 services／viewModels／features。SQLite 測注入 fake DB。
-- 勿提交 `data/`、`credentials/`、`.env*.local`、`android/`、`ios/`。
+- Jest = Node + ts-jest；邏輯測 services／features。SQLite 測注入 fake DB。
+- 勿提交 `data/`、`credentials/`、`.env*.local`、`android/`、`ios/`、`coverage/`。

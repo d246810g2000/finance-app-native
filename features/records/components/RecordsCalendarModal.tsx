@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
-import MonthlyCalendar from '../../../components/MonthlyCalendar';
+import MonthlyCalendar from './MonthlyCalendar';
 import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';

@@ -7,7 +7,7 @@ import {
   StockNoteIssue,
   StockNoteIssueReason,
 } from '../../../services/stockTradeService';
-import { formatDate, formatMoney } from '../../../utils/investmentFormat';
+import { formatDate, formatMoney } from '../investmentFormat';
 
 const REASON_LABELS: Record<StockNoteIssueReason, string> = {
   missing_note: '缺整段備註',

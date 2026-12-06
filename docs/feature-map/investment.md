@@ -9,7 +9,6 @@
 - [ ] 備註解析（如 `0050 84.2 500股`）與別名（元大台灣50）正確
 
 ## 相關模組
-- Feature 包：`features/investment/`（畫面＋components）
+- Feature 包：`features/investment/`（畫面＋components＋viewModels＋`investmentFormat`）
 - `services/stockTradeService.ts`、`services/portfolioService.ts`
-- `viewModels/investmentViewModel.ts`
 - 路由薄殼：`app/(tabs)/investment.tsx`

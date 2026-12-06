@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors } from '../../../theme';
-import { formatMoney, formatPercent, pnlColor } from '../../../utils/investmentFormat';
+import { formatMoney, formatPercent, pnlColor } from '../investmentFormat';
 import { InvestmentPnlViewModel } from '../investmentPnlViewModel';
 
 export type InvestmentPnlSummaryExpansion = 'pnl' | 'value' | null;

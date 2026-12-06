@@ -1,12 +1,11 @@
 /**
- * 共用聚合邏輯 — 避免 travel.tsx / project.tsx 重複計算
+ * 旅遊專案聚合（YYMMDD- 專案名前綴）。
+ * 專案分頁若要排除旅遊列，請用 `TRAVEL_PROJECT_REGEX`。
  */
 import { TransformedRecord } from '../types';
 import { transformRecordsForExport } from './recordTransform';
 import { RawRecord } from '../types';
 import { parseFormattedDate } from '../utils/dateUtils';
-
-// ─── Types ───
 
 export interface TravelProject {
     name: string;
@@ -21,15 +20,7 @@ export interface TravelProject {
     maxSingleExpense: TransformedRecord | null;
 }
 
-export interface ProjectData {
-    name: string;
-    totalExpense: number;
-    recordCount: number;
-    avgPerRecord: number;
-}
-
-// ─── Constants ───
-
+/** 旅遊專案名稱：`YYMMDD-目的地…` */
 export const TRAVEL_PROJECT_REGEX = /^(\d{6})-/;
 
 // ─── Aggregation ───

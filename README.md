@@ -63,14 +63,14 @@ finance-app-native/
 │   └── travel/[name].tsx
 ├── features/                   # 畫面共置（dashboard／budget／detail／account…）
 ├── components/
-│   ├── layout/                 # PageChrome、漢堡選單、TabBarIcon…
+│   ├── layout/                 # PageChrome、DateRangeSelector、漢堡選單、TabBarIcon…
 │   └── ui/                     # 共用 primitive
 ├── services/
 │   ├── core/                   # recordIndex、attribution、parsing
 │   ├── persistence/            # SQLite（僅經 FinanceContext）
 │   ├── csvImportService.ts · aggregationService.ts · …
 │   ├── WidgetService.ts · NotificationService.ts
-├── context/ · viewModels/ · scripts/ · theme.ts · types.ts
+├── context/ · scripts/ · theme.ts · types.ts
 └── app.json
 ```
 

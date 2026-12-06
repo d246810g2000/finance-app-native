@@ -16,7 +16,7 @@ import {
   parseInvoiceProducts,
   shortenMerchantName,
 } from '../services/merchantAggregate';
-import { aggregateTravelProjects, rankTravelSpendByYear } from '../services/shared';
+import { aggregateTravelProjects, rankTravelSpendByYear } from '../services/travelAggregate';
 import { RawRecord } from '../types';
 
 const FIXTURE_PATH = path.join(__dirname, '..', 'data', 'AndroMoney.csv');

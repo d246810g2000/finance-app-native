@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { formatMoney, formatPercent, pnlColor } from '../../../utils/investmentFormat';
+import { formatMoney, formatPercent, pnlColor } from '../investmentFormat';
 import { formatDecimal } from '../../../utils/format';
 import { StyleSheet, Text, View } from 'react-native';
 import { StockPosition, StockRealizedTrade } from '../../../services/portfolioService';

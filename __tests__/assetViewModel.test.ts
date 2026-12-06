@@ -1,4 +1,4 @@
-import { buildHistoricalPeriods } from '../viewModels/assetViewModel';
+import { buildHistoricalPeriods } from '../features/dashboard/assetViewModel';
 import { RawRecord } from '../types';
 
 const record = (overrides: Partial<RawRecord>): RawRecord => ({

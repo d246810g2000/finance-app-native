@@ -14,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const JSON_OUT = process.argv.includes('--json');
 
-const SOURCE_ROOTS = ['app', 'components', 'context', 'features', 'hooks', 'services', 'viewModels', 'utils'];
+const SOURCE_ROOTS = ['app', 'components', 'context', 'features', 'hooks', 'services', 'utils'];
 const EXT = new Set(['.ts', '.tsx']);
 
 /** @type {{ id: string, file: string, line: number, message: string }[]} */

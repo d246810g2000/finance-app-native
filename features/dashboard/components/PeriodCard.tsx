@@ -3,7 +3,7 @@ import { Text, View } from 'react-native';
 import { SHADOWS } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { formatInteger } from '../../../utils/format';
-import type { AssetPeriodHistory } from '../../../viewModels/assetViewModel';
+import type { AssetPeriodHistory } from '../assetViewModel';
 import type { DashboardStyles } from './dashboardStyles';
 
 interface PeriodCardProps {

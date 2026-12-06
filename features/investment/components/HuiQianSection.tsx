@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { formatMoney } from '../../../utils/investmentFormat';
+import { formatMoney } from '../investmentFormat';
 import { formatInteger } from '../../../utils/format';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';

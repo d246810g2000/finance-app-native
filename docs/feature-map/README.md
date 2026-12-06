@@ -8,6 +8,7 @@
 |------|--------|------------|------|
 | 總覽 Dashboard | 底部 Tab「總覽」 | 看到本期收支／資產 KPI；可開帳戶明細 | [dashboard.md](./dashboard.md) |
 | 明細 Records | 漢堡選單 → 明細（隱藏 tab） | 依日／週／月瀏覽；搜尋可過濾 | [records.md](./records.md) |
+| 商家 Merchant | 漢堡選單 → 商家消費 | 商家／品項花費排行 | [merchant.md](./merchant.md) |
 | 搜尋 Search | 漢堡選單 → 搜尋 | 條件過濾後進明細 | [search.md](./search.md) |
 | 匯入 Upload | 漢堡選單 → 匯入 | 選 AndroMoney CSV 後合併成功 | [upload.md](./upload.md) |
 | 財務健檢 Health | Tab「健檢」 | KPI／Sankey／洞察可點進明細 | [health.md](./health.md) |

@@ -1,18 +1,18 @@
-import type { AccountsSummaryMap, TransformedRecord, TrendDataPoint } from '../types';
-import type { RawRecord } from '../types';
+import type { AccountsSummaryMap, TransformedRecord, TrendDataPoint } from '../../types';
+import type { RawRecord } from '../../types';
 import {
   filterAndSortRecords,
   initializeAccountData,
   processAndAggregateRecords,
-} from '../services/aggregationService';
-import type { RecordIndex } from '../services/core/recordIndex';
-import { transformRecord } from '../services/recordTransform';
+} from '../../services/aggregationService';
+import type { RecordIndex } from '../../services/core/recordIndex';
+import { transformRecord } from '../../services/recordTransform';
 import {
   incomeRule,
   isReimbursementCategory,
   splitFactor,
-} from '../services/incomeScope';
-import { ASSET_CLASSES, getAssetClass } from '../constants';
+} from '../../services/incomeScope';
+import { ASSET_CLASSES, getAssetClass } from '../../constants';
 
 export interface DashboardAggregation {
   aggregatedSummary: AccountsSummaryMap;

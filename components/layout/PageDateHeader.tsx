@@ -1,7 +1,7 @@
 import React from 'react';
 import PageChrome from './PageChrome';
 import UnifiedDateNavigator from './UnifiedDateNavigator';
-import DateRangeSelector from '../DateRangeSelector';
+import DateRangeSelector from './DateRangeSelector';
 
 interface RangePageHeaderProps {
     startDate: Date;

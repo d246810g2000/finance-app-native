@@ -2,7 +2,7 @@ import {
   buildAccountTableData,
   buildDashboardAggregation,
   buildKpiRecords,
-} from '../viewModels/dashboardViewModel';
+} from '../features/dashboard/dashboardViewModel';
 import type { AccountsSummaryMap, RawRecord } from '../types';
 
 const base = {

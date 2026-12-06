@@ -5,7 +5,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import type { InvestmentPnlSplit, InvestmentPnlSummary } from '../investmentPnlViewModel';
-import { formatMoney, formatPercent, pnlColor } from '../../../utils/investmentFormat';
+import { formatMoney, formatPercent, pnlColor } from '../investmentFormat';
 
 interface InvestmentSummaryInsights {
   totalMarketValue: number;

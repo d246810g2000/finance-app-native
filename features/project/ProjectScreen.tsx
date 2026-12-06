@@ -27,9 +27,16 @@ import AccentListCard from '../../components/ui/AccentListCard';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import SectionHeader from '../../components/ui/SectionHeader';
 import ProjectSettingsModal, { getAutoTimelineProjectNames } from './components/ProjectSettingsModal';
-import { TRAVEL_PROJECT_REGEX, ProjectData } from '../../services/shared';
+import { TRAVEL_PROJECT_REGEX } from '../../services/travelAggregate';
 import { Ionicons } from '@expo/vector-icons';
 import ModalBackdrop from '../../components/ui/ModalBackdrop';
+
+interface ProjectData {
+    name: string;
+    totalExpense: number;
+    recordCount: number;
+    avgPerRecord: number;
+}
 
 const projectKeyExtractor = (item: ProjectData) => item.name;
 

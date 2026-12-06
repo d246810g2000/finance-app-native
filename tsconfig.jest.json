@@ -12,7 +12,7 @@
     "**/*.test.ts",
     "**/*.test.tsx",
     "services/**/*.ts",
-    "viewModels/**/*.ts",
+    "features/**/*.ts",
     "types/**/*.ts",
     "utils/**/*.ts",
     "constants.ts"

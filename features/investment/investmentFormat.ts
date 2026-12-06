@@ -2,8 +2,8 @@ import {
     formatInteger,
     formatMoney as formatPlainMoney,
     formatSignedMoney,
-} from './format';
-import type { AppColors } from '../theme';
+} from '../../utils/format';
+import type { AppColors } from '../../theme';
 
 /**
  * 投資相關畫面（投資分頁、持股表、明細面板）共用的格式化與損益配色。

@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useMemo } from 'react';
-import { formatDate, formatMoney, formatPercent, pnlColor } from '../../../utils/investmentFormat';
+import { formatDate, formatMoney, formatPercent, pnlColor } from '../investmentFormat';
 import {
   Modal,
   Pressable,

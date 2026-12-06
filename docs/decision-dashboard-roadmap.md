@@ -2,6 +2,10 @@
 
 > 目標：把現有 App 從「記帳統計工具」推進到「個人財務決策儀表板」。
 > 原則：不重寫、不換技術棧、不先做 AI；先讓每個數字可信、可解釋、可下鑽。
+>
+> **路徑備註（2026-12）**：`financeService` 已移除；畫面聚合已共置於 `features/*/`
+> （例如 `healthDrilldown` → `features/health/`，dashboard／investment viewModels 同形）。
+> 下文若仍寫 `viewModels/` 或 `financeService.ts`，視為歷史路徑，以 feature-map 為準。
 
 ---
 
@@ -14,7 +18,7 @@
 3. **很多洞察算好了但沒顯示**：`buildHealthDashboard` 會算 `insights`、`recurring`、`upcoming`、`achievements`、`report`，目前 UI 只用到 insights 的「則數」與 upcoming 的「即將 N 筆」。
 4. **投資集中度算好了但沒顯示**：`PortfolioInsights` 已有 `allocation`、`accountAllocation`、`top1Weight`、`top3Weight`、`concentrationStatus`，UI 只用了市值／損益。
 5. **沒有目標與情境模擬**：只有首頁資產趨勢 modal 裡用「平均月結餘」外推半年／一年／五年，不是可調參數的情境實驗室。
-6. **可追溯性只做在健檢頁**：`viewModels/healthDrilldown.ts` 已經能把分數／提醒對回交易，但首頁 KPI 沒有同樣契約。
+6. **可追溯性只做在健檢頁**：`features/health/healthDrilldown.ts` 已經能把分數／提醒對回交易，但首頁 KPI 沒有同樣契約。
 
 **建議第一刀（垂直切片）**：
 `netWorthService`（淨資產口徑）→ 首頁淨資產卡＋組成 → 分析口徑切換 → 洞察卡（含證據與下鑽）。
@@ -63,7 +67,7 @@
 | 動作 | 內容 | 檔案 | CSV 證據 |
 |---|---|---|---|
 | **新增** | 收入分類器：`salary`／`bonus`／`investment_realized`／`dividend`／`interest`／`gift`／`reimbursement`／`passthrough`／`internal_transfer`／`opening_balance`／`other` | 新增 `services/incomeClassification.ts` | 事實 1、2 |
-| **重構** | `getIncomeExpenseRows`、`buildHealthDashboard`、`computeCashFlowSplitMonth`、`evaluateHealthRules`、首頁 `processAndAggregateRecords` 全部改呼叫同一 classifier | `financialHealthService.ts`、`aggregationService.ts`、`financeService.ts` | 事實 2 |
+| **重構** | `getIncomeExpenseRows`、`buildHealthDashboard`、`computeCashFlowSplitMonth`、`evaluateHealthRules`、首頁 `processAndAggregateRecords` 全部改呼叫同一 classifier | `financialHealthService.ts`、`aggregationService.ts`、`cashFlowClassification.ts` | 事實 2 |
 | **新增** | 支出三桶 `living`／`project`／`untagged`（投資費用另計），UI 必須同時顯示三桶 | `viewModels/dashboardViewModel.ts`、`app/(tabs)/index.tsx`、`health.tsx` | 事實 3 |
 | **修 bug** | `未分類` 帳戶歸到「其他」資產類別並顯示，不可靜默丟棄 | `viewModels/dashboardViewModel.ts`、`constants.ts` | 事實 4 |
 | **新增** | `netWorthService`：非證券帳戶用帳面、證券戶用市值／成本／帳面三態，輸出 `valuation` 與 `coverage` | 新增 `services/netWorthService.ts` | 事實 5 |
@@ -96,7 +100,7 @@
 | 能力 | 現況 | 主要位置 | 判定 |
 |---|---|---|---|
 | 匯入正規化 | 中文欄名 → `NormalizedRecord`；`buildRecordIndex` 是共用衍生層 | `services/core/recordIndex.ts` | ✅ 可重用 |
-| 交易去重 | 以 `uid`／`id` 增量合併；`upsertRecordsById` | `services/financeService.ts` | ✅ 可重用 |
+| 交易去重 | 以 `uid`／`id` 增量合併；`upsertRecordsById` | `services/csvImportService.ts` | ✅ 可重用 |
 | 轉帳／代付辨識 | `normalizeTransaction` 回傳 `transfer`／`special`；統計時排除 | `services/core/transactionNormalization.ts` | ✅ 可重用 |
 | 投資辨識 | 從證券帳戶轉帳備註解析買賣、股息、公司配股 | `services/stockTradeService.ts` | ✅ 可重用；注意資料品質 |
 | 專案分類／分帳 | `splitProjects` 專案折半；專案定義與採用日 | `services/core/attribution.ts`、`projectDefinitions.ts`、`projectAdoptionDates.ts` | ✅ 可重用 |
