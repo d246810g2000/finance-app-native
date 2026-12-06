@@ -5,20 +5,10 @@ import { AppColors, RADIUS } from '../../theme';
 import { useAppTheme } from '../../context/ThemeContext';
 import type { InvestmentAssetTimelinePoint } from '../../services/investmentTimelineService';
 import SectionHeader from '../ui/SectionHeader';
+import { formatCompactAmount, formatYearMonthShort } from '../../utils/format';
 
 const Y_AXIS_LABEL_WIDTH = 36;
 const CHART_SPACING = 32;
-
-function formatAmountShort(value: number): string {
-  if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
-  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
-  return String(Math.round(value));
-}
-
-function formatMonthShort(month: string): string {
-  if (month.length < 7) return month;
-  return `${month.slice(2, 4)}.${month.slice(5, 7)}`;
-}
 
 interface InvestmentTimelineSectionProps {
   assetTimeline: InvestmentAssetTimelinePoint[];
@@ -40,8 +30,8 @@ export default function InvestmentTimelineSection({
 
   const chartData = useMemo(() => assetTimeline.map(point => ({
     value: point.value,
-    label: formatMonthShort(point.month),
-    dataPointText: formatAmountShort(point.value),
+    label: formatYearMonthShort(point.month),
+    dataPointText: formatCompactAmount(point.value),
     textColor: colors.textMuted,
     textFontSize: 9,
     textShiftY: -10,
@@ -108,7 +98,7 @@ export default function InvestmentTimelineSection({
                 xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 9 }}
                 width={plotWidth}
                 height={148}
-                formatYLabel={value => formatAmountShort(Number(value))}
+                formatYLabel={value => formatCompactAmount(Number(value))}
               />
             ) : null}
           </View>

@@ -442,6 +442,10 @@ function OverviewContent({
     onViewAllList: () => void;
     onSaveStory: () => void;
 }) {
+    const categoryChartData = useMemo(
+        () => categoryPie.map((c) => ({ value: c.value, color: c.color })),
+        [categoryPie],
+    );
     return (
         <>
             <View style={[styles.card, SHADOWS.sm]}>
@@ -497,7 +501,7 @@ function OverviewContent({
                     <Text style={styles.sectionTitle}>分類支出</Text>
                     <View style={styles.categoryRow}>
                         <PieChart
-                            data={categoryPie.map((c) => ({ value: c.value, color: c.color }))}
+                            data={categoryChartData}
                             donut
                             innerRadius={42}
                             radius={68}

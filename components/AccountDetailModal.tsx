@@ -46,6 +46,11 @@ const EMPTY_ACCOUNT_DATA = {
 
 const LIST_CONTENT_STYLE = { paddingBottom: 40 } as const;
 
+const PERIOD_OPTIONS: { value: 'year' | 'month'; label: string }[] = [
+    { value: 'year', label: '年' },
+    { value: 'month', label: '月' },
+];
+
 const AccountRecordSeparator = memo(function AccountRecordSeparator({
     color,
 }: {
@@ -419,10 +424,7 @@ export default function AccountDetailModal({
 
                                 <View style={styles.modeRow}>
                                     <SegmentedControl
-                                        options={[
-                                            { value: 'year', label: '年' },
-                                            { value: 'month', label: '月' },
-                                        ]}
+                                        options={PERIOD_OPTIONS}
                                         value={viewMode}
                                         onChange={setViewMode}
                                         accessibilityLabel="檢視週期"

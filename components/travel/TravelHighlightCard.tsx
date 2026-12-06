@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
@@ -34,7 +34,7 @@ export default function TravelHighlightCard({
     showChevron = true,
     compact = false,
 }: TravelHighlightCardProps) {
-    const styles = createStyles(colors, compact);
+    const styles = useMemo(() => createStyles(colors, compact), [colors, compact]);
 
     const body = (
         <View style={styles.card}>

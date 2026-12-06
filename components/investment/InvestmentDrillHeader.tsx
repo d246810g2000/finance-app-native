@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
@@ -17,7 +17,7 @@ export default function InvestmentDrillHeader({
   colors,
   trailing,
 }: InvestmentDrillHeaderProps) {
-  const styles = createStyles(colors);
+  const styles = useMemo(() => createStyles(colors), [colors]);
 
   return (
     <View style={styles.row}>

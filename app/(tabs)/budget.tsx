@@ -17,6 +17,7 @@ import DetailModal from '../../components/DetailModal';
 import { detectExpenseSpikes } from '../../services/financeService';
 import { expensesInMonth, presentCountedExpense } from '../../services/monthExpenseLedger';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
+import { useMonthNavigator } from '../../hooks/useMonthNavigator';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import UnifiedDateNavigator from '../../components/layout/UnifiedDateNavigator';
@@ -47,11 +48,19 @@ export default function BudgetScreen() {
     const [refreshing, setRefreshing] = useState(false);
 
     // Budget State
-    const [targetMonth, setTargetMonth] = useState(new Date());
+    const {
+        targetMonth,
+        monthLabel,
+        showMonthPicker,
+        goPrev,
+        goNext,
+        openMonthPicker,
+        closeMonthPicker,
+        selectMonth,
+    } = useMonthNavigator();
 
     // Modals State
     const [isModalOpen, setIsModalOpen] = useState(false);
-    const [showMonthPicker, setShowMonthPicker] = useState(false);
 
     // Sort State
     type BudgetSortKey = 'spent_desc' | 'spent_asc' | 'limit_desc' | 'limit_asc' | 'pct_desc' | 'pct_asc' | 'remaining_desc' | 'remaining_asc' | 'name_asc' | 'name_desc';
@@ -154,12 +163,6 @@ export default function BudgetScreen() {
         () => (isModalOpen ? computeUniqueCategories() : []),
         [isModalOpen, computeUniqueCategories]
     );
-
-    const handleMonthChange = (offset: number) => {
-        const newDate = new Date(targetMonth);
-        newDate.setMonth(newDate.getMonth() + offset);
-        setTargetMonth(newDate);
-    };
 
     const openModal = useCallback((rule?: BudgetRule) => {
         if (rule) {
@@ -529,11 +532,11 @@ export default function BudgetScreen() {
             {/* Header / Month Navigator */}
             <PageChrome>
                 <UnifiedDateNavigator
-                    dateLabel={`${targetMonth.getFullYear()}年 ${targetMonth.getMonth() + 1}月`}
+                    dateLabel={monthLabel}
                     subLabel={`總預算 $${formatNumber(totalBudget)}`}
-                    onPrev={() => handleMonthChange(-1)}
-                    onNext={() => handleMonthChange(1)}
-                    onCenterPress={() => setShowMonthPicker(true)}
+                    onPrev={goPrev}
+                    onNext={goNext}
+                    onCenterPress={openMonthPicker}
                 />
             </PageChrome>
 
@@ -566,11 +569,8 @@ export default function BudgetScreen() {
             <MonthPickerModal
                 visible={showMonthPicker}
                 selected={targetMonth}
-                onClose={() => setShowMonthPicker(false)}
-                onSelect={(monthStart) => {
-                    setTargetMonth(monthStart);
-                    setShowMonthPicker(false);
-                }}
+                onClose={closeMonthPicker}
+                onSelect={selectMonth}
             />
 
             {isDetailModalOpen && (

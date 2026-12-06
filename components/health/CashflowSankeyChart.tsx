@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useMemo, useState } from 'react';
-import { formatInteger } from '../../utils/format';
+import { formatInteger, formatMoney } from '../../utils/format';
 import { LayoutChangeEvent, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -57,10 +57,6 @@ function resolveColor(key: CashflowSankeyColorKey, colors: AppColors, isDark: bo
     default:
       return colors.primary;
   }
-}
-
-function money(value: number): string {
-  return `$${formatInteger(value)}`;
 }
 
 function compact(value: number): string {
@@ -303,7 +299,7 @@ const CashflowSankeyChart = memo(function CashflowSankeyChart({
               onPress={() => selectNode(node.id)}
               style={labelStyle}
               accessibilityRole="button"
-              accessibilityLabel={`${node.label} ${money(node.amount)}`}
+              accessibilityLabel={`${node.label} ${formatMoney(node.amount)}`}
               accessibilityState={{ selected: selectedNodeId === node.id }}
             >
               <Text
@@ -328,7 +324,7 @@ const CashflowSankeyChart = memo(function CashflowSankeyChart({
         <View style={styles.selection}>
           <View style={[styles.selectionDot, { backgroundColor: resolveColor(selectedNode.colorKey, colors, isDark) }]} />
           <Text style={styles.selectionLabel} numberOfLines={1}>{selectedNode.label}</Text>
-          <Text style={styles.selectionValue}>{money(selectedNode.amount)}</Text>
+          <Text style={styles.selectionValue}>{formatMoney(selectedNode.amount)}</Text>
         </View>
       ) : null}
     </View>

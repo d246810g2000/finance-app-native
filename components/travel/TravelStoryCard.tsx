@@ -1,4 +1,4 @@
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useMemo } from 'react';
 import { View, Text, StyleSheet, TextProps } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -207,13 +207,23 @@ const TravelStoryCard = forwardRef<View, TravelStoryCardProps>(function TravelSt
     ref,
 ) {
     const theme = THEMES[styleId] ?? THEMES.soft;
-    const styles = createStyles(theme);
-    const pieSlices: StoryCategorySlice[] = buildStoryCategories(project.records).map((slice, index) => ({
-        ...slice,
-        color: theme.pieColors[index % theme.pieColors.length],
-    }));
-    const topExpenses = buildStoryTopExpenses(project.records);
-    const tripDays = buildTripDailySpend(project.records, project.startDate, project.endDate);
+    const styles = useMemo(() => createStyles(theme), [theme]);
+    const pieSlices: StoryCategorySlice[] = useMemo(
+        () => buildStoryCategories(project.records).map((slice, index) => ({
+            ...slice,
+            color: theme.pieColors[index % theme.pieColors.length],
+        })),
+        [project.records, theme],
+    );
+    const pieChartData = useMemo(
+        () => pieSlices.map((slice) => ({ value: slice.value, color: slice.color })),
+        [pieSlices],
+    );
+    const topExpenses = useMemo(() => buildStoryTopExpenses(project.records), [project.records]);
+    const tripDays = useMemo(
+        () => buildTripDailySpend(project.records, project.startDate, project.endDate),
+        [project.records, project.startDate, project.endDate],
+    );
     const peakDay = peakStoryDay(tripDays);
     const showDaily = tripDays.length >= 2 && tripDays.some((day) => day.amount > 0);
 
@@ -267,7 +277,7 @@ const TravelStoryCard = forwardRef<View, TravelStoryCardProps>(function TravelSt
                         <StoryText style={styles.sectionLabel}>分類支出</StoryText>
                         <View style={styles.categoryRow}>
                             <PieChart
-                                data={pieSlices.map((slice) => ({ value: slice.value, color: slice.color }))}
+                                data={pieChartData}
                                 donut
                                 innerRadius={38}
                                 radius={60}

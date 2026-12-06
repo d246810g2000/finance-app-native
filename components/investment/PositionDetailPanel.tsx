@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { formatDecimal, formatInteger } from '../../utils/format';
+import { formatMoney, formatPercent, pnlColor } from '../../utils/investmentFormat';
+import { formatDecimal } from '../../utils/format';
 import { StyleSheet, Text, View } from 'react-native';
 import { StockPosition, StockRealizedTrade } from '../../services/portfolioService';
 import { StockOwnership, StockTrade } from '../../services/stockTradeService';
@@ -52,20 +53,6 @@ export function buildPositionDetailFromHolding(
     sells: realizedTrades.filter(matchesHolding),
     pnlMetrics: holding,
   };
-}
-
-function formatMoney(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${formatInteger(Math.abs(value))}`;
-}
-
-function formatPercent(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
-}
-
-function pnlColor(value: number, colors: AppColors): string {
-  return value >= 0 ? colors.red : colors.green;
 }
 
 interface PositionDetailPanelProps {

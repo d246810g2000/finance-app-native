@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { formatMoney } from '../../utils/investmentFormat';
 import { formatInteger } from '../../utils/format';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Circle, Line, Polyline } from 'react-native-svg';
@@ -13,11 +14,6 @@ const MIN_BID = 800;
 const MAX_BID = 10_000;
 const RECENT_BID_WINDOW = 5;
 const DEFAULT_MY_BID = 1_000;
-
-function formatMoney(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${formatInteger(Math.abs(value))}`;
-}
 
 export default function HuiQianSection({ records = [] }: { records?: RawRecord[] }) {
   const { colors } = useAppTheme();

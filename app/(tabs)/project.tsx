@@ -9,7 +9,7 @@ import { useFinanceUI } from '../../context/FinanceUIContext';
 import { filterAndSortRecords, transformRecordsForExport, computeProjectLifecycles, ProjectLifecycle } from '../../services/financeService';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { AppColors, RADIUS } from '../../theme';
-import { formatNumber } from '../../utils/format';
+import { formatCompactAmount, formatNumber, formatYearMonthShort } from '../../utils/format';
 import { useAppTheme } from '../../context/ThemeContext';
 import DateRangeSelector from '../../components/DateRangeSelector';
 import { endOfMonth, startOfMonth } from '../../utils/dateUtils';
@@ -58,18 +58,6 @@ const ProjectRow = memo(function ProjectRow({
         />
     );
 });
-
-function formatMonthShort(monthKey: string): string {
-    // YYYY-MM → YY.MM
-    if (monthKey.length >= 7) return `${monthKey.slice(2, 4)}.${monthKey.slice(5, 7)}`;
-    return monthKey;
-}
-
-function formatAmountShort(n: number): string {
-    if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
-    if (n >= 1000) return `${(n / 1000).toFixed(n >= 10000 ? 0 : 1)}k`;
-    return String(Math.round(n));
-}
 
 /** 篩選結束日不超過今天，避免顯示未來排程 */
 function clampToToday(end: Date): Date {
@@ -309,8 +297,8 @@ export default function ProjectScreen() {
             const isPeak = m.amount === peak && peak > 0;
             return {
                 value: m.amount,
-                label: formatMonthShort(m.month),
-                dataPointText: formatAmountShort(m.amount),
+                label: formatYearMonthShort(m.month),
+                dataPointText: formatCompactAmount(m.amount),
                 textColor: colors.textMuted,
                 textFontSize: 9,
                 textShiftY: -10,
@@ -483,7 +471,7 @@ export default function ProjectScreen() {
                                         xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 10 }}
                                         width={sheetChartWidth}
                                         height={132}
-                                        formatYLabel={(v) => formatAmountShort(Number(v))}
+                                        formatYLabel={(v) => formatCompactAmount(Number(v))}
                                     />
                                 </View>
                             ) : null}

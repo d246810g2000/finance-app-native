@@ -1,7 +1,5 @@
 /** 首頁（資產總覽）共用的資料形狀。 */
 
-export type AccountViewType = 'all' | 'personal' | 'shared';
-
 export type AccountGroupForRatio = {
     category: string;
     totalBalance: number;

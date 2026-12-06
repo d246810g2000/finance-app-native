@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useState } from 'react';
 import {
     ScrollView,
     StyleSheet,
@@ -11,14 +11,14 @@ import { LineChartBicolor } from 'react-native-gifted-charts';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useFinanceRecords, useFinanceSettings } from '../../context/FinanceContext';
 import { useAppTheme } from '../../context/ThemeContext';
-import { formatInteger } from '../../utils/format';
+import { formatInteger, formatMoney } from '../../utils/format';
 import { useFocusedMemo } from '../../hooks/useFocusedMemo';
 import { useIdleReady } from '../../hooks/useIdleReady';
+import { useMonthNavigator } from '../../hooks/useMonthNavigator';
 import AppPressable from '../../components/ui/AppPressable';
 import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import {
     HEALTH_SCORE_WEIGHTS,
-    shiftMonth,
     type HealthInsight,
     type RecurringCharge,
 } from '../../services/financialHealthService';
@@ -47,12 +47,11 @@ import { PERSONAL_ACCOUNTS, SHARED_ACCOUNTS } from '../../constants';
 import PageChrome from '../../components/layout/PageChrome';
 import UnifiedDateNavigator from '../../components/layout/UnifiedDateNavigator';
 import MonthPickerModal from '../../components/layout/MonthPickerModal';
-import SegmentedControl from '../../components/ui/SegmentedControl';
+import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
 import EmptyState from '../../components/ui/EmptyState';
 import CashflowSankeyChart from '../../components/health/CashflowSankeyChart';
 import DetailModal from '../../components/DetailModal';
 
-type AccountViewType = 'all' | 'personal' | 'shared';
 type HealthStyles = ReturnType<typeof createStyles>;
 
 const SCORE_PARTS = [
@@ -62,11 +61,6 @@ const SCORE_PARTS = [
     ['住房固定', 'housingBurden', HEALTH_SCORE_WEIGHTS.housingBurden],
     ['投資投入', 'investmentHabit', HEALTH_SCORE_WEIGHTS.investmentHabit],
 ] as const;
-
-function money(value: number): string {
-    const sign = value < 0 ? '-' : '';
-    return `${sign}$${formatInteger(Math.abs(value))}`;
-}
 
 function pct(value: number | null, digits = 1): string {
     return value === null || Number.isNaN(value) ? '—' : `${value.toFixed(digits)}%`;
@@ -104,9 +98,17 @@ export default function HealthScreen() {
     const { records } = useFinanceRecords();
     const { budgets, budgetConfig, excludedAccounts, customMappings } = useFinanceSettings();
     const isFocused = useIsFocused();
-    const [targetMonth, setTargetMonth] = useState(() => new Date());
-    const [showMonthPicker, setShowMonthPicker] = useState(false);
-    const [ownership, setOwnership] = useState<AccountViewType>('all');
+    const {
+        targetMonth,
+        monthLabel,
+        showMonthPicker,
+        goPrev,
+        goNext,
+        openMonthPicker,
+        closeMonthPicker,
+        selectMonth,
+    } = useMonthNavigator();
+    const [ownership, setOwnership] = useState<AccountScope>('all');
     const [drilldown, setDrilldown] = useState<HealthDrilldownResult | null>(null);
 
     const screenData = useFocusedMemo(
@@ -183,9 +185,6 @@ export default function HealthScreen() {
     );
 
     const chartWidth = Math.max(240, width - 32 - 20);
-    const monthLabel = `${targetMonth.getFullYear()}年 ${targetMonth.getMonth() + 1}月`;
-    const onPrev = useCallback(() => setTargetMonth((date) => shiftMonth(date, -1)), []);
-    const onNext = useCallback(() => setTargetMonth((date) => shiftMonth(date, 1)), []);
     const scopeLabel = ownership === 'personal'
         ? '個人'
         : ownership === 'shared'
@@ -311,6 +310,15 @@ export default function HealthScreen() {
     const topCategory = dashboard.structure[0];
     const canOpenReminders = dashboard.insights.length + dashboard.upcoming.length > 0;
     const recurringPreview = dashboard.recurring.slice(0, RECURRING_PREVIEW);
+    const recurringStats = useMemo(() => {
+        let periodic = 0;
+        let inferred = 0;
+        for (const item of dashboard.recurring) {
+            if (item.source === 'periodic') periodic += 1;
+            else if (item.source === 'inferred') inferred += 1;
+        }
+        return { periodic, inferred };
+    }, [dashboard.recurring]);
     const reminderHint = dashboard.insights.length > 0 && dashboard.upcoming.length > 0
         ? `即將 ${dashboard.upcoming.length}`
         : undefined;
@@ -319,7 +327,8 @@ export default function HealthScreen() {
         : dashboard.upcoming.length > 0
             ? `${dashboard.upcoming.length} 筆即將`
             : '沒有';
-    const reminderSections = [
+    // 這些清單只在開啟提醒／週期面板時使用，不必每次畫面重繪都重建。
+    const reminderSections = useMemo(() => [
         {
             key: 'insights',
             label: dashboard.insights.length ? '規則提醒' : undefined,
@@ -337,22 +346,31 @@ export default function HealthScreen() {
                 id: `upcoming:${payment.chargeId}`,
                 title: payment.merchant,
                 subtitle: `${payment.date} · ${payment.source === 'periodic' ? '週期' : '偵測'}`,
-                trailing: money(payment.amount),
+                trailing: formatMoney(payment.amount),
                 trailingColor: colors.red,
             })),
         },
-    ];
-    const recurringSections = [{
+    ], [dashboard.insights, dashboard.upcoming, colors.red]);
+    const recurringSections = useMemo(() => [{
         key: 'recurring',
         items: dashboard.recurring.map((charge) => ({
             id: charge.id,
             title: charge.merchant,
             subtitle: `${formatRecurringCadence(charge)} · ${charge.occurrences} 次 · 下次 ${shortDate(charge.nextDate)}`,
-            trailing: money(charge.amount),
+            trailing: formatMoney(charge.amount),
             trailingColor: colors.red,
             badge: charge.source === 'periodic' ? '週期' : '偵測',
         })),
-    }];
+    }], [dashboard.recurring, colors.red]);
+
+    // 圖表資料必須是穩定參考，否則每次 render 都會讓 gifted-charts 重新量測／重播動畫。
+    const cashflowYearPoints = useMemo(
+        () => dashboard.cashflowYear.map((item) => ({
+            value: item.remainder,
+            label: monthShort(item.monthKey),
+        })),
+        [dashboard.cashflowYear],
+    );
 
     return (
         <View style={styles.root}>
@@ -360,35 +378,25 @@ export default function HealthScreen() {
                 <UnifiedDateNavigator
                     dateLabel={monthLabel}
                     subLabel={scopeLabel}
-                    onPrev={onPrev}
-                    onNext={onNext}
-                    onCenterPress={() => setShowMonthPicker(true)}
+                    onPrev={goPrev}
+                    onNext={goNext}
+                    onCenterPress={openMonthPicker}
                 />
             </PageChrome>
             <MonthPickerModal
                 visible={showMonthPicker}
                 selected={targetMonth}
-                onClose={() => setShowMonthPicker(false)}
-                onSelect={(monthStart) => {
-                    setTargetMonth(monthStart);
-                    setShowMonthPicker(false);
-                }}
+                onClose={closeMonthPicker}
+                onSelect={selectMonth}
             />
 
             <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
                 <View style={styles.filterSection}>
                     <Text style={styles.controlLabel}>帳戶範圍</Text>
                     <View style={styles.filterControl}>
-                        <SegmentedControl
-                            options={[
-                                { value: 'all', label: '全部', icon: 'apps-outline' },
-                                { value: 'personal', label: '個人', icon: 'person-outline' },
-                                { value: 'shared', label: '共享', icon: 'people-outline' },
-                            ]}
+                        <AccountScopeSegmented
                             value={ownership}
                             onChange={setOwnership}
-                            variant="filter"
-                            accessibilityLabel="帳戶範圍篩選"
                         />
                     </View>
                 </View>
@@ -406,7 +414,7 @@ export default function HealthScreen() {
                             <View style={styles.kpiRow}>
                                 <KpiMetric
                                     label="收入"
-                                    value={money(dashboard.health.kpi.income)}
+                                    value={formatMoney(dashboard.health.kpi.income)}
                                     valueColor={colors.green}
                                     onPress={() => openKpiDrilldown('income')}
                                     styles={styles}
@@ -414,7 +422,7 @@ export default function HealthScreen() {
                                 <View style={styles.kpiDivider} />
                                 <KpiMetric
                                     label="支出"
-                                    value={money(dashboard.health.kpi.expense)}
+                                    value={formatMoney(dashboard.health.kpi.expense)}
                                     valueColor={colors.red}
                                     onPress={() => openKpiDrilldown('expense')}
                                     styles={styles}
@@ -422,7 +430,7 @@ export default function HealthScreen() {
                                 <View style={styles.kpiDivider} />
                                 <KpiMetric
                                     label="結餘"
-                                    value={money(dashboard.health.kpi.net)}
+                                    value={formatMoney(dashboard.health.kpi.net)}
                                     valueColor={dashboard.health.kpi.net >= 0 ? colors.green : colors.red}
                                     onPress={() => openKpiDrilldown('net')}
                                     styles={styles}
@@ -474,7 +482,7 @@ export default function HealthScreen() {
                             <GlanceTile
                                 icon="home-outline"
                                 label="生活結餘"
-                                value={money(dashboard.cashFlowSplit.livingNet)}
+                                value={formatMoney(dashboard.cashFlowSplit.livingNet)}
                                 valueColor={dashboard.cashFlowSplit.livingNet >= 0 ? colors.green : colors.red}
                                 onPress={() => openSplitDrilldown('livingExpense')}
                                 colors={colors}
@@ -483,7 +491,7 @@ export default function HealthScreen() {
                             <GlanceTile
                                 icon="trending-up-outline"
                                 label="投資結餘"
-                                value={money(dashboard.cashFlowSplit.investmentNet)}
+                                value={formatMoney(dashboard.cashFlowSplit.investmentNet)}
                                 valueColor={dashboard.cashFlowSplit.investmentNet >= 0 ? colors.green : colors.red}
                                 onPress={() => openSplitDrilldown('investmentExpense')}
                                 colors={colors}
@@ -500,7 +508,7 @@ export default function HealthScreen() {
                             <GlanceTile
                                 icon="calendar-outline"
                                 label="日均支出"
-                                value={money(dashboard.behavior.avgDaily)}
+                                value={formatMoney(dashboard.behavior.avgDaily)}
                                 hint={`${dashboard.behavior.txnCount} 筆`}
                                 colors={colors}
                                 styles={styles}
@@ -535,10 +543,8 @@ export default function HealthScreen() {
                                 <View style={styles.sparkHeader}>
                                     <Text style={styles.sparkTitle}>固定扣款</Text>
                                     <Text style={styles.sparkHint}>
-                                        {dashboard.recurring.filter((item) => item.source === 'periodic').length} 筆週期
-                                        {dashboard.recurring.some((item) => item.source === 'inferred')
-                                            ? ` · ${dashboard.recurring.filter((item) => item.source === 'inferred').length} 筆偵測`
-                                            : ''}
+                                        {recurringStats.periodic} 筆週期
+                                        {recurringStats.inferred > 0 ? ` · ${recurringStats.inferred} 筆偵測` : ''}
                                     </Text>
                                 </View>
                                 {recurringPreview.map((charge, index) => (
@@ -549,11 +555,11 @@ export default function HealthScreen() {
                                         pressedStyle={styles.pressed}
                                         haptic="light"
                                         accessibilityRole="button"
-                                        accessibilityLabel={`${charge.merchant} ${money(charge.amount)}，查看歷次扣款`}
+                                        accessibilityLabel={`${charge.merchant} ${formatMoney(charge.amount)}，查看歷次扣款`}
                                     >
                                         <View style={styles.recurringTop}>
                                             <Text style={styles.recurringName} numberOfLines={1}>{charge.merchant}</Text>
-                                            <Text style={styles.recurringAmount}>{money(charge.amount)}</Text>
+                                            <Text style={styles.recurringAmount}>{formatMoney(charge.amount)}</Text>
                                         </View>
                                         <Text style={styles.recurringMeta} numberOfLines={1}>
                                             {charge.source === 'periodic' ? '週期' : '偵測'}
@@ -605,7 +611,7 @@ export default function HealthScreen() {
                                     <QualityTile
                                         icon="trending-up-outline"
                                         label={valuation.hasHoldings && valuation.pricedCount > 0 ? '淨資產（含市值）' : '帳面淨資產'}
-                                        value={money(
+                                        value={formatMoney(
                                             valuation.hasHoldings && valuation.pricedCount > 0
                                                 ? netWorth.end.netWorth + valuation.unrealizedPnl
                                                 : netWorth.end.netWorth,
@@ -618,7 +624,7 @@ export default function HealthScreen() {
                                                 ? '帳面成長 —'
                                                 : `${netWorth.rate >= 0 ? '+' : ''}${netWorth.rate.toFixed(1)}% 帳面成長`,
                                             valuation.hasHoldings && valuation.pricedCount > 0
-                                                ? `未實現 ${money(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
+                                                ? `未實現 ${formatMoney(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
                                                 : null,
                                             valuation.unpricedCount > 0 ? `${valuation.unpricedCount} 檔缺價以成本計` : null,
                                             netWorth.isPartial ? '本月至今' : null,
@@ -677,10 +683,7 @@ export default function HealthScreen() {
                             </View>
                             {chartsReady ? (
                                 <LineChartBicolor
-                                    data={dashboard.cashflowYear.map((item) => ({
-                                        value: item.remainder,
-                                        label: monthShort(item.monthKey),
-                                    }))}
+                                    data={cashflowYearPoints}
                                     width={Math.max(200, chartWidth - 28)}
                                     height={88}
                                     spacing={Math.max(22, (chartWidth - 28) / 14)}
@@ -748,7 +751,7 @@ export default function HealthScreen() {
     );
 }
 
-function KpiMetric({
+const KpiMetric = memo(function KpiMetric({
     label,
     value,
     valueColor,
@@ -793,9 +796,9 @@ function KpiMetric({
             {body}
         </AppPressable>
     );
-}
+});
 
-function GlanceTile({
+const GlanceTile = memo(function GlanceTile({
     icon,
     label,
     value,
@@ -837,9 +840,9 @@ function GlanceTile({
             {body}
         </AppPressable>
     );
-}
+});
 
-function QualityTile({
+const QualityTile = memo(function QualityTile({
     icon,
     label,
     value,
@@ -888,9 +891,9 @@ function QualityTile({
             {body}
         </AppPressable>
     );
-}
+});
 
-function ExpenseMix({
+const ExpenseMix = memo(function ExpenseMix({
     items,
     colors,
     styles,
@@ -949,7 +952,7 @@ function ExpenseMix({
             </View>
         </View>
     );
-}
+});
 
 const createStyles = (colors: AppColors) => StyleSheet.create({
     root: { flex: 1, backgroundColor: colors.surface },

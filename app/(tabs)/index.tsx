@@ -34,7 +34,19 @@ import { ScopeNote } from '../../components/dashboard/ScopeNote';
 import { AccountRatioPanel } from '../../components/dashboard/AccountRatioPanel';
 import { AccountGroupCard } from '../../components/dashboard/AccountTree';
 import { createDashboardStyles } from '../../components/dashboard/dashboardStyles';
-import type { AccountViewType } from '../../components/dashboard/types';
+import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
+
+// SegmentedControl 以 memo 包裝，選項陣列必須保持穩定參考才會跳過重繪。
+type SegmentOption<T extends string> = {
+    value: T;
+    label: string;
+    icon: React.ComponentProps<typeof Ionicons>['name'];
+};
+
+const ACCOUNT_VIEW_OPTIONS: SegmentOption<'list' | 'ratio'>[] = [
+    { value: 'list', label: '列表', icon: 'list-outline' },
+    { value: 'ratio', label: '比例', icon: 'pie-chart-outline' },
+];
 
 export default function DashboardScreen() {
     const { width: windowWidth } = useWindowDimensions();
@@ -46,7 +58,7 @@ export default function DashboardScreen() {
     const styles = useMemo(() => createDashboardStyles(colors), [colors]);
     const navigation = useNavigation();
     const router = useRouter();
-    const [accountViewType, setAccountViewType] = useState<AccountViewType>('personal');
+    const [accountViewType, setAccountViewType] = useState<AccountScope>('personal');
     const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set(Object.keys(ASSET_CLASSES)));
     const [expandedSubGroups, setExpandedSubGroups] = useState<Record<string, boolean>>({});
     const [showRatioView, setShowRatioView] = useState(false);
@@ -166,6 +178,15 @@ export default function DashboardScreen() {
         setAccountDetailModal({ visible: true, accountName });
     }, []);
 
+    // SummaryCard / SegmentedControl 都是 memo 元件，回呼需保持穩定。
+    const openBalanceModal = useCallback(() => setBalanceModalVisible(true), []);
+    const openSavingsModal = useCallback(() => setSavingsModalVisible(true), []);
+    const openIncomeDetail = useCallback(() => handleSummaryCardClick('income'), [handleSummaryCardClick]);
+    const openExpenseDetail = useCallback(() => handleSummaryCardClick('expense'), [handleSummaryCardClick]);
+    const handleAccountViewChange = useCallback((value: 'list' | 'ratio') => {
+        setShowRatioView(value === 'ratio');
+    }, []);
+
     const openAccountInvestment = useCallback((accountName: string) => {
         setAccountDetailModal(prev => ({ ...prev, visible: false }));
         router.push({ pathname: '/investment', params: { account: accountName } });
@@ -194,6 +215,41 @@ export default function DashboardScreen() {
 
     }, [savingsModalVisible, balanceModalVisible, records, recordIndex, startDate, endDate, durationInDays, accountFilter, periodSummary.totalBalance, budgetConfig.splitProjects]);
 
+    // 圖表資料只在 12 期資料或主題色變動時重建；否則每次開啟其他彈窗都會讓 gifted-charts 重新量測、重播動畫。
+    const savingsComboChart = useMemo(() => {
+        if (past12PeriodsData.length === 0) return null;
+        const reversedPeriods = [...past12PeriodsData].reverse();
+        const comboBarData: any[] = [];
+        const comboLineData: any[] = [];
+        reversedPeriods.forEach(d => {
+            comboBarData.push({ value: d.income, label: d.shortLabel, spacing: 2, frontColor: colors.green });
+            comboBarData.push({ value: d.expense, frontColor: colors.red });
+            comboLineData.push({
+                value: d.endBalance,
+                dataPointText: Math.abs(d.endBalance) >= 1000 ? (d.endBalance / 1000).toFixed(0) + 'k' : Math.round(d.endBalance).toString(),
+                textColor: colors.textPrimary,
+                textShiftY: -10,
+                textFontSize: 10,
+            });
+        });
+        const maxColValue = Math.max(...reversedPeriods.flatMap(d => [d.income, d.expense, d.endBalance]));
+        return { comboBarData, comboLineData, chartMaxValue: Math.max(0, maxColValue * 1.15) };
+    }, [past12PeriodsData, colors]);
+
+    const savingsRateChart = useMemo(() => {
+        if (past12PeriodsData.length === 0) return null;
+        const points = [...past12PeriodsData].reverse().map(d => ({
+            value: d.rate,
+            label: d.shortLabel,
+            dataPointText: Math.abs(d.net) >= 1000 ? (d.net > 0 ? '+' : '') + (d.net / 1000).toFixed(1) + 'k' : (d.net > 0 ? '+' : '') + Math.round(d.net).toString(),
+            textColor: d.net >= 0 ? colors.green : colors.red,
+            textShiftY: d.net >= 0 ? -12 : 12,
+            textFontSize: 10,
+        }));
+        const maxRate = Math.max(...past12PeriodsData.map(d => d.rate));
+        return { points, maxValue: Math.max(0, maxRate + (maxRate * 0.15) + 15) };
+    }, [past12PeriodsData, colors]);
+
     /**
      * 預估卡的起點是「實際總餘額」，所以成長率也必須用實際淨流（cashNet）。
      * 12 期的長度跟著日期範圍變，一律換算成「每月」再乘 6／12／60，
@@ -215,9 +271,10 @@ export default function DashboardScreen() {
         [aggregatedSummary, collapsedGroups],
     );
 
-    const accountCategoryIcons: Record<string, string> = {
-        '現金': '💵', '銀行': '🏦', '信用卡': '💳', '儲值卡': '🪪', '證券戶': '📈', '其他': '📦',
-    };
+    const visibleAccountGroups = useMemo(
+        () => accountTableData.groups.filter((group) => group.accounts.length > 0),
+        [accountTableData.groups],
+    );
 
     if (records.length === 0) {
         return (
@@ -245,30 +302,23 @@ export default function DashboardScreen() {
 
             <View style={styles.filterSection}>
                 <Text style={styles.controlLabel}>帳戶範圍</Text>
-                <SegmentedControl
-                    options={[
-                        { value: 'all', label: '全部', icon: 'apps-outline' },
-                        { value: 'personal', label: '個人', icon: 'person-outline' },
-                        { value: 'shared', label: '共享', icon: 'people-outline' },
-                    ]}
+                <AccountScopeSegmented
                     value={accountViewType}
                     onChange={setAccountViewType}
                     colors={colors}
-                    variant="filter"
-                    accessibilityLabel="帳戶範圍篩選"
                 />
             </View>
 
             {/* Summary Cards Grid */}
             <View style={styles.summaryGrid}>
                 <SummaryCard index={0} title="資產" value={periodSummary.totalBalance} previousValue={previousPeriodSummary.totalBalance}
-                    onPress={() => setBalanceModalVisible(true)} colors={colors} styles={styles} />
+                    onPress={openBalanceModal} colors={colors} styles={styles} />
                 <SummaryCard index={1} title="收入" value={periodSummary.totalIncome} previousValue={previousPeriodSummary.totalIncome}
-                    onPress={() => handleSummaryCardClick('income')} colors={colors} styles={styles} />
+                    onPress={openIncomeDetail} colors={colors} styles={styles} />
                 <SummaryCard index={2} title="支出" value={periodSummary.totalExpense} previousValue={previousPeriodSummary.totalExpense}
-                    invertColor onPress={() => handleSummaryCardClick('expense')} colors={colors} styles={styles} />
+                    invertColor onPress={openExpenseDetail} colors={colors} styles={styles} />
                 <SummaryCard index={3} title="現金結餘率" value={currentSavingsRate} previousValue={prevSavingsRate} isPercentage
-                    onPress={() => setSavingsModalVisible(true)} colors={colors} styles={styles} />
+                    onPress={openSavingsModal} colors={colors} styles={styles} />
             </View>
 
             <ScopeNote
@@ -288,12 +338,9 @@ export default function DashboardScreen() {
                             <Text style={styles.accountViewSubtitle}>{showRatioView ? '依資產類別檢視佔比' : '點擊類別展開帳戶'}</Text>
                         </View>
                         <SegmentedControl
-                            options={[
-                                { value: 'list', label: '列表', icon: 'list-outline' },
-                                { value: 'ratio', label: '比例', icon: 'pie-chart-outline' },
-                            ]}
+                            options={ACCOUNT_VIEW_OPTIONS}
                             value={showRatioView ? 'ratio' : 'list'}
-                            onChange={(v) => setShowRatioView(v === 'ratio')}
+                            onChange={handleAccountViewChange}
                             variant="view"
                             accessibilityLabel="帳戶檢視模式"
                         />
@@ -307,7 +354,7 @@ export default function DashboardScreen() {
                         />
                     ) : (
                         <View style={styles.accountListContainer}>
-                            {accountTableData.groups.filter(g => g.accounts.length > 0).map(group => (
+                            {visibleAccountGroups.map(group => (
                                 <AccountGroupCard
                                     key={`list-${group.category}`}
                                     group={group}
@@ -437,59 +484,35 @@ export default function DashboardScreen() {
                                         </View>
                                     </View>
 
-                                    {(() => {
-                                        const reversedPeriods = [...past12PeriodsData].reverse();
-                                        const comboBarData: any[] = [];
-                                        const comboLineData: any[] = [];
-                                        reversedPeriods.forEach(d => {
-                                            // 1. Income Bar (label under it, but we can center it subtly using spaces or just accept the left alignment)
-                                            comboBarData.push({ value: d.income, label: d.shortLabel, spacing: 2, frontColor: colors.green });
-                                            // 2. Expense Bar
-                                            comboBarData.push({ value: d.expense, frontColor: colors.red });
-
-                                            // Only ONE line data point per period!
-                                            comboLineData.push({
-                                                value: d.endBalance,
-                                                dataPointText: Math.abs(d.endBalance) >= 1000 ? (d.endBalance / 1000).toFixed(0) + 'k' : Math.round(d.endBalance).toString(),
-                                                textColor: colors.textPrimary,
-                                                textShiftY: -10,
-                                                textFontSize: 10,
-                                            });
-                                        });
-
-                                        const maxColValue = Math.max(...reversedPeriods.flatMap(d => [d.income, d.expense, d.endBalance]));
-                                        const chartMaxValue = Math.max(0, maxColValue * 1.15); // Add 15% headroom
-
-                                        return (
-                                            <BarChart
-                                                data={comboBarData}
-                                                showLine
-                                                lineData={comboLineData}
-                                                lineConfig={{
-                                                    color: colors.primary,
-                                                    thickness: 3,
-                                                    dataPointsColor: colors.primary,
-                                                    dataPointsRadius: 4,
-                                                    shiftX: 5, // Slightly reduced to center perfectly against the visual weight of the double bars
-                                                    spacing: 34, // 12(barWidth) + 34 = 46px (total group step: 12+2+12+20)
-                                                }}
-                                                maxValue={chartMaxValue}
-                                                barWidth={12}
-                                                spacing={20}
-                                                scrollToEnd
-                                                initialSpacing={20}
-                                                endSpacing={30}
-                                                barBorderRadius={3}
-                                                rulesColor={colors.divider}
-                                                yAxisThickness={0}
-                                                xAxisThickness={0}
-                                                width={windowWidth - 60}
-                                                height={160}
-                                                yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                                                xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                                            />
-                                        );
-                                    })()}
+                                    {savingsComboChart && (
+                                        <BarChart
+                                            data={savingsComboChart.comboBarData}
+                                            showLine
+                                            lineData={savingsComboChart.comboLineData}
+                                            lineConfig={{
+                                                color: colors.primary,
+                                                thickness: 3,
+                                                dataPointsColor: colors.primary,
+                                                dataPointsRadius: 4,
+                                                shiftX: 5, // Slightly reduced to center perfectly against the visual weight of the double bars
+                                                spacing: 34, // 12(barWidth) + 34 = 46px (total group step: 12+2+12+20)
+                                            }}
+                                            maxValue={savingsComboChart.chartMaxValue}
+                                            barWidth={12}
+                                            spacing={20}
+                                            scrollToEnd
+                                            initialSpacing={20}
+                                            endSpacing={30}
+                                            barBorderRadius={3}
+                                            rulesColor={colors.divider}
+                                            yAxisThickness={0}
+                                            xAxisThickness={0}
+                                            width={windowWidth - 60}
+                                            height={160}
+                                            yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
+                                            xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 10 }}
+                                        />
+                                    )}
                                 </View>
                             )}
 
@@ -551,47 +574,36 @@ export default function DashboardScreen() {
                             {past12PeriodsData.length > 0 && (
                                 <View style={styles.chartCard}>
                                     <Text style={[typography.caption, styles.chartCardTitle, { color: colors.textMuted }]}>過去 12 期淨存額與現金結餘率</Text>
-                                    {(() => {
-                                        const maxRate = Math.max(...past12PeriodsData.map(d => d.rate));
-                                        const rateMaxValue = Math.max(0, maxRate + (maxRate * 0.15) + 15);
-                                        return (
-                                            <LineChartBicolor
-                                                data={[...past12PeriodsData].reverse().map(d => ({
-                                                    value: d.rate,
-                                                    label: d.shortLabel,
-                                                    dataPointText: Math.abs(d.net) >= 1000 ? (d.net > 0 ? '+' : '') + (d.net / 1000).toFixed(1) + 'k' : (d.net > 0 ? '+' : '') + Math.round(d.net).toString(),
-                                                    textColor: d.net >= 0 ? colors.green : colors.red,
-                                                    textShiftY: d.net >= 0 ? -12 : 12,
-                                                    textFontSize: 10
-                                                }))}
-                                                maxValue={rateMaxValue}
-                                                areaChart
-                                                color={colors.green}
-                                                colorNegative={colors.red}
-                                                startFillColor={colors.green}
-                                                endFillColor={colors.green}
-                                                startFillColorNegative={colors.red}
-                                                endFillColorNegative={colors.red}
-                                                startOpacity={0.2}
-                                                endOpacity={0.01}
-                                                startOpacityNegative={0.2}
-                                                endOpacityNegative={0.01}
-                                                thickness={3}
-                                                hideDataPoints={false}
-                                                dataPointsRadius={3}
-                                                scrollToEnd
-                                                spacing={45}
-                                                initialSpacing={20}
-                                                endSpacing={50}
-                                                rulesColor={colors.divider}
-                                                yAxisThickness={0}
-                                                xAxisThickness={0}
-                                                width={windowWidth - 60}
-                                                height={160}
-                                                yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                                            />
-                                        );
-                                    })()}
+                                    {savingsRateChart && (
+                                        <LineChartBicolor
+                                            data={savingsRateChart.points}
+                                            maxValue={savingsRateChart.maxValue}
+                                            areaChart
+                                            color={colors.green}
+                                            colorNegative={colors.red}
+                                            startFillColor={colors.green}
+                                            endFillColor={colors.green}
+                                            startFillColorNegative={colors.red}
+                                            endFillColorNegative={colors.red}
+                                            startOpacity={0.2}
+                                            endOpacity={0.01}
+                                            startOpacityNegative={0.2}
+                                            endOpacityNegative={0.01}
+                                            thickness={3}
+                                            hideDataPoints={false}
+                                            dataPointsRadius={3}
+                                            scrollToEnd
+                                            spacing={45}
+                                            initialSpacing={20}
+                                            endSpacing={50}
+                                            rulesColor={colors.divider}
+                                            yAxisThickness={0}
+                                            xAxisThickness={0}
+                                            width={windowWidth - 60}
+                                            height={160}
+                                            yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
+                                        />
+                                    )}
                                 </View>
                             )}
 

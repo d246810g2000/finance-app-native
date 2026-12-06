@@ -9,6 +9,11 @@ import { useAppTheme } from '../context/ThemeContext';
 import SegmentedControl from './ui/SegmentedControl';
 
 
+const CHART_TYPE_OPTIONS: { value: 'asset' | 'liability'; label: string }[] = [
+    { value: 'asset', label: '資產' },
+    { value: 'liability', label: '負債' },
+];
+
 interface CategoryPieChartProps {
     accountsSummary: AccountsSummaryMap;
     accountCategories: { [key: string]: string[] };
@@ -45,15 +50,18 @@ export default function CategoryPieChart({ accountsSummary, accountCategories }:
 
     const totalValue = useMemo(() => pieData.reduce((sum, d) => sum + d.value, 0), [pieData]);
 
+    // 圖表只吃 value/color；保持參考穩定，避免每次 render 重新量測與重播動畫。
+    const chartData = useMemo(
+        () => pieData.map((d) => ({ value: d.value, color: d.color })),
+        [pieData],
+    );
+
     return (
         <Animated.View entering={FadeInDown.delay(600).springify()} style={[styles.container, SHADOWS.sm]}>
             <View style={styles.header}>
                 <Text style={styles.title}>各分組佔比</Text>
                 <SegmentedControl
-                    options={[
-                        { value: 'asset', label: '資產' },
-                        { value: 'liability', label: '負債' },
-                    ]}
+                    options={CHART_TYPE_OPTIONS}
                     value={chartType}
                     onChange={setChartType}
                     accessibilityLabel="圖表類型"
@@ -64,7 +72,7 @@ export default function CategoryPieChart({ accountsSummary, accountCategories }:
                 <>
                     <View style={styles.chartCenter}>
                         <PieChart
-                            data={pieData.map(d => ({ value: d.value, color: d.color }))}
+                            data={chartData}
                             donut
                             innerRadius={50}
                             radius={80}

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { formatDecimal, formatInteger } from '../../utils/format';
+import { formatDate, formatMoney, formatPercent, pnlColor } from '../../utils/investmentFormat';
+import { formatDecimal } from '../../utils/format';
 import {
   ActivityIndicator,
   Pressable,
@@ -20,7 +21,7 @@ import { AppColors, RADIUS, withContinuousRadius } from '../../theme';
 import { LinearGradient } from 'expo-linear-gradient';
 import PageChrome from '../../components/layout/PageChrome';
 import SectionHeader from '../../components/ui/SectionHeader';
-import SegmentedControl from '../../components/ui/SegmentedControl';
+import AccountScopeSegmented, { type AccountScope } from '../../components/ui/AccountScopeSegmented';
 import EmptyState from '../../components/ui/EmptyState';
 import DateRangeSelector from '../../components/DateRangeSelector';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
@@ -40,7 +41,6 @@ import HuiQianSection from '../../components/investment/HuiQianSection';
 import {
   StockNoteIssue,
   StockNoteIssueReason,
-  StockOwnership,
   roundStockPrincipal,
 } from '../../services/stockTradeService';
 import {
@@ -61,7 +61,6 @@ import {
   collectInvestmentSymbols,
 } from '../../viewModels/investmentViewModel';
 import type { InvestmentPnlRow } from '../../viewModels/investmentPnlViewModel';
-type OwnershipFilter = 'all' | StockOwnership;
 type DetailPanel = 'holdings' | 'realized' | 'trades' | 'issues';
 type InvestmentStyles = ReturnType<typeof createStyles>;
 
@@ -91,13 +90,6 @@ const SIDE_LABELS: Record<string, string> = {
   corporate_action: '配股',
 };
 
-function formatDate(value: string): string {
-  if (/^\d{8}$/.test(value)) {
-    return `${value.slice(0, 4)}/${value.slice(4, 6)}/${value.slice(6)}`;
-  }
-  return value;
-}
-
 function formatSyncLabel(syncedAt: string | number): string {
   const date = new Date(syncedAt);
   if (Number.isNaN(date.getTime())) return '尚未同步';
@@ -109,11 +101,6 @@ function formatSyncLabel(syncedAt: string | number): string {
   return `${yy}/${mm}/${dd} ${hh}:${min}`;
 }
 
-function formatMoney(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${formatInteger(Math.abs(value))}`;
-}
-
 function formatShortDateRange(start: Date, end: Date): string {
   const fmt = (date: Date) => date.toLocaleDateString('zh-TW', {
     year: '2-digit',
@@ -121,16 +108,6 @@ function formatShortDateRange(start: Date, end: Date): string {
     day: '2-digit',
   });
   return `${fmt(start)} – ${fmt(end)}`;
-}
-
-function formatPercent(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
-}
-
-/** Taiwan market convention: gains red, losses green. */
-function pnlColor(value: number, colors: AppColors): string {
-  return value >= 0 ? colors.red : colors.green;
 }
 
 function IssueCard({
@@ -189,7 +166,7 @@ export default function InvestmentScreen() {
   const insets = useSafeAreaInsets();
   const { account: accountParam } = useLocalSearchParams<{ account?: string }>();
 
-  const [ownership, setOwnership] = useState<OwnershipFilter>('all');
+  const [ownership, setOwnership] = useState<AccountScope>('all');
   const [accountFilter, setAccountFilter] = useState<string | null>(null);
   const [detailPanel, setDetailPanel] = useState<DetailPanel | null>(null);
   const [selectedHolding, setSelectedHolding] = useState<InvestmentPnlRow | null>(null);
@@ -320,12 +297,6 @@ export default function InvestmentScreen() {
     [records],
   );
 
-  const ownershipOptions = [
-    { value: 'all' as OwnershipFilter, label: '全部', icon: 'apps-outline' as const },
-    { value: 'personal' as OwnershipFilter, label: '個人', icon: 'person-outline' as const },
-    { value: 'shared' as OwnershipFilter, label: '共享', icon: 'people-outline' as const },
-  ];
-
   const openDetail = useCallback((panel: DetailPanel) => setDetailPanel(panel), []);
   const closeDetail = useCallback(() => {
     setSelectedHolding(null);
@@ -377,12 +348,9 @@ export default function InvestmentScreen() {
             )}
           </Pressable>
         ) : null}
-        <SegmentedControl
+        <AccountScopeSegmented
           value={ownership}
           onChange={setOwnership}
-          options={ownershipOptions}
-          variant="filter"
-          accessibilityLabel="帳戶範圍篩選"
         />
       </View>
       {accountFilter ? (

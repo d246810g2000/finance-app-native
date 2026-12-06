@@ -47,3 +47,17 @@ export function formatPercent(ratio: number, digits = 1): string {
     if (!Number.isFinite(ratio)) return '—';
     return `${(ratio * 100).toFixed(digits)}%`;
 }
+
+/** 圖表軸標籤用：1234 → "1.2k"、1,234,567 → "1.2M" */
+export function formatCompactAmount(value: number): string {
+    if (!Number.isFinite(value)) return '—';
+    if (value >= 1000000) return `${(value / 1000000).toFixed(1)}M`;
+    if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}k`;
+    return String(Math.round(value));
+}
+
+/** "2024-03" → "24.03"（圖表軸標籤） */
+export function formatYearMonthShort(monthKey: string): string {
+    if (monthKey.length < 7) return monthKey;
+    return `${monthKey.slice(2, 4)}.${monthKey.slice(5, 7)}`;
+}

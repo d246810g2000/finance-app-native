@@ -1,8 +1,19 @@
 import React from 'react';
-import { formatInteger } from '../../utils/format';
 import { Pressable, ScrollView, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { AppColors } from '../../theme';
+import {
+  formatDate,
+  formatMoney,
+  formatPercent,
+  formatQuotePrice,
+} from '../../utils/investmentFormat';
+
+/** 表格沿用舊名稱，實作集中在 utils/investmentFormat。 */
+export const formatTableMoney = formatMoney;
+export const formatTablePercent = formatPercent;
+export const formatTableDate = formatDate;
+export { formatQuotePrice };
 
 export const TABLE_HEADER_HEIGHT = 48;
 export const TABLE_ROW_HEIGHT = 64;
@@ -12,32 +23,6 @@ export const FROZEN_TEXT_WIDTH = FROZEN_COLUMN_WIDTH - FROZEN_COLUMN_PADDING * 2
 export const TABLE_CELL_WIDTH = 72;
 
 export type SortDirection = 'asc' | 'desc';
-
-export function formatTableMoney(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${formatInteger(Math.abs(value))}`;
-}
-
-export function formatTablePercent(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
-}
-
-export function formatTableDate(value: string): string {
-  if (/^\d{8}$/.test(value)) {
-    return `${value.slice(0, 4)}/${value.slice(4, 6)}/${value.slice(6)}`;
-  }
-  return value;
-}
-
-export function formatQuotePrice(value?: number): string {
-  if (value === undefined) return '—';
-  const absolute = Math.abs(value);
-  if (absolute >= 1000) return formatInteger(value);
-  if (absolute >= 100) return value.toFixed(1);
-  if (absolute >= 10) return value.toFixed(2);
-  return value.toFixed(3);
-}
 
 /** Taiwan market convention: gains red, losses green. */
 export function tablePnlColor(value: number, colors: AppColors): string {

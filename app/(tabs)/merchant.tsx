@@ -28,6 +28,11 @@ import SegmentedControl from '../../components/ui/SegmentedControl';
 import { TransformedRecord } from '../../types';
 
 type TabKey = 'merchant' | 'product';
+
+const TAB_OPTIONS: { value: TabKey; label: string }[] = [
+    { value: 'merchant', label: '商家' },
+    { value: 'product', label: '品項' },
+];
 const merchantKeyExtractor = (item: MerchantAggregate) => item.name;
 const productKeyExtractor = (item: ProductAggregate) => item.name;
 
@@ -191,10 +196,7 @@ export default function MerchantScreen() {
         <View style={styles.listHeaderWrapper}>
             <View style={styles.segmentWrap}>
                 <SegmentedControl
-                    options={[
-                        { value: 'merchant', label: '商家' },
-                        { value: 'product', label: '品項' },
-                    ]}
+                    options={TAB_OPTIONS}
                     value={tab}
                     onChange={setTab}
                     fullWidth

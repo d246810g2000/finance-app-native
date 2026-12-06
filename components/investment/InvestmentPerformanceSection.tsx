@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
-import { formatDecimal, formatInteger } from '../../utils/format';
+import { formatDate, formatMoney, formatPercent, pnlColor } from '../../utils/investmentFormat';
+import { formatDecimal } from '../../utils/format';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../context/ThemeContext';
@@ -14,27 +15,6 @@ import {
 } from '../../viewModels/investmentPerformanceViewModel';
 
 const TOP_ROW_COUNT = 4;
-
-function formatDate(value: string): string {
-  if (/^\d{8}$/.test(value)) {
-    return `${value.slice(0, 4)}/${value.slice(4, 6)}/${value.slice(6)}`;
-  }
-  return value;
-}
-
-function formatMoney(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${formatInteger(Math.abs(value))}`;
-}
-
-function formatPercent(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
-}
-
-function pnlColor(value: number, colors: AppColors): string {
-  return value >= 0 ? colors.red : colors.green;
-}
 
 const PerformanceRow = React.memo(function PerformanceRow({
   row,

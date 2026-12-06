@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { formatDecimal, formatInteger } from '../../utils/format';
+import { formatMoney, formatPercent, formatQuotePrice, pnlColor } from '../../utils/investmentFormat';
+import { formatDecimal } from '../../utils/format';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { PieChart } from 'react-native-gifted-charts';
@@ -12,25 +13,18 @@ import {
   InvestmentPnlViewModel,
 } from '../../viewModels/investmentPnlViewModel';
 
+import {
+  TABLE_CELL_WIDTH,
+  TABLE_HEADER_HEIGHT,
+  TABLE_ROW_HEIGHT,
+  FROZEN_COLUMN_PADDING,
+  FROZEN_COLUMN_WIDTH,
+  FROZEN_TEXT_WIDTH,
+  type SortDirection,
+} from './investmentTablePrimitives';
+
 const TOP_ROW_COUNT = 5;
-const TABLE_HEADER_HEIGHT = 48;
-const TABLE_ROW_HEIGHT = 64;
-const FROZEN_COLUMN_WIDTH = 84;
-const FROZEN_COLUMN_PADDING = 6;
-const FROZEN_TEXT_WIDTH = FROZEN_COLUMN_WIDTH - FROZEN_COLUMN_PADDING * 2;
-const TABLE_CELL_WIDTH = 72;
 type SortKey = 'symbol' | 'dayChange' | 'latestPrice' | 'unrealizedPnl' | 'shares' | 'averageCost' | 'marketValue' | 'return5d' | 'return20d' | 'returnYtd' | 'dividendIncome';
-type SortDirection = 'asc' | 'desc';
-
-function formatMoney(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : value < 0 ? '-' : '';
-  return `${sign}$${formatInteger(Math.abs(value))}`;
-}
-
-function formatPercent(value: number, signed = false): string {
-  const sign = signed && value > 0 ? '+' : '';
-  return `${sign}${value.toFixed(2)}%`;
-}
 
 function sortValue(row: InvestmentPnlRow, key: SortKey): number | string {
   if (key === 'symbol') {
@@ -45,20 +39,6 @@ function sortValue(row: InvestmentPnlRow, key: SortKey): number | string {
   if (key === 'averageCost') return row.averageCost;
   if (key === 'marketValue') return row.marketValue ?? Number.NEGATIVE_INFINITY;
   return row[key] ?? Number.NEGATIVE_INFINITY;
-}
-
-function formatQuotePrice(value?: number): string {
-  if (value === undefined) return '—';
-  const absolute = Math.abs(value);
-  if (absolute >= 1000) return formatInteger(value);
-  if (absolute >= 100) return value.toFixed(1);
-  if (absolute >= 10) return value.toFixed(2);
-  return value.toFixed(3);
-}
-
-/** Taiwan market convention: gains red, losses green. */
-function pnlColor(value: number, colors: AppColors): string {
-  return value >= 0 ? colors.red : colors.green;
 }
 
 function splitColor(id: InvestmentPnlSplit['id'], colors: AppColors): string {
@@ -225,10 +205,23 @@ export default function InvestmentPnlSection({
   const todayBase = summary.marketValue - todayPnl;
   const todayPnlPercent = todayBase > 0 ? (todayPnl / todayBase) * 100 : 0;
   const [expandedSummary, setExpandedSummary] = useState<'pnl' | 'value' | null>(null);
-  const allocationRows = rows
-    .filter(row => row.marketValue !== undefined && row.marketValue > 0)
-    .sort((left, right) => (right.marketValue || 0) - (left.marketValue || 0));
-  const allocationColors = [colors.blue, colors.yellow, colors.red, colors.green, colors.primary];
+  const allocationRows = useMemo(
+    () => rows
+      .filter(row => row.marketValue !== undefined && row.marketValue > 0)
+      .sort((left, right) => (right.marketValue || 0) - (left.marketValue || 0)),
+    [rows],
+  );
+  const allocationColors = useMemo(
+    () => [colors.blue, colors.yellow, colors.red, colors.green, colors.primary],
+    [colors],
+  );
+  const allocationChartData = useMemo(
+    () => allocationRows.map((row, index) => ({
+      value: Math.max(Math.round(row.marketValue || 0), 1),
+      color: allocationColors[index % allocationColors.length],
+    })),
+    [allocationRows, allocationColors],
+  );
   const [sortKey, setSortKey] = useState<SortKey | null>(null);
   const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
   const sortedRows = useMemo(() => {
@@ -360,10 +353,7 @@ export default function InvestmentPnlSection({
               <View style={styles.allocationExpanded}>
                 <View style={styles.allocationChart}>
                   <PieChart
-                    data={allocationRows.map((row, index) => ({
-                      value: Math.max(Math.round(row.marketValue || 0), 1),
-                      color: allocationColors[index % allocationColors.length],
-                    }))}
+                    data={allocationChartData}
                     donut
                     radius={54}
                     innerRadius={34}

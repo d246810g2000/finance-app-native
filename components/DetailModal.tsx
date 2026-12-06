@@ -22,6 +22,11 @@ type SortKey = '日期' | '金額' | '主類別' | '商家';
 type SortDir = 'asc' | 'desc';
 type ViewMode = 'list' | 'stats';
 
+const VIEW_MODE_OPTIONS: { value: ViewMode; label: string }[] = [
+    { value: 'list', label: '列表' },
+    { value: 'stats', label: '統計' },
+];
+
 interface DetailModalProps {
     visible: boolean;
     title: string;
@@ -297,10 +302,7 @@ export default function DetailModal({ visible, title, records, onClose, subtitle
                     {/* View Mode Toggle */}
                     <View style={styles.modeRow}>
                         <SegmentedControl
-                            options={[
-                                { value: 'list', label: '列表' },
-                                { value: 'stats', label: '統計' },
-                            ]}
+                            options={VIEW_MODE_OPTIONS}
                             value={viewMode}
                             onChange={setViewMode}
                             accessibilityLabel="檢視模式"
