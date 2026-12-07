@@ -23,6 +23,9 @@ export type CashflowForecastAssumptions = {
   confirmedFixedMonthly: number;
   /** 用來算日常均的閉合月數 */
   sampleMonths: number;
+  /** 例如 2026-06～2026-11 */
+  sampleRangeLabel?: string;
+  scopeLabel?: string;
 };
 
 export type CashflowForecast = {
@@ -41,6 +44,8 @@ export type BuildCashflowForecastInput = {
   /** 已確認固定支出月化合計 */
   confirmedFixedMonthly: number;
   sampleMonths: number;
+  sampleRangeLabel?: string;
+  scopeLabel?: string;
 };
 
 function monthLabel(year: number, month: number): string {
@@ -86,6 +91,8 @@ export function buildCashflowForecast(input: BuildCashflowForecastInput): Cashfl
       avgMonthlyVariableExpense: variable,
       confirmedFixedMonthly: fixed,
       sampleMonths: Math.max(0, Math.round(input.sampleMonths)),
+      sampleRangeLabel: input.sampleRangeLabel,
+      scopeLabel: input.scopeLabel,
     },
     months: rows,
   };

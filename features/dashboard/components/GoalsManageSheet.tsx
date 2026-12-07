@@ -16,7 +16,7 @@ import ModalBackdrop from '../../../components/ui/ModalBackdrop';
 import BottomSheet from '../../../components/ui/BottomSheet';
 import SheetHeader from '../../../components/ui/SheetHeader';
 import { formatMoney } from '../../../utils/format';
-import { createGoalId } from '../../../services/goals/goalsService';
+import { createGoalId, isValidGoalDateYmd } from '../../../services/goals/goalsService';
 import {
   GOAL_KIND_LABEL,
   type FinancialGoal,
@@ -89,6 +89,10 @@ export default function GoalsManageSheet({
       return;
     }
     const ymd = draftDate.replace(/\D/g, '').slice(0, 8);
+    if (ymd && !isValidGoalDateYmd(ymd)) {
+      Alert.alert('目標日無效', '請輸入真實日期，例如 20261231');
+      return;
+    }
     const now = new Date().toISOString();
     onUpsert({
       id: editingId ?? createGoalId(),
@@ -216,7 +220,11 @@ export default function GoalsManageSheet({
                     {' / '}
                     {formatMoney(item.goal.targetAmount)}
                   </Text>
-                  {item.suggestedMonthly != null ? (
+                  {item.overdue ? (
+                    <Text style={[styles.cardHint, { color: colors.red }]}>
+                      已到期 · 尚餘 {formatMoney(item.remaining)}
+                    </Text>
+                  ) : item.suggestedMonthly != null ? (
                     <Text style={styles.cardHint}>
                       距目標日約 {item.monthsLeft} 個月 · 建議每月 {formatMoney(item.suggestedMonthly)}
                     </Text>

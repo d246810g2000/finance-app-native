@@ -50,7 +50,13 @@ export default function MetricDetailSheet({
             <Row label="公式" value={explanation.formula} styles={styles} multiline />
             <Row
               label="來源筆數"
-              value={explanation.sourceCount > 0 ? `${explanation.sourceCount} 筆` : '—'}
+              value={
+                explanation.sourceCount == null
+                  ? '未提供'
+                  : explanation.sourceCount === 0
+                    ? '0 筆'
+                    : `${explanation.sourceCount} 筆`
+              }
               styles={styles}
             />
 

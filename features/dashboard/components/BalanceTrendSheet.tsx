@@ -115,10 +115,16 @@ export default function BalanceTrendSheet({
                                     <Text style={{ ...typography.body, fontWeight: '800', color: colors.primary }}>未來六個月現金流（假設）</Text>
                                 </View>
                                 <Text style={[typography.bodySm, styles.projectionDesc, { color: colors.textSecondary }]}>
+                                    起點為目前{cashflowForecast.assumptions.scopeLabel ? `（${cashflowForecast.assumptions.scopeLabel}）` : ''}帳面淨資產
+                                    ${formatInteger(cashflowForecast.assumptions.startingBalance)}。
                                     假設每月收入 ${formatInteger(cashflowForecast.assumptions.avgMonthlyIncome)}
                                     、變動支出 ${formatInteger(cashflowForecast.assumptions.avgMonthlyVariableExpense)}
                                     、已確認固定 ${formatInteger(cashflowForecast.assumptions.confirmedFixedMonthly)}
-                                    （取近 {cashflowForecast.assumptions.sampleMonths || '—'} 期日常均；非投資報酬預測）
+                                    （近 {cashflowForecast.assumptions.sampleMonths || '—'} 個完整曆月
+                                    {cashflowForecast.assumptions.sampleRangeLabel
+                                        ? `：${cashflowForecast.assumptions.sampleRangeLabel}`
+                                        : ''}
+                                    ；與首頁日期區間無關；非投資報酬預測）
                                 </Text>
                                 {cashflowForecast.months.map((row) => (
                                     <View key={row.label} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 }}>

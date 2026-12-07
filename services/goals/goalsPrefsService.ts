@@ -1,4 +1,5 @@
 import { readStoredJson, writeStoredJson } from '../persistence/jsonFileStore';
+import { isValidGoalDateYmd } from './goalsService';
 import type { FinancialGoal, FinancialGoalKind, FinancialGoalsState } from './goalsTypes';
 
 const FILE_NAME = 'financial_goals.json';
@@ -22,15 +23,16 @@ function sanitizeGoal(raw: Partial<FinancialGoal> | null | undefined): Financial
   if (!id || !name || !KINDS.has(kind as FinancialGoalKind)) return null;
   if (!Number.isFinite(targetAmount) || targetAmount <= 0) return null;
   if (!Number.isFinite(currentAmount) || currentAmount < 0) return null;
-  const targetDateYmd = raw.targetDateYmd
+  const rawYmd = raw.targetDateYmd
     ? String(raw.targetDateYmd).replace(/\D/g, '').slice(0, 8)
     : null;
+  const targetDateYmd = rawYmd && isValidGoalDateYmd(rawYmd) ? rawYmd : null;
   return {
     id,
     kind: kind as FinancialGoalKind,
     name,
     targetAmount: Math.round(targetAmount),
-    targetDateYmd: targetDateYmd && targetDateYmd.length === 8 ? targetDateYmd : null,
+    targetDateYmd,
     currentAmount: Math.round(currentAmount),
     createdAt: typeof raw.createdAt === 'string' ? raw.createdAt : new Date().toISOString(),
     updatedAt: typeof raw.updatedAt === 'string' ? raw.updatedAt : new Date().toISOString(),

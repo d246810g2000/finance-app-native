@@ -39,6 +39,8 @@ import {
     buildCashflowForecast,
     deriveVariableExpenseAverage,
 } from '../../services/goals/cashflowForecast';
+import { averageClosedMonthIncomeExpense } from '../../services/goals/closedMonthAverages';
+import { computeNetWorthAsOf } from '../../services/ledger/netWorthService';
 import { detectRecurringCharges } from '../../services/health/financialHealthService';
 import {
     applyRecurringPrefs,
@@ -270,27 +272,55 @@ export default function DashboardScreen() {
     }, [durationInDays, past12PeriodsData]);
 
     const cashflowForecast = useMemo(() => {
-        if (!balanceModalVisible || past12PeriodsData.length === 0) return null;
-        const sample = past12PeriodsData;
-        const avgIncome = sample.reduce((sum, item) => sum + item.income, 0) / sample.length;
-        const avgExpense = sample.reduce((sum, item) => sum + item.expense, 0) / sample.length;
-        const managed = applyRecurringPrefs(detectRecurringCharges(records), recurringPrefs);
-        const fixed = summarizeRecurringManage(managed).monthlyConfirmed;
-        return buildCashflowForecast({
-            startingBalance: periodSummary.totalBalance,
-            asOf: new Date(),
+        if (!balanceModalVisible) return null;
+        const asOf = new Date();
+        const closed = averageClosedMonthIncomeExpense({
+            records,
+            recordIndex,
+            asOf,
             months: 6,
-            avgMonthlyIncome: avgIncome,
-            avgMonthlyVariableExpense: deriveVariableExpenseAverage(avgExpense, fixed),
+            accountFilter,
+        });
+        const ownershipScope =
+            accountViewType === 'personal'
+                ? { ownership: 'personal' as const }
+                : accountViewType === 'shared'
+                    ? { ownership: 'shared' as const }
+                    : undefined;
+        const managed = applyRecurringPrefs(
+            detectRecurringCharges(records, ownershipScope),
+            recurringPrefs,
+        );
+        const fixed = summarizeRecurringManage(managed).monthlyConfirmed;
+        const startingBalance = computeNetWorthAsOf(records, asOf, {
+            accountFilter,
+            excludedAccounts,
+            recordIndex,
+        }).netWorth;
+        const rangeLabel = closed.monthKeys.length
+            ? `${closed.monthKeys[closed.monthKeys.length - 1]}～${closed.monthKeys[0]}`
+            : undefined;
+        const scopeLabel =
+            accountViewType === 'personal' ? '個人' : accountViewType === 'shared' ? '共享' : '全部';
+        return buildCashflowForecast({
+            startingBalance,
+            asOf,
+            months: 6,
+            avgMonthlyIncome: closed.avgIncome,
+            avgMonthlyVariableExpense: deriveVariableExpenseAverage(closed.avgExpense, fixed),
             confirmedFixedMonthly: fixed,
-            sampleMonths: sample.length,
+            sampleMonths: closed.sampleMonths,
+            sampleRangeLabel: rangeLabel,
+            scopeLabel,
         });
     }, [
         balanceModalVisible,
-        past12PeriodsData,
         records,
+        recordIndex,
+        accountFilter,
+        accountViewType,
+        excludedAccounts,
         recurringPrefs,
-        periodSummary.totalBalance,
     ]);
 
     const accountTableData = useMemo(

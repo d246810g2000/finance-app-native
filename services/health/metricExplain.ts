@@ -30,7 +30,8 @@ export type MetricExplanation = {
   formula: string;
   exclusions: string[];
   notes: string[];
-  sourceCount: number;
+  /** null＝未提供；0＝確定零筆 */
+  sourceCount: number | null;
   /** 是否預期有「查看明細」 */
   hasDrilldown: boolean;
 };
@@ -112,7 +113,7 @@ export function buildMetricExplanation(
           '分數偏警示力，不是信用評等',
           '進行中月份會依已過天數推估生活支出再計分',
         ],
-        sourceCount: counts.scoreTotal ?? 0,
+        sourceCount: counts.scoreTotal ?? null,
         hasDrilldown: false,
       };
     }

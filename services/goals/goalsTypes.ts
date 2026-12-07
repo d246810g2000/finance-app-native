@@ -29,6 +29,8 @@ export type GoalProgress = {
   progressPct: number;
   monthsLeft: number | null;
   suggestedMonthly: number | null;
+  /** 目標日已過且尚未達標 */
+  overdue?: boolean;
 };
 
 export const GOAL_KIND_LABEL: Record<FinancialGoalKind, string> = {

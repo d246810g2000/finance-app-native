@@ -1,11 +1,21 @@
 import type { FinancialGoal, FinancialGoalsState, GoalProgress } from './goalsTypes';
 
+/** 驗證真實曆日（擋 20261399 等）。 */
+export function isValidGoalDateYmd(ymd: string | null | undefined): boolean {
+  if (!ymd || !/^\d{8}$/.test(ymd)) return false;
+  const y = Number(ymd.slice(0, 4));
+  const m = Number(ymd.slice(4, 6));
+  const d = Number(ymd.slice(6, 8));
+  if (y < 2000 || y > 2100 || m < 1 || m > 12 || d < 1 || d > 31) return false;
+  const dt = new Date(y, m - 1, d);
+  return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
 function monthsBetween(asOf: Date, targetYmd: string): number | null {
-  if (!/^\d{8}$/.test(targetYmd)) return null;
+  if (!isValidGoalDateYmd(targetYmd)) return null;
   const y = Number(targetYmd.slice(0, 4));
   const m = Number(targetYmd.slice(4, 6));
   const d = Number(targetYmd.slice(6, 8));
-  if (!y || !m || !d) return null;
   const target = new Date(y, m - 1, d);
   const ms = target.getTime() - asOf.getTime();
   if (ms <= 0) return 0;
@@ -17,10 +27,13 @@ export function computeGoalProgress(goal: FinancialGoal, asOf: Date = new Date()
   const progressPct = goal.targetAmount > 0
     ? Math.min(1, Math.max(0, goal.currentAmount / goal.targetAmount))
     : 0;
-  const monthsLeft = goal.targetDateYmd ? monthsBetween(asOf, goal.targetDateYmd) : null;
+  const monthsLeft = goal.targetDateYmd && isValidGoalDateYmd(goal.targetDateYmd)
+    ? monthsBetween(asOf, goal.targetDateYmd)
+    : null;
+  const overdue = monthsLeft === 0 && remaining > 0;
   const suggestedMonthly =
     monthsLeft !== null && monthsLeft > 0 ? Math.ceil(remaining / monthsLeft) : null;
-  return { goal, remaining, progressPct, monthsLeft, suggestedMonthly };
+  return { goal, remaining, progressPct, monthsLeft, suggestedMonthly, overdue };
 }
 
 export function listGoalProgress(

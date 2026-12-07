@@ -1,6 +1,7 @@
 import {
   computeGoalProgress,
   createGoalId,
+  isValidGoalDateYmd,
   listGoalProgress,
   removeGoal,
   upsertGoal,
@@ -39,6 +40,20 @@ describe('goalsService', () => {
     expect(progress.progressPct).toBeCloseTo(0.5);
     expect(progress.monthsLeft).toBeGreaterThanOrEqual(5);
     expect(progress.suggestedMonthly).toBeGreaterThan(0);
+  });
+
+  it('marks overdue goals and rejects invalid calendar dates', () => {
+    const asOf = new Date(2026, 6, 1);
+    const overdue = computeGoalProgress(
+      goal({ targetAmount: 10_000, currentAmount: 1_000, targetDateYmd: '20260101' }),
+      asOf,
+    );
+    expect(overdue.monthsLeft).toBe(0);
+    expect(overdue.overdue).toBe(true);
+
+    expect(isValidGoalDateYmd('20261399')).toBe(false);
+    expect(isValidGoalDateYmd('20260230')).toBe(false);
+    expect(isValidGoalDateYmd('20260228')).toBe(true);
   });
 
   it('upserts and removes goals', () => {
