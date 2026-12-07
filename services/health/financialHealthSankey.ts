@@ -5,13 +5,16 @@ import type { BudgetGlobalConfig, RawRecord } from '../../types';
 import { shiftMonth } from '../../utils/dateUtils';
 import { getIncomeExpenseRows } from './financialHealthScope';
 import {
+  aggregateDateWindow,
   aggregateMonth,
+  emptyMonthlyAggregate,
   HEALTH_DEFAULT_CONFIG,
   incomeSourceLabel,
+  resolveHealthMonthView,
 } from './financialHealthAggregate';
 import {
   expenseAbs,
-  inMonth,
+  inMonthOrWindow,
   isIncome,
   pctChange,
   recordDate,
@@ -28,9 +31,22 @@ import type {
   CashflowSankeySlice,
   CategoryShare,
   HealthScopeOptions,
+  MonthlyAggregate,
 } from './financialHealthTypes';
+import { alignedElapsedWindow, comparisonElapsedDays } from './monthProgress';
 
 // ─── Phase 2: Cashflow + structure ───
+
+function monthOrEmpty(
+  records: RawRecord[],
+  targetMonth: Date,
+  config: BudgetGlobalConfig,
+  scope?: HealthScopeOptions,
+): MonthlyAggregate {
+  const rows = getIncomeExpenseRows(records, scope);
+  return resolveHealthMonthView(rows, targetMonth, config, scope)?.aggregate
+    ?? emptyMonthlyAggregate();
+}
 
 export function computeCashflowMonth(
   records: RawRecord[],
@@ -38,8 +54,7 @@ export function computeCashflowMonth(
   config: BudgetGlobalConfig = HEALTH_DEFAULT_CONFIG,
   scope?: HealthScopeOptions
 ): CashflowMonth {
-  const rows = getIncomeExpenseRows(records, scope);
-  const m = aggregateMonth(rows, targetMonth, config, scope?.monthlyCache);
+  const m = monthOrEmpty(records, targetMonth, config, scope);
   return {
     monthKey: toMonthKey(targetMonth),
     income: m.income,
@@ -56,8 +71,7 @@ export function computeCashFlowSplitMonth(
   config: BudgetGlobalConfig = HEALTH_DEFAULT_CONFIG,
   scope?: HealthScopeOptions
 ): CashFlowSplitMonth {
-  const rows = getIncomeExpenseRows(records, scope);
-  const m = aggregateMonth(rows, targetMonth, config, scope?.monthlyCache);
+  const m = monthOrEmpty(records, targetMonth, config, scope);
   const split = m.cashFlowSplit;
   return {
     monthKey: toMonthKey(targetMonth),
@@ -104,7 +118,9 @@ export function computeCashflowSankey(
   scope?: HealthScopeOptions
 ): CashflowSankey {
   const rows = getIncomeExpenseRows(records, scope);
-  const m = aggregateMonth(rows, targetMonth, config, scope?.monthlyCache);
+  const view = resolveHealthMonthView(rows, targetMonth, config, scope);
+  const m = view?.aggregate ?? emptyMonthlyAggregate();
+  const dateWindow = view?.window ?? undefined;
   const income = m.income;
   const expense = m.expense;
   const investmentExpense = Math.min(m.cashFlowSplit.investmentExpense, expense);
@@ -124,7 +140,7 @@ export function computeCashflowSankey(
     for (const r of rows) {
       if (!isIncome(r)) continue;
       const d = recordDate(r);
-      if (isNaN(d.getTime()) || !inMonth(d, targetMonth)) continue;
+      if (!inMonthOrWindow(d, targetMonth, dateWindow)) continue;
       const label = sankeyIncomeSourceLabel(
         r['主類別'] || '其他',
         r['子類別'] || '',
@@ -317,7 +333,9 @@ export function computeCashflowYear(
   const out: CashflowMonth[] = [];
   for (let i = months - 1; i >= 0; i--) {
     const t = shiftMonth(endMonth, -i);
-    const m = aggregateMonth(rows, t, config, scope?.monthlyCache);
+    // 序列中的當月若未結束：用 MTD，避免預記未來日
+    const m = resolveHealthMonthView(rows, t, config, scope)?.aggregate
+      ?? aggregateMonth(rows, t, config, scope?.monthlyCache);
     out.push({
       monthKey: toMonthKey(t),
       income: m.income,
@@ -335,8 +353,19 @@ export function computeExpenseStructure(
   scope?: HealthScopeOptions
 ): CategoryShare[] {
   const rows = getIncomeExpenseRows(records, scope);
-  const curr = aggregateMonth(rows, targetMonth, HEALTH_DEFAULT_CONFIG, scope?.monthlyCache);
-  const prev = aggregateMonth(rows, shiftMonth(targetMonth, -1), HEALTH_DEFAULT_CONFIG, scope?.monthlyCache);
+  const view = resolveHealthMonthView(rows, targetMonth, HEALTH_DEFAULT_CONFIG, scope);
+  const curr = view?.aggregate ?? emptyMonthlyAggregate();
+  const prevMonth = shiftMonth(targetMonth, -1);
+  let prev: MonthlyAggregate;
+  if (view?.progress.state === 'open') {
+    const aligned = alignedElapsedWindow(
+      prevMonth,
+      comparisonElapsedDays(view.progress, prevMonth),
+    );
+    prev = aggregateDateWindow(rows, aligned.start, aligned.end, HEALTH_DEFAULT_CONFIG);
+  } else {
+    prev = aggregateMonth(rows, prevMonth, HEALTH_DEFAULT_CONFIG, scope?.monthlyCache);
+  }
   const total = curr.expense || 1;
 
   return Object.entries(curr.categoryTotals)

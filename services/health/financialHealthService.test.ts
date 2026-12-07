@@ -194,10 +194,12 @@ describe('financialHealthService', () => {
     expect(september.breakdown.stability).toBe(HEALTH_SCORE_WEIGHTS.stability);
   });
 
-  it('open month paces variable spending and leaves fixed charges as booked', () => {
+  it('open month paces variable spending for stability but livingSurplus stays MTD', () => {
     const october = new Date(2026, 9, 1);
     const asOf = new Date(2026, 9, 6);
     const paced = computeHealthScore([
+      income('2026/09/01', '80000'),
+      expense('2026/09/05', '餐飲', '20000'),
       income('2026/10/01', '80000'),
       expense('2026/10/02', '餐飲', '40000'),
     ], october, config, [], { asOf });
@@ -206,15 +208,18 @@ describe('financialHealthService', () => {
       expense('2026/10/02', '餐飲', '40000'),
     ], october, config, [], { asOf: new Date(2026, 10, 1) });
     expect(paced.kpi.expense).toBe(40000);
-    expect(paced.breakdown.livingSurplus).toBe(0);
-    expect(closed.breakdown.livingSurplus).toBe(25);
+    // 生活結餘用 MTD 實際（80000-40000 → 50%）→ 滿分；推估整月只進穩定度
+    expect(paced.breakdown.livingSurplus).toBe(HEALTH_SCORE_WEIGHTS.livingSurplus);
+    expect(closed.breakdown.livingSurplus).toBe(HEALTH_SCORE_WEIGHTS.livingSurplus);
+    // 推估 ≈ 40000*(31/6) vs 上月完整 20000 → 極不穩
+    expect(paced.breakdown.stability).toBe(4);
 
     const fixedStays = computeHealthScore([
       income('2026/10/01', '80000'),
       expense('2026/10/01', '居家', '20000', { '專案': '住家支出' }),
       expense('2026/10/02', '餐飲', '2000'),
     ], october, config, [], { asOf });
-    expect(fixedStays.breakdown.livingSurplus).toBe(25);
+    expect(fixedStays.breakdown.livingSurplus).toBe(HEALTH_SCORE_WEIGHTS.livingSurplus);
   });
 
   it('open month keeps last month housing when this month has not posted yet', () => {

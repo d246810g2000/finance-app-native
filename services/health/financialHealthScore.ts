@@ -14,8 +14,10 @@ import {
 import {
   aggregateDateWindow,
   aggregateMonth,
+  emptyMonthlyAggregate,
   HEALTH_DEFAULT_CONFIG,
   isFixedExpense,
+  resolveHealthMonthView,
 } from './financialHealthAggregate';
 import {
   expenseAbs,
@@ -41,7 +43,6 @@ import { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
 import {
   alignedElapsedWindow,
   monthAnalysisWindow,
-  monthProgress,
   type MonthProgress,
 } from './monthProgress';
 
@@ -242,6 +243,30 @@ export function budgetRecordsForHealthScore(
   return window ? filterRawRecordsByDateWindow(scoped, window) : scoped;
 }
 
+function emptyHealthScoreResult(targetMonth: Date): HealthScoreResult {
+  return {
+    score: null,
+    insufficientData: true,
+    breakdown: {
+      livingSurplus: 0,
+      stability: 0,
+      spendControl: 0,
+      housingBurden: 0,
+      investmentHabit: 0,
+    },
+    kpi: {
+      income: 0,
+      expense: 0,
+      net: 0,
+      savingsRate: null,
+      netVsPrevMonth: 0,
+      topExpenseCategory: null,
+      topExpenseAmount: 0,
+    },
+    monthKey: toMonthKey(targetMonth),
+  };
+}
+
 export function computeHealthScore(
   records: RawRecord[],
   targetMonth: Date,
@@ -251,13 +276,16 @@ export function computeHealthScore(
 ): HealthScoreResult {
   const asOf = scope?.asOf ?? new Date();
   const analysis = monthAnalysisWindow(targetMonth, asOf);
+  // 未來月：不產正常分數（即使有預記交易）
+  if (!analysis) return emptyHealthScoreResult(targetMonth);
+
   const openWindow: DateWindow | undefined =
-    analysis?.progress.state === 'open'
+    analysis.progress.state === 'open'
       ? { start: analysis.start, end: analysis.end }
       : undefined;
 
   const rows = getIncomeExpenseRows(records, scope);
-  const progress = monthProgress(targetMonth, asOf);
+  const progress = analysis.progress;
   /** KPI／實際比較：開月用分析窗；關閉月可用整月 cache。 */
   const kpiCurr = openWindow
     ? aggregateDateWindow(rows, openWindow.start, openWindow.end, config)
@@ -273,8 +301,9 @@ export function computeHealthScore(
   const top = topCategory(kpiCurr.categoryTotals);
   const rate = savingsRate(kpiCurr.income, kpiCurr.expense);
   const net = kpiCurr.income - kpiCurr.expense;
-  const ratioLivingIncome = kpiCurr.cashFlowSplit.livingIncome;
-  /** 分數預估：開月仍外推變動支出，但只吃分析窗內已發生交易。 */
+  const livingIncomeMtd = kpiCurr.cashFlowSplit.livingIncome;
+  const livingNetMtd = kpiCurr.cashFlowSplit.livingNet;
+  /** 穩定度／控管：開月外推整月生活支出，對比上月完整月。 */
   const livingForScore = referenceLivingExpense(
     rows, targetMonth, config, progress, openWindow,
   );
@@ -284,11 +313,10 @@ export function computeHealthScore(
       aggregateMonth(rows, shiftMonth(targetMonth, -i), config, scope?.monthlyCache).cashFlowSplit.livingExpense,
     );
   }
-  const prevLivingForStability = prevCompareWindow
-    ? aggregateDateWindow(
-      rows, prevCompareWindow.start, prevCompareWindow.end, config,
-    ).cashFlowSplit.livingExpense
-    : (baselineLiving[baselineLiving.length - 1] ?? 0);
+  // 推估整月 vs 上月完整月（禁止拿上月 MTD 對推估整月）
+  const prevLivingForStability =
+    baselineLiving[baselineLiving.length - 1]
+    ?? aggregateMonth(rows, prevMonth, config, scope?.monthlyCache).cashFlowSplit.livingExpense;
 
   const accountRows = getAccountScopedRows(records, scope);
   let housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config, openWindow);
@@ -303,17 +331,18 @@ export function computeHealthScore(
     : [];
 
   const breakdown: HealthScoreBreakdown = {
-    livingSurplus: scoreLivingSurplus(ratioLivingIncome, ratioLivingIncome - livingForScore),
+    // 生活結餘：MTD 實際生活收支，不混推估整月支出
+    livingSurplus: scoreLivingSurplus(livingIncomeMtd, livingNetMtd),
     stability: scoreStability(livingForScore, prevLivingForStability),
     spendControl: budgets.length
       ? scoreBudgetDiscipline(
         calculateBudgetStatus(budgetRecords, budgets, targetMonth, config).dailyStatuses,
       )
       : scoreSpendControl(livingForScore, baselineLiving),
-    housingBurden: scoreHousingBurden(housingBurden, ratioLivingIncome),
+    housingBurden: scoreHousingBurden(housingBurden, livingIncomeMtd),
     investmentHabit: scoreInvestmentHabit(
       investmentContribution(rows, targetMonth, openWindow),
-      ratioLivingIncome,
+      livingIncomeMtd,
     ),
   };
 
@@ -355,7 +384,9 @@ export function computeSavingsAnalysis(
   const list: SavingsMonth[] = [];
   for (let i = months - 1; i >= 0; i--) {
     const t = shiftMonth(endMonth, -i);
-    const m = aggregateMonth(rows, t, DEFAULT_CONFIG, scope?.monthlyCache);
+    // 序列中的當月若未結束／未來：用 resolve（開月 MTD；未來月空）
+    const m = resolveHealthMonthView(rows, t, DEFAULT_CONFIG, scope)?.aggregate
+      ?? emptyMonthlyAggregate();
     list.push({
       monthKey: toMonthKey(t),
       income: m.income,
@@ -396,7 +427,8 @@ export function computeCategoryTrend(
   const out: CategoryTrendPoint[] = [];
   for (let i = months - 1; i >= 0; i--) {
     const t = shiftMonth(endMonth, -i);
-    const m = aggregateMonth(rows, t, DEFAULT_CONFIG, scope?.monthlyCache);
+    const m = resolveHealthMonthView(rows, t, DEFAULT_CONFIG, scope)?.aggregate
+      ?? emptyMonthlyAggregate();
     out.push({
       monthKey: toMonthKey(t),
       amount: roundMoney(m.categoryTotals[category] || 0),
@@ -415,7 +447,8 @@ export function computeTopCategoryByMonth(
   const out: { monthKey: string; category: string | null; amount: number }[] = [];
   for (let i = months - 1; i >= 0; i--) {
     const t = shiftMonth(endMonth, -i);
-    const m = aggregateMonth(rows, t, DEFAULT_CONFIG, scope?.monthlyCache);
+    const m = resolveHealthMonthView(rows, t, DEFAULT_CONFIG, scope)?.aggregate
+      ?? emptyMonthlyAggregate();
     const top = topCategory(m.categoryTotals);
     out.push({ monthKey: toMonthKey(t), category: top.name, amount: top.amount });
   }
@@ -426,7 +459,8 @@ export function listMainCategories(records: RawRecord[], endMonth: Date, months 
   const rows = getIncomeExpenseRows(records, scope);
   const totals: Record<string, number> = {};
   for (let i = months - 1; i >= 0; i--) {
-    const m = aggregateMonth(rows, shiftMonth(endMonth, -i), DEFAULT_CONFIG, scope?.monthlyCache);
+    const m = resolveHealthMonthView(rows, shiftMonth(endMonth, -i), DEFAULT_CONFIG, scope)?.aggregate
+      ?? emptyMonthlyAggregate();
     for (const [k, v] of Object.entries(m.categoryTotals)) {
       totals[k] = (totals[k] || 0) + v;
     }

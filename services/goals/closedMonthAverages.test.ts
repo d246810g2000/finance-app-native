@@ -60,4 +60,22 @@ describe('closedMonthAverages', () => {
     expect(result.avgIncome).toBe(60000);
     expect(result.avgExpense).toBe(20000);
   });
+
+  it('does not treat empty months as zero income in the average', () => {
+    const records = [
+      income('2026/11/01', '90000'),
+      expense('2026/11/10', '30000'),
+      income('2026/10/01', '90000'),
+      expense('2026/10/10', '30000'),
+      // 9～6 月無資料；若誤用固定 6 作分母會把平均壓成 30000
+    ];
+    const result = averageClosedMonthIncomeExpense({
+      records,
+      asOf: new Date(2026, 11, 7),
+      months: 6,
+    });
+    expect(result.sampleMonths).toBe(2);
+    expect(result.avgIncome).toBe(90000);
+    expect(result.avgExpense).toBe(30000);
+  });
 });

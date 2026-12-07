@@ -3,6 +3,7 @@ import {
   aggregateMonth,
   buildMonthlyAggregateCache,
   HEALTH_DEFAULT_CONFIG,
+  resolveHealthMonthView,
 } from './financialHealthAggregate';
 import { getIncomeExpenseRows } from './financialHealthScope';
 import type { RawRecord } from '../../types';
@@ -55,5 +56,29 @@ describe('aggregateDateWindow', () => {
     const mtd = aggregateDateWindow(rows, start, end, config);
     expect(mtd.expense).toBe(3000);
     expect(mtd.expense).not.toBe(full.expense);
+  });
+});
+
+describe('resolveHealthMonthView', () => {
+  const config = HEALTH_DEFAULT_CONFIG;
+  const rows = getIncomeExpenseRows([
+    expense('2026/12/01', '1000', 'a'),
+    expense('2026/12/20', '5000', 'c'),
+    expense('2027/01/05', '2000', 'd'),
+  ]);
+
+  it('returns null for future months', () => {
+    const view = resolveHealthMonthView(rows, new Date(2027, 0, 1), config, {
+      asOf: new Date(2026, 11, 8),
+    });
+    expect(view).toBeNull();
+  });
+
+  it('uses MTD window for open months', () => {
+    const view = resolveHealthMonthView(rows, new Date(2026, 11, 1), config, {
+      asOf: new Date(2026, 11, 8),
+    });
+    expect(view?.progress.state).toBe('open');
+    expect(view?.aggregate.expense).toBe(1000);
   });
 });

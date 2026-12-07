@@ -3,12 +3,12 @@
  */
 import { RawRecord } from '../../types';
 import { formatYmdDate } from '../../utils/dateUtils';
+import { HEALTH_DEFAULT_CONFIG, resolveHealthMonthView } from './financialHealthAggregate';
 import { getIncomeExpenseRows } from './financialHealthScope';
 import {
   expenseAbs,
-  inMonth,
+  inMonthOrWindow,
   isExpense,
-  monthEnd,
   recordDate,
   roundMoney,
 } from './financialHealthHelpers';
@@ -32,6 +32,8 @@ export function computeBehaviorStats(
   scope?: HealthScopeOptions
 ): BehaviorStats {
   const rows = getIncomeExpenseRows(records, scope).filter(isExpense);
+  const view = resolveHealthMonthView(rows, targetMonth, HEALTH_DEFAULT_CONFIG, scope);
+  const dateWindow = view?.window ?? undefined;
   const byWeekday = WEEKDAY_LABELS.map((label) => ({ label: `星期${label}`, amount: 0 }));
   const byMonthThird = [
     { label: '1–10 日', amount: 0 },
@@ -50,9 +52,24 @@ export function computeBehaviorStats(
   let txnCount = 0;
   let expenseSum = 0;
 
+  // 未來月：空行為統計
+  if (!view) {
+    return {
+      byWeekday: byWeekday.map((x) => ({ ...x, amount: 0 })),
+      byMonthThird: byMonthThird.map((x) => ({ ...x, amount: 0 })),
+      byHourBucket: null,
+      hasReliableTime: false,
+      largestTxn: null,
+      maxSpendDay: null,
+      avgDaily: 0,
+      avgTxn: 0,
+      txnCount: 0,
+    };
+  }
+
   for (const r of rows) {
     const d = recordDate(r);
-    if (isNaN(d.getTime()) || !inMonth(d, targetMonth)) continue;
+    if (!inMonthOrWindow(d, targetMonth, dateWindow)) continue;
     const amt = expenseAbs(r);
     txnCount += 1;
     expenseSum += amt;
@@ -92,13 +109,8 @@ export function computeBehaviorStats(
   const nonZeroBuckets = hourBuckets.filter((b) => b.amount > 0).length;
   const hasReliableTime = timedCount >= 5 && nonZeroBuckets >= 2;
 
-  const daysInMonth = monthEnd(targetMonth).getDate();
-  // for current month use days elapsed
-  const now = new Date();
-  const daysElapsed =
-    now.getFullYear() === targetMonth.getFullYear() && now.getMonth() === targetMonth.getMonth()
-      ? Math.max(1, now.getDate())
-      : daysInMonth;
+  // 開月用 asOf 經過天數；關閉月用整月天數（與 progress 一致）
+  const daysElapsed = Math.max(1, view.progress.elapsed);
 
   return {
     byWeekday: byWeekday.map((x) => ({ ...x, amount: roundMoney(x.amount) })),
@@ -114,4 +126,3 @@ export function computeBehaviorStats(
     txnCount,
   };
 }
-

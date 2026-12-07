@@ -23,7 +23,11 @@ function recordContentKey(record: RawRecord): string {
   const project = String(record['專案'] || '').trim();
   const pay = String(record['付款(轉出)'] || '').trim();
   const recv = String(record['收款(轉入)'] || '').trim();
-  return [id, date, amount, currency, category, sub, project, pay, recv].join('\u001f');
+  // 複核規則會看時間／商家／備註（缺時間、商家空白、備註抽商家）
+  const time = String(record['時間'] || '').trim();
+  const merchant = String(record['商家(公司)'] || '').trim();
+  const note = String(record['備註'] || '').trim();
+  return [id, date, amount, currency, category, sub, project, pay, recv, time, merchant, note].join('\u001f');
 }
 
 /**

@@ -88,19 +88,22 @@ export function averageClosedMonthIncomeExpense(
   const monthKeys: string[] = [];
   let incomeSum = 0;
   let expenseSum = 0;
-
-  for (let i = 0; i < want; i += 1) {
+  // 往回掃最多 24 個月，只平均「有收支活動」的關閉月，避免無資料月當 0
+  const lookback = Math.max(want * 4, 24);
+  for (let i = 0; i < lookback && monthKeys.length < want; i += 1) {
     const month = shiftMonth(lastClosed, -i);
     const { income, expense } = sumMonthCash(recordIndex, month, scope);
+    if (income === 0 && expense === 0) continue;
     incomeSum += income;
     expenseSum += expense;
     monthKeys.push(monthKey(month));
   }
 
+  const sampleMonths = monthKeys.length;
   return {
-    avgIncome: Math.round(incomeSum / want),
-    avgExpense: Math.round(expenseSum / want),
-    sampleMonths: want,
+    avgIncome: sampleMonths ? Math.round(incomeSum / sampleMonths) : 0,
+    avgExpense: sampleMonths ? Math.round(expenseSum / sampleMonths) : 0,
+    sampleMonths,
     monthKeys,
   };
 }

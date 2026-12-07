@@ -7,7 +7,7 @@ import {
   accumulateCashFlowSplit,
   emptyCashFlowSplit,
 } from './cashFlowClassification';
-import type { MonthlyAggregate } from './financialHealthTypes';
+import type { HealthScopeOptions, MonthlyAggregate } from './financialHealthTypes';
 import {
   expenseAbs,
   inMonth,
@@ -16,7 +16,9 @@ import {
   recordDate,
   roundMoney,
   toMonthKey,
+  type DateWindow,
 } from './financialHealthHelpers';
+import { monthAnalysisWindow, type MonthProgress } from './monthProgress';
 
 export const HEALTH_DEFAULT_CONFIG: BudgetGlobalConfig = {
   includedProjects: [],
@@ -122,6 +124,43 @@ function accumulateAggregateRow(
     if (isFixedExpense(row, config)) partial.fixedExpense += amt;
     else partial.variableExpense += amt;
   }
+}
+
+export type HealthMonthView = {
+  aggregate: MonthlyAggregate;
+  progress: MonthProgress;
+  /** 開月分析窗；關閉月為 null */
+  window: DateWindow | null;
+  asOf: Date;
+};
+
+/**
+ * 健檢畫面本月聚合：未來月 null；開月 MTD；關閉月整月（可用 cache）。
+ */
+export function resolveHealthMonthView(
+  rows: TransformedRecord[],
+  targetMonth: Date,
+  config: BudgetGlobalConfig = DEFAULT_CONFIG,
+  scope?: HealthScopeOptions,
+): HealthMonthView | null {
+  const asOf = scope?.asOf ?? new Date();
+  const analysis = monthAnalysisWindow(targetMonth, asOf);
+  if (!analysis) return null;
+  if (analysis.progress.state === 'open') {
+    const window: DateWindow = { start: analysis.start, end: analysis.end };
+    return {
+      aggregate: aggregateDateWindow(rows, window.start, window.end, config),
+      progress: analysis.progress,
+      window,
+      asOf,
+    };
+  }
+  return {
+    aggregate: aggregateMonth(rows, targetMonth, config, scope?.monthlyCache),
+    progress: analysis.progress,
+    window: null,
+    asOf,
+  };
 }
 
 /**
