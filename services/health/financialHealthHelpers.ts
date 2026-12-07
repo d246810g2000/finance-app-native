@@ -28,6 +28,28 @@ export function inMonth(d: Date, target: Date): boolean {
   return d.getFullYear() === target.getFullYear() && d.getMonth() === target.getMonth();
 }
 
+export type DateWindow = { start: Date; end: Date };
+
+/** 含端點的閉合日期窗；無效日期視為不在窗內。 */
+export function inDateWindow(d: Date, window: DateWindow): boolean {
+  if (isNaN(d.getTime())) return false;
+  const t = d.getTime();
+  return t >= window.start.getTime() && t <= window.end.getTime();
+}
+
+/** 若有 window 用窗；否則退回整月 inMonth。 */
+export function inMonthOrWindow(d: Date, target: Date, window?: DateWindow): boolean {
+  if (window) return inDateWindow(d, window);
+  return !isNaN(d.getTime()) && inMonth(d, target);
+}
+
+export function filterRawRecordsByDateWindow(
+  records: RawRecord[],
+  window: DateWindow,
+): RawRecord[] {
+  return records.filter((record) => inDateWindow(recordDate(record), window));
+}
+
 export function pctChange(curr: number, prev: number): number | null {
   if (prev === 0) return curr === 0 ? 0 : null;
   return ((curr - prev) / Math.abs(prev)) * 100;

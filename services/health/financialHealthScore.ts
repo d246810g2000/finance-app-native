@@ -7,20 +7,27 @@ import {
   classifyCashFlowBucket,
   isInvestmentFeeExpense,
 } from './cashFlowClassification';
-import { getIncomeExpenseRows } from './financialHealthScope';
 import {
+  filterRawRecordsByHealthOwnership,
+  getIncomeExpenseRows,
+} from './financialHealthScope';
+import {
+  aggregateDateWindow,
   aggregateMonth,
   HEALTH_DEFAULT_CONFIG,
   isFixedExpense,
 } from './financialHealthAggregate';
 import {
   expenseAbs,
+  filterRawRecordsByDateWindow,
   inMonth,
+  inMonthOrWindow,
   isExpense,
   isIncome,
   recordDate,
   roundMoney,
   toMonthKey,
+  type DateWindow,
 } from './financialHealthHelpers';
 import { shiftMonth } from '../../utils/dateUtils';
 import type {
@@ -32,7 +39,7 @@ import type {
   SavingsMonth,
 } from './financialHealthTypes';
 import { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
-import { monthProgress, type MonthProgress } from './monthProgress';
+import { monthAnalysisWindow, monthProgress, type MonthProgress } from './monthProgress';
 
 const DEFAULT_CONFIG = HEALTH_DEFAULT_CONFIG;
 
@@ -105,12 +112,16 @@ function referenceLivingExpense(
   return roundMoney(fixed + variable * scale);
 }
 
-/** 投資收入＋實質投入。手續費、轉帳費不算。 */
-export function investmentContribution(rows: TransformedRecord[], target: Date): number {
+/** 投資收入＋實質投入。手續費、轉帳費不算。開月請傳分析窗，避免整月未來日。 */
+export function investmentContribution(
+  rows: TransformedRecord[],
+  target: Date,
+  window?: DateWindow,
+): number {
   let total = 0;
   for (const row of rows) {
     const date = recordDate(row);
-    if (isNaN(date.getTime()) || !inMonth(date, target)) continue;
+    if (!inMonthOrWindow(date, target, window)) continue;
     const main = row['主類別'] || '';
     const sub = row['子類別'] || '';
     if (classifyCashFlowBucket(row['記錄類型'], main, sub) !== 'investment') continue;
@@ -197,16 +208,30 @@ export function sumHousingBurdenInMonth(
   rows: TransformedRecord[],
   targetMonth: Date,
   config: BudgetGlobalConfig,
+  window?: DateWindow,
 ): number {
   let total = 0;
   for (const r of rows) {
     if (!isExpense(r)) continue;
     const d = recordDate(r);
-    if (isNaN(d.getTime()) || !inMonth(d, targetMonth)) continue;
+    if (!inMonthOrWindow(d, targetMonth, window)) continue;
     if (!isHousingBurdenExpense(r, config)) continue;
     total += expenseAbs(r);
   }
   return roundMoney(total);
+}
+
+/**
+ * 健檢用預算 spent：ownership 過濾後，開月再裁到分析窗。
+ * 限額不縮放；不傳 RecordIndex，避免全戶 index 回灌。
+ */
+export function budgetRecordsForHealthScore(
+  records: RawRecord[],
+  scope: HealthScopeOptions | undefined,
+  window?: DateWindow,
+): RawRecord[] {
+  const scoped = filterRawRecordsByHealthOwnership(records, scope);
+  return window ? filterRawRecordsByDateWindow(scoped, window) : scoped;
 }
 
 export function computeHealthScore(
@@ -216,6 +241,13 @@ export function computeHealthScore(
   budgets: BudgetRule[] = [],
   scope?: HealthScopeOptions
 ): HealthScoreResult {
+  const asOf = scope?.asOf ?? new Date();
+  const analysis = monthAnalysisWindow(targetMonth, asOf);
+  const openWindow: DateWindow | undefined =
+    analysis?.progress.state === 'open'
+      ? { start: analysis.start, end: analysis.end }
+      : undefined;
+
   const rows = getIncomeExpenseRows(records, scope);
   const curr = aggregateMonth(rows, targetMonth, config, scope?.monthlyCache);
   const prev = aggregateMonth(rows, shiftMonth(targetMonth, -1), config, scope?.monthlyCache);
@@ -223,7 +255,11 @@ export function computeHealthScore(
   const rate = savingsRate(curr.income, curr.expense);
   const net = curr.income - curr.expense;
   const split = curr.cashFlowSplit;
-  const progress = monthProgress(targetMonth, scope?.asOf ?? new Date());
+  /** 與住房／投資並比時，開月改用分析窗生活收入，避免整月收入對 MTD 負擔。 */
+  const ratioLivingIncome = openWindow
+    ? aggregateDateWindow(rows, openWindow.start, openWindow.end, config).cashFlowSplit.livingIncome
+    : split.livingIncome;
+  const progress = monthProgress(targetMonth, asOf);
   const livingForScore = referenceLivingExpense(rows, targetMonth, config, progress);
   const baselineLiving: number[] = [];
   for (let i = SCORE_BASELINE_MONTHS; i >= 1; i--) {
@@ -233,20 +269,30 @@ export function computeHealthScore(
   }
 
   const accountRows = getAccountScopedRows(records, scope);
-  let housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config);
+  let housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config, openWindow);
   if (progress.state === 'open' && housingBurden <= 0) {
+    // fallback：上月已結束 → 用完整關閉月
     const priorHousing = sumHousingBurdenInMonth(accountRows, shiftMonth(targetMonth, -1), config);
     if (priorHousing > 0) housingBurden = priorHousing;
   }
+
+  const budgetRecords = budgets.length
+    ? budgetRecordsForHealthScore(records, scope, openWindow)
+    : [];
 
   const breakdown: HealthScoreBreakdown = {
     livingSurplus: scoreLivingSurplus(split.livingIncome, split.livingIncome - livingForScore),
     stability: scoreStability(livingForScore, baselineLiving[baselineLiving.length - 1] ?? 0),
     spendControl: budgets.length
-      ? scoreBudgetDiscipline(calculateBudgetStatus(records, budgets, targetMonth, config).dailyStatuses)
+      ? scoreBudgetDiscipline(
+        calculateBudgetStatus(budgetRecords, budgets, targetMonth, config).dailyStatuses,
+      )
       : scoreSpendControl(livingForScore, baselineLiving),
-    housingBurden: scoreHousingBurden(housingBurden, split.livingIncome),
-    investmentHabit: scoreInvestmentHabit(investmentContribution(rows, targetMonth), split.livingIncome),
+    housingBurden: scoreHousingBurden(housingBurden, ratioLivingIncome),
+    investmentHabit: scoreInvestmentHabit(
+      investmentContribution(rows, targetMonth, openWindow),
+      ratioLivingIncome,
+    ),
   };
 
   const hasAny = curr.income > 0 || curr.expense > 0;

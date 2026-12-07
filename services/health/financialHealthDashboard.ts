@@ -5,6 +5,7 @@ import { RawRecord, BudgetRule, BudgetGlobalConfig } from '../../types';
 import { calculateBudgetStatus } from '../budget/budgetService';
 import {
   applyHealthScope,
+  filterRawRecordsByHealthOwnership,
   getIncomeExpenseRows,
 } from './financialHealthScope';
 import {
@@ -92,8 +93,12 @@ export function evaluateAchievements(
   const prevNet = prev.income - prev.expense;
   const prev2Net = prev2.income - prev2.expense;
 
-  const overBudget = budgets.length > 0 && calculateBudgetStatus(records, budgets, targetMonth, config)
-    .dailyStatuses.some((status) => status.status === 'exceeded');
+  const overBudget = budgets.length > 0 && calculateBudgetStatus(
+    filterRawRecordsByHealthOwnership(records, scope),
+    budgets,
+    targetMonth,
+    config,
+  ).dailyStatuses.some((status) => status.status === 'exceeded');
 
   const yearSavings = computeSavingsAnalysis(records, targetMonth, 12, scope);
   const isBestSavings =

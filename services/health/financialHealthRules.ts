@@ -20,6 +20,7 @@ import {
   HEALTH_DEFAULT_CONFIG,
 } from './financialHealthAggregate';
 import {
+  filterRawRecordsByDateWindow,
   isExpense,
   monthEnd,
   monthStart,
@@ -230,8 +231,20 @@ export function evaluateHealthRules(
   }
 
   if (budgets.length) {
-    const budgetRecords = filterRawRecordsByHealthOwnership(records, scope);
+    const budgetWindow = progress.state === 'open'
+      ? { start: analysisStart, end: analysisEnd }
+      : undefined;
+    const budgetRecords = budgetWindow
+      ? filterRawRecordsByDateWindow(
+        filterRawRecordsByHealthOwnership(records, scope),
+        budgetWindow,
+      )
+      : filterRawRecordsByHealthOwnership(records, scope);
     const budget = calculateBudgetStatus(budgetRecords, budgets, targetMonth, config);
+    const budgetMode: InsightComparisonMode = progress.state === 'open' ? 'same-elapsed' : 'full-month';
+    const budgetPeriodNote = progress.state === 'open'
+      ? `截至 ${asOf.getMonth() + 1}/${asOf.getDate()}（MTD）∩ ${scopeTag}`
+      : `完整月份 ∩ ${scopeTag}`;
     for (const status of budget.dailyStatuses) {
       const category = status.rule.category;
       const spent = status.spent;
@@ -242,11 +255,11 @@ export function evaluateHealthRules(
           kind: 'budget',
           severity: status.status === 'exceeded' ? 'danger' : 'warning',
           title: `預算｜${category}${status.status === 'exceeded' ? '超過預算' : '接近超支'}`,
-          detail: `日常已花 $${spent.toLocaleString()}／可支配 $${limit.toLocaleString()}（預算納入專案 ∩ ${scopeTag}）`,
+          detail: `日常已花 $${spent.toLocaleString()}／可支配 $${limit.toLocaleString()}（預算納入專案 ∩ ${budgetPeriodNote}）`,
           impactAmount: Math.max(0, spent - limit),
           deltaPct: limit > 0 ? spent / limit - 1 : null,
-          comparisonMode: 'full-month',
-          comparisonLabel: `預算口徑 ∩ ${scopeTag}`,
+          comparisonMode: budgetMode,
+          comparisonLabel: `預算口徑 ∩ ${budgetPeriodNote}`,
           subjectKey: category,
           recordIds: expenseIdsInWindow(
             rows, currWin.start, currWin.end, (r) => (r['主類別'] || '') === category,
@@ -298,10 +311,10 @@ export function evaluateHealthRules(
   }
 
   if (split.livingIncome > 0) {
-    const contribution = investmentContribution(rows, targetMonth);
+    const contribution = investmentContribution(rows, targetMonth, currWin);
     const investRate = contribution / split.livingIncome;
     const prevLiving = prev.cashFlowSplit.livingIncome;
-    const prevContribution = investmentContribution(rows, prevMonth);
+    const prevContribution = investmentContribution(rows, prevMonth, prevWin);
     const prevInvest = prevLiving > 0 ? prevContribution / prevLiving : 0;
     if (investRate < 0.02 && prevInvest < 0.02) {
       insights.push({
@@ -309,7 +322,7 @@ export function evaluateHealthRules(
         kind: 'other',
         severity: 'info',
         title: titled('投資投入偏少'),
-        detail: `本月投資收入與實質投入佔生活收入 ${(investRate * 100).toFixed(1)}%（手續費不計）`,
+        detail: `本月投資收入與實質投入佔生活收入 ${(investRate * 100).toFixed(1)}%（手續費不計；${periodNote}）`,
         comparisonMode,
         comparisonLabel: periodNote,
       });
@@ -317,7 +330,7 @@ export function evaluateHealthRules(
   }
 
   const accountRows = getAccountScopedRows(records, scope);
-  const housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config);
+  const housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config, currWin);
   if (split.livingIncome > 0 && housingBurden / split.livingIncome >= 0.35) {
     const burdenPct = (housingBurden / split.livingIncome) * 100;
     insights.push({
@@ -325,7 +338,7 @@ export function evaluateHealthRules(
       kind: 'housing',
       severity: burdenPct >= 50 ? 'danger' : 'warning',
       title: titled('住房與固定負擔偏高'),
-      detail: `約佔生活收入 ${burdenPct.toFixed(0)}%（$${housingBurden.toLocaleString()}）`,
+      detail: `約佔生活收入 ${burdenPct.toFixed(0)}%（$${housingBurden.toLocaleString()}；${periodNote}）`,
       impactAmount: housingBurden,
       comparisonMode,
       comparisonLabel: periodNote,
