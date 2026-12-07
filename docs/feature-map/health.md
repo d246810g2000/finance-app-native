@@ -17,4 +17,4 @@
 - 領域：`services/health/*`（types／scope／monthProgress／aggregateDateWindow／rules／ranking／outlier、metricExplain、cashFlow、recurring、advance、dataQuality）
 - 商家趨勢：`services/merchant/merchantTrendService.ts`
 - 路由薄殼：`app/(tabs)/health.tsx`
-- 實作規格：[docs/specs/p0-p1-insights-center.md](../specs/p0-p1-insights-center.md)、[docs/specs/p5-metric-detail-sheet.md](../specs/p5-metric-detail-sheet.md)
+- 實作規格：[docs/specs/p0-p1-insights-center.md](../specs/p0-p1-insights-center.md)、[docs/specs/p5-metric-detail-sheet.md](../specs/p5-metric-detail-sheet.md)、[docs/specs/p0-p5-round2-fixes.md](../specs/p0-p5-round2-fixes.md)

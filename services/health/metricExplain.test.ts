@@ -58,4 +58,15 @@ describe('metricExplain', () => {
   it('maps score keys', () => {
     expect(scoreKeyToExplainKind('housingBurden')).toBe('scoreHousingBurden');
   });
+
+  it('distinguishes missing sourceCount (null) from zero', () => {
+    const total = buildMetricExplanation('scoreTotal', ctx);
+    expect(total.sourceCount).toBeNull();
+
+    const zero = buildMetricExplanation('kpiExpense', {
+      ...ctx,
+      sourceCounts: { kpiExpense: 0 },
+    });
+    expect(zero.sourceCount).toBe(0);
+  });
 });

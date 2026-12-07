@@ -89,4 +89,97 @@ describe('recurringManage', () => {
     expect(managed[0].amountChanged).toBe(true);
     expect(managed[0].previousAmount).toBe(390);
   });
+
+  it('estimates annual cost for quarter / year / week cadences', () => {
+    expect(
+      estimateAnnualCost(charge({ id: 'q', source: 'periodic', amount: 3000, unit: 'month', every: 3 })),
+    ).toBe(12000);
+    expect(
+      estimateAnnualCost(charge({ id: 'y', source: 'periodic', amount: 12000, unit: 'year', every: 1 })),
+    ).toBe(12000);
+    expect(
+      estimateAnnualCost(charge({ id: 'w', source: 'periodic', amount: 200, unit: 'week', every: 1 })),
+    ).toBe(10400);
+  });
+
+  it('flags amount drops over 15% and ignores small changes', () => {
+    const dropRows: TransformedRecord[] = [
+      expenseRow('old', '2026/10/01', -1000),
+      expenseRow('new', '2026/11/01', -800),
+    ];
+    const dropped = applyRecurringPrefs(
+      [charge({ id: 'drop', source: 'inferred', amount: 800, recordIds: ['old', 'new'] })],
+      { byId: {} },
+      dropRows,
+    );
+    expect(dropped[0].amountChanged).toBe(true);
+    expect(dropped[0].previousAmount).toBe(1000);
+
+    const smallRows: TransformedRecord[] = [
+      expenseRow('a', '2026/10/01', -400),
+      expenseRow('b', '2026/11/01', -430),
+    ];
+    const small = applyRecurringPrefs(
+      [charge({ id: 'small', source: 'inferred', amount: 430, recordIds: ['a', 'b'] })],
+      { byId: {} },
+      smallRows,
+    );
+    expect(small[0].amountChanged).toBe(false);
+    expect(small[0].previousAmount).toBe(400);
+  });
+
+  it('keeps prefs by stable charge.id even when recordIds change after re-import', () => {
+    const prefs = {
+      byId: {
+        'inferred:Netflix::390': {
+          status: 'ignored' as const,
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      },
+    };
+    const afterReimport = applyRecurringPrefs(
+      [
+        charge({
+          id: 'inferred:Netflix::390',
+          source: 'inferred',
+          // 重新匯入後交易 id 全換，但 charge.id 仍由商家＋金額中位決定
+          recordIds: ['new-1', 'new-2', 'new-3'],
+        }),
+      ],
+      prefs,
+    );
+    expect(afterReimport[0].status).toBe('ignored');
+    expect(filterActiveRecurring(afterReimport)).toHaveLength(0);
+  });
+
+  it('loses prefs when inferred median amount changes the charge.id', () => {
+    const prefs = {
+      byId: {
+        'inferred:Netflix::390': {
+          status: 'confirmed' as const,
+          updatedAt: '2026-12-01T00:00:00.000Z',
+        },
+      },
+    };
+    const managed = applyRecurringPrefs(
+      [charge({ id: 'inferred:Netflix::450', source: 'inferred', amount: 450 })],
+      prefs,
+    );
+    // id 變了 → 回到預設 pending；這是已知限制，文件化於測試
+    expect(managed[0].status).toBe('pending');
+  });
 });
+
+function expenseRow(id: string, date: string, amount: number): TransformedRecord {
+  return {
+    id,
+    日期: date,
+    記錄類型: '支出',
+    金額: amount,
+    主類別: '訂閱',
+    子類別: '',
+    專案: '',
+    帳戶: '現金',
+    商家: 'Netflix',
+  } as TransformedRecord;
+}
