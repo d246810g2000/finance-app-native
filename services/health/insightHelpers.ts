@@ -39,3 +39,15 @@ export function expenseIdsInWindow(
     return extra ? extra(row) : true;
   });
 }
+
+export function incomeIdsInWindow(
+  rows: TransformedRecord[],
+  start: Date,
+  end: Date,
+  extra?: (row: TransformedRecord) => boolean,
+): string[] {
+  return idsInDateWindow(rows, start, end, (row) => {
+    if (row['記錄類型'] !== '收入') return false;
+    return extra ? extra(row) : true;
+  });
+}

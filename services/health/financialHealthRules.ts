@@ -40,7 +40,7 @@ import {
   savingsRate,
   sumHousingBurdenInMonth,
 } from './financialHealthScore';
-import { deltaFraction, expenseIdsInWindow } from './insightHelpers';
+import { deltaFraction, expenseIdsInWindow, incomeIdsInWindow } from './insightHelpers';
 import { rankInsights } from './insightRanking';
 import {
   alignedElapsedWindow,
@@ -281,7 +281,10 @@ export function evaluateHealthRules(
         impactAmount: Math.max(0, -split.livingNet),
         comparisonMode,
         comparisonLabel: periodNote,
-        recordIds: expenseIdsInWindow(rows, currWin.start, currWin.end),
+        recordIds: [
+          ...incomeIdsInWindow(rows, currWin.start, currWin.end),
+          ...expenseIdsInWindow(rows, currWin.start, currWin.end),
+        ],
       });
     }
   }
@@ -354,7 +357,10 @@ export function evaluateHealthRules(
       detail: `本月儲蓄率 ${rate.toFixed(1)}%（門檻 10%；${periodNote}）`,
       comparisonMode,
       comparisonLabel: periodNote,
-      recordIds: expenseIdsInWindow(rows, currWin.start, currWin.end),
+      recordIds: [
+        ...incomeIdsInWindow(rows, currWin.start, currWin.end),
+        ...expenseIdsInWindow(rows, currWin.start, currWin.end),
+      ],
     });
   }
 

@@ -48,6 +48,41 @@ describe('merchantTrendService', () => {
     expect(neu?.deltaSpendPct).toBeNull();
   });
 
+  it('averages three history months including zero-spend months', () => {
+    const rows: TransformedRecord[] = [
+      row({ id: 'd1', 日期: '2026/12/03', 金額: -3000, 商家: '間歇咖啡' }),
+      row({ id: 'n1', 日期: '2026/11/03', 金額: -2000, 商家: '間歇咖啡' }),
+      // 10 月同期間無消費
+      row({ id: 's1', 日期: '2026/09/03', 金額: -1000, 商家: '間歇咖啡' }),
+      // 湊歷史筆數，避免 lowConfidence
+      ...Array.from({ length: 4 }, (_, i) =>
+        row({ id: `n${i + 2}`, 日期: '2026/11/04', 金額: -1, 商家: '間歇咖啡' }),
+      ),
+      ...Array.from({ length: 4 }, (_, i) =>
+        row({ id: `s${i + 2}`, 日期: '2026/09/04', 金額: -1, 商家: '間歇咖啡' }),
+      ),
+    ];
+    const trends = computeMerchantTrends(rows, new Date(2026, 11, 1), new Date(2026, 11, 7));
+    const shop = trends.find((t) => t.name === '間歇咖啡');
+    expect(shop).toBeTruthy();
+    // (2000+4) + 0 + (1000+4) = 3008 → /3 ≈ 1003；若跳過 0 元月會變成 ~1504
+    expect(shop!.avgElapsedSpend).toBeGreaterThanOrEqual(1000);
+    expect(shop!.avgElapsedSpend).toBeLessThan(1100);
+    expect(shop!.recordIds).toEqual(['d1']);
+  });
+
+  it('does not treat returning quiet merchants as new', () => {
+    const rows: TransformedRecord[] = [
+      row({ id: 'd1', 日期: '2026/12/02', 金額: -800, 商家: '老店重現' }),
+      row({ id: 'old', 日期: '2026/05/10', 金額: -500, 商家: '老店重現' }),
+    ];
+    const trends = computeMerchantTrends(rows, new Date(2026, 11, 1), new Date(2026, 11, 7));
+    const shop = trends.find((t) => t.name === '老店重現');
+    expect(shop?.isNewMerchant).toBe(false);
+    expect(shop?.lowConfidence).toBe(true);
+    expect(shop?.deltaSpendPct).toBeNull();
+  });
+
   it('ignores category-fallback merchant names', () => {
     const rows = [
       row({ id: 'c1', 日期: '2026/12/02', 金額: -800, 商家: '餐飲食品-午餐' }),

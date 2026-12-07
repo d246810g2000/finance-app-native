@@ -138,6 +138,20 @@ export function computeMerchantTrends(
   const ytdMap = new Map<string, Bucket>();
   accumulate(ytdMap, rows, ytdStart, end);
 
+  /** 目標月之前是否曾出現該商家（用來區分「全新」vs「近三月沒花」）。 */
+  const priorStart = new Date(2000, 0, 1);
+  const priorEnd = new Date(
+    targetMonth.getFullYear(),
+    targetMonth.getMonth(),
+    0,
+    23,
+    59,
+    59,
+    999,
+  );
+  const priorMap = new Map<string, Bucket>();
+  accumulate(priorMap, rows, priorStart, priorEnd);
+
   const names = new Set<string>([
     ...monthMap.keys(),
     ...elapsedMaps.flatMap((m) => [...m.keys()]),
@@ -152,28 +166,36 @@ export function computeMerchantTrends(
     let elapsedCountSum = 0;
     let monthsWithSpend = 0;
     let fullSpendSum = 0;
-    const evidenceIds = [...month.ids];
+    const historyIds: string[] = [];
 
     for (let i = 0; i < 3; i++) {
       const e = elapsedMaps[i].get(name);
       const f = fullMaps[i].get(name);
-      if (e && e.spend > 0) {
-        elapsedSpendSum += e.spend;
-        elapsedCountSum += e.count;
+      const spend = e?.spend ?? 0;
+      const count = e?.count ?? 0;
+      elapsedSpendSum += spend;
+      elapsedCountSum += count;
+      if (spend > 0) {
         monthsWithSpend += 1;
-        evidenceIds.push(...e.ids);
+        if (e) historyIds.push(...e.ids);
       }
       if (f) fullSpendSum += f.spend;
     }
 
-    const avgElapsedSpend = monthsWithSpend > 0 ? elapsedSpendSum / monthsWithSpend : 0;
-    const avgElapsedCount = monthsWithSpend > 0 ? elapsedCountSum / monthsWithSpend : 0;
+    // 分母固定 3 個月（含 0 元月），避免跳過空白月高估基準
+    const avgElapsedSpend = elapsedSpendSum / 3;
+    const avgElapsedCount = elapsedCountSum / 3;
     const avgElapsedTicket = avgElapsedCount > 0 ? avgElapsedSpend / avgElapsedCount : 0;
     const avgFullMonthSpend = fullSpendSum / 3;
     const avgTicket = month.count > 0 ? month.spend / month.count : 0;
 
-    const isNewMerchant = monthsWithSpend === 0;
-    const lowConfidence = monthsWithSpend < 2 || evidenceIds.length < 5;
+    const hadPriorSpend = (priorMap.get(name)?.spend ?? 0) > 0;
+    const isNewMerchant = monthsWithSpend === 0 && !hadPriorSpend;
+    const isQuietRecent = monthsWithSpend === 0 && hadPriorSpend;
+    const lowConfidence =
+      isQuietRecent ||
+      monthsWithSpend < 2 ||
+      historyIds.length < 5;
     const deltaSpendPct = isNewMerchant || lowConfidence
       ? null
       : deltaFraction(month.spend, avgElapsedSpend);
@@ -209,7 +231,8 @@ export function computeMerchantTrends(
       yearToDateSpend: Math.round(ytdMap.get(name)?.spend ?? 0),
       lowConfidence,
       isNewMerchant,
-      recordIds: [...new Set(evidenceIds)],
+      // 下鑽用本月交易；歷史樣本不混入，避免低可信度被本月筆數背書
+      recordIds: [...new Set(month.ids)],
       primaryDriver,
     });
   }

@@ -188,7 +188,12 @@ export function buildInsightDrilldown({
     const hint = insight.comparisonLabel
       ? `${insight.detail} · ${insight.comparisonLabel}`
       : insight.detail;
-    return result(insight.title, hint, matched.length ? matched : month.filter(isExpense));
+    // 有指定證據 ID 卻對不上 → 空列表，禁止退回「本月其他支出」造成誤導
+    return result(
+      insight.title,
+      matched.length ? hint : `${hint} · 無對應交易`,
+      matched,
+    );
   }
 
   if (id.startsWith('cat-rise-')) {

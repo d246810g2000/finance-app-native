@@ -41,4 +41,27 @@ describe('insightRanking', () => {
     expect(ranked).toHaveLength(1);
     expect(ranked[0].severity).toBe('danger');
   });
+
+  it('dedupes same severity and impact by larger |deltaPct|', () => {
+    const ranked = rankInsights([
+      insight({
+        id: 'a',
+        kind: 'merchant_trend',
+        subjectKey: '店A',
+        severity: 'warning',
+        impactAmount: 100,
+        deltaPct: 0.2,
+      }),
+      insight({
+        id: 'b',
+        kind: 'merchant_trend',
+        subjectKey: '店A',
+        severity: 'warning',
+        impactAmount: 100,
+        deltaPct: 0.5,
+      }),
+    ]);
+    expect(ranked).toHaveLength(1);
+    expect(ranked[0].id).toBe('b');
+  });
 });

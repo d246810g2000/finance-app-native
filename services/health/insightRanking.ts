@@ -22,10 +22,14 @@ export function rankInsights(insights: HealthInsight[], limit = 12): HealthInsig
       best.set(key, insight);
       continue;
     }
+    const sameSeverity =
+      SEVERITY_RANK[insight.severity] === SEVERITY_RANK[prev.severity];
     const better =
       SEVERITY_RANK[insight.severity] < SEVERITY_RANK[prev.severity] ||
-      (SEVERITY_RANK[insight.severity] === SEVERITY_RANK[prev.severity] &&
-        (insight.impactAmount ?? 0) > (prev.impactAmount ?? 0));
+      (sameSeverity && (insight.impactAmount ?? 0) > (prev.impactAmount ?? 0)) ||
+      (sameSeverity &&
+        (insight.impactAmount ?? 0) === (prev.impactAmount ?? 0) &&
+        Math.abs(insight.deltaPct ?? 0) > Math.abs(prev.deltaPct ?? 0));
     if (better) best.set(key, insight);
   }
 

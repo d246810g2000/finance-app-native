@@ -83,6 +83,20 @@ describe('healthDrilldown', () => {
     expect(result.records.map((r) => r.id)).toEqual(['e1']);
   });
 
+  it('returns empty list when recordIds miss instead of falling back to month expenses', () => {
+    const insight: HealthInsight = {
+      id: 'merchant-freq-消失',
+      kind: 'merchant_freq',
+      severity: 'info',
+      title: '測試',
+      detail: '…',
+      recordIds: ['missing-id'],
+    };
+    const result = buildInsightDrilldown({ insight, rows, targetMonth: july, budgetConfig: config });
+    expect(result.records).toEqual([]);
+    expect(result.subtitle).toContain('無對應交易');
+  });
+
   it('opens housing rows for housingBurden score', () => {
     const result = buildScoreDrilldown({
       scoreKey: 'housingBurden',
