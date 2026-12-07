@@ -20,7 +20,6 @@ import {
 import {
   expenseAbs,
   filterRawRecordsByDateWindow,
-  inMonth,
   inMonthOrWindow,
   isExpense,
   isIncome,
@@ -39,7 +38,12 @@ import type {
   SavingsMonth,
 } from './financialHealthTypes';
 import { HEALTH_SCORE_WEIGHTS } from './financialHealthTypes';
-import { monthAnalysisWindow, monthProgress, type MonthProgress } from './monthProgress';
+import {
+  alignedElapsedWindow,
+  monthAnalysisWindow,
+  monthProgress,
+  type MonthProgress,
+} from './monthProgress';
 
 const DEFAULT_CONFIG = HEALTH_DEFAULT_CONFIG;
 
@@ -90,18 +94,22 @@ function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
-/** 進行中的月份：固定支出照實算，其餘生活支出依已過天數推成整月。 */
+/**
+ * 進行中的月份：固定支出照實算，其餘生活支出依已過天數推成整月。
+ * 開月必須傳分析窗，避免預記未來日灌進外推。
+ */
 function referenceLivingExpense(
   rows: TransformedRecord[],
   target: Date,
   config: BudgetGlobalConfig,
   progress: MonthProgress,
+  window?: DateWindow,
 ): number {
   let fixed = 0;
   let variable = 0;
   for (const row of rows) {
     const date = recordDate(row);
-    if (isNaN(date.getTime()) || !inMonth(date, target) || !isExpense(row)) continue;
+    if (!inMonthOrWindow(date, target, window) || !isExpense(row)) continue;
     if (classifyCashFlowBucket(row['記錄類型'], row['主類別'] || '', row['子類別'] || '') !== 'living') continue;
     const amount = expenseAbs(row);
     if (isFixedExpense(row, config)) fixed += amount;
@@ -249,24 +257,38 @@ export function computeHealthScore(
       : undefined;
 
   const rows = getIncomeExpenseRows(records, scope);
-  const curr = aggregateMonth(rows, targetMonth, config, scope?.monthlyCache);
-  const prev = aggregateMonth(rows, shiftMonth(targetMonth, -1), config, scope?.monthlyCache);
-  const top = topCategory(curr.categoryTotals);
-  const rate = savingsRate(curr.income, curr.expense);
-  const net = curr.income - curr.expense;
-  const split = curr.cashFlowSplit;
-  /** 與住房／投資並比時，開月改用分析窗生活收入，避免整月收入對 MTD 負擔。 */
-  const ratioLivingIncome = openWindow
-    ? aggregateDateWindow(rows, openWindow.start, openWindow.end, config).cashFlowSplit.livingIncome
-    : split.livingIncome;
   const progress = monthProgress(targetMonth, asOf);
-  const livingForScore = referenceLivingExpense(rows, targetMonth, config, progress);
+  /** KPI／實際比較：開月用分析窗；關閉月可用整月 cache。 */
+  const kpiCurr = openWindow
+    ? aggregateDateWindow(rows, openWindow.start, openWindow.end, config)
+    : aggregateMonth(rows, targetMonth, config, scope?.monthlyCache);
+  const prevMonth = shiftMonth(targetMonth, -1);
+  const prevCompareWindow = openWindow
+    ? alignedElapsedWindow(prevMonth, progress.elapsed)
+    : undefined;
+  const kpiPrev = prevCompareWindow
+    ? aggregateDateWindow(rows, prevCompareWindow.start, prevCompareWindow.end, config)
+    : aggregateMonth(rows, prevMonth, config, scope?.monthlyCache);
+
+  const top = topCategory(kpiCurr.categoryTotals);
+  const rate = savingsRate(kpiCurr.income, kpiCurr.expense);
+  const net = kpiCurr.income - kpiCurr.expense;
+  const ratioLivingIncome = kpiCurr.cashFlowSplit.livingIncome;
+  /** 分數預估：開月仍外推變動支出，但只吃分析窗內已發生交易。 */
+  const livingForScore = referenceLivingExpense(
+    rows, targetMonth, config, progress, openWindow,
+  );
   const baselineLiving: number[] = [];
   for (let i = SCORE_BASELINE_MONTHS; i >= 1; i--) {
     baselineLiving.push(
       aggregateMonth(rows, shiftMonth(targetMonth, -i), config, scope?.monthlyCache).cashFlowSplit.livingExpense,
     );
   }
+  const prevLivingForStability = prevCompareWindow
+    ? aggregateDateWindow(
+      rows, prevCompareWindow.start, prevCompareWindow.end, config,
+    ).cashFlowSplit.livingExpense
+    : (baselineLiving[baselineLiving.length - 1] ?? 0);
 
   const accountRows = getAccountScopedRows(records, scope);
   let housingBurden = sumHousingBurdenInMonth(accountRows, targetMonth, config, openWindow);
@@ -281,8 +303,8 @@ export function computeHealthScore(
     : [];
 
   const breakdown: HealthScoreBreakdown = {
-    livingSurplus: scoreLivingSurplus(split.livingIncome, split.livingIncome - livingForScore),
-    stability: scoreStability(livingForScore, baselineLiving[baselineLiving.length - 1] ?? 0),
+    livingSurplus: scoreLivingSurplus(ratioLivingIncome, ratioLivingIncome - livingForScore),
+    stability: scoreStability(livingForScore, prevLivingForStability),
     spendControl: budgets.length
       ? scoreBudgetDiscipline(
         calculateBudgetStatus(budgetRecords, budgets, targetMonth, config).dailyStatuses,
@@ -295,7 +317,7 @@ export function computeHealthScore(
     ),
   };
 
-  const hasAny = curr.income > 0 || curr.expense > 0;
+  const hasAny = kpiCurr.income > 0 || kpiCurr.expense > 0;
   const score = hasAny
     ? breakdown.livingSurplus +
       breakdown.stability +
@@ -309,11 +331,11 @@ export function computeHealthScore(
     insufficientData: !hasAny,
     breakdown,
     kpi: {
-      income: curr.income,
-      expense: curr.expense,
+      income: kpiCurr.income,
+      expense: kpiCurr.expense,
       net,
       savingsRate: rate,
-      netVsPrevMonth: net - (prev.income - prev.expense),
+      netVsPrevMonth: net - (kpiPrev.income - kpiPrev.expense),
       topExpenseCategory: top.name,
       topExpenseAmount: top.amount,
     },

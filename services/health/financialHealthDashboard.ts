@@ -15,6 +15,7 @@ import {
 } from './financialHealthAggregate';
 import { pctChange, toMonthKey } from './financialHealthHelpers';
 import { shiftMonth } from '../../utils/dateUtils';
+import { monthAnalysisWindow } from './monthProgress';
 import {
   computeCashFlowSplitMonth,
   computeCashflowMonth,
@@ -84,6 +85,11 @@ export function evaluateAchievements(
   budgets: BudgetRule[] = [],
   scope?: HealthScopeOptions
 ): Achievement[] {
+  const asOf = scope?.asOf ?? new Date();
+  const analysis = monthAnalysisWindow(targetMonth, asOf);
+  /** 完整月成就：開月／未來月不解鎖，避免 MTD 提前達標。 */
+  const monthClosed = analysis?.progress.state === 'closed';
+
   const rows = getIncomeExpenseRows(records, scope);
   const curr = aggregateMonth(rows, targetMonth, config, scope?.monthlyCache);
   const prev = aggregateMonth(rows, shiftMonth(targetMonth, -1), config, scope?.monthlyCache);
@@ -110,28 +116,34 @@ export function evaluateAchievements(
     {
       id: 'pos-cashflow-3m',
       title: '連續 3 個月正現金流',
-      detail: '收入持續大於支出',
-      unlocked: net > 0 && prevNet > 0 && prev2Net > 0,
+      detail: monthClosed ? '收入持續大於支出' : '待月份結束後判定',
+      unlocked: monthClosed && net > 0 && prevNet > 0 && prev2Net > 0,
     },
     {
       id: 'savings-30',
       title: '儲蓄率達 30%',
-      detail: rate !== null ? `本月 ${rate.toFixed(1)}%` : '本月無足夠收入資料',
-      unlocked: rate !== null && rate >= 30,
+      detail: !monthClosed
+        ? '待月份結束後判定'
+        : rate !== null ? `本月 ${rate.toFixed(1)}%` : '本月無足夠收入資料',
+      unlocked: monthClosed && rate !== null && rate >= 30,
     },
     {
       id: 'no-overspend',
       title: '本月沒有超支',
-      detail: budgets.length ? '所有預算類別皆未超限' : '尚未設定預算（視為未解鎖條件）',
-      unlocked: budgets.length > 0 && !overBudget && curr.expense > 0,
+      detail: !monthClosed
+        ? '待月份結束後判定'
+        : budgets.length ? '所有預算類別皆未超限' : '尚未設定預算（視為未解鎖條件）',
+      unlocked: monthClosed && budgets.length > 0 && !overBudget && curr.expense > 0,
     },
     {
       id: 'best-savings-year',
       title: '近一年最佳儲蓄月',
-      detail: yearSavings.best
-        ? `最佳：${yearSavings.best.monthKey}（${yearSavings.best.savingsRate?.toFixed(1)}%）`
-        : '資料不足',
-      unlocked: !!isBestSavings,
+      detail: !monthClosed
+        ? '待月份結束後判定'
+        : yearSavings.best
+          ? `最佳：${yearSavings.best.monthKey}（${yearSavings.best.savingsRate?.toFixed(1)}%）`
+          : '資料不足',
+      unlocked: monthClosed && !!isBestSavings,
     },
   ];
 }

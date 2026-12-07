@@ -485,10 +485,15 @@ describe('financialHealthService', () => {
 
     const achievements = evaluateAchievements(records, july, config, [
       { id: '1', category: '餐飲', monthlyLimit: 50000 },
-    ]);
+    ], { asOf: new Date(2026, 11, 7) });
     expect(achievements.find((a) => a.id === 'pos-cashflow-3m')?.unlocked).toBe(true);
     expect(achievements.find((a) => a.id === 'savings-30')?.unlocked).toBe(true);
     expect(achievements.find((a) => a.id === 'no-overspend')?.unlocked).toBe(true);
+
+    const openMonth = evaluateAchievements(records, new Date(2026, 11, 1), config, [
+      { id: '1', category: '餐飲', monthlyLimit: 50000 },
+    ], { asOf: new Date(2026, 11, 7) });
+    expect(openMonth.every((a) => a.unlocked === false)).toBe(true);
   });
 
   it('ownership follows the asset page account lists and still halves split projects', () => {

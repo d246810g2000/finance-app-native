@@ -85,7 +85,7 @@ export function buildDataQualityCenter(
     const fingerprint = dataQualityFingerprint(recordIds, {
       count: group.records.length,
       amountTwd: group.amountTwd,
-    });
+    }, group.records);
     const resolved = resolveStatus(prefs, id, fingerprint);
     items.push({
       id,
@@ -109,7 +109,7 @@ export function buildDataQualityCenter(
     const fingerprint = dataQualityFingerprint(recordIds, {
       count: group.count,
       amountTwd: group.amountTwd,
-    });
+    }, group.records);
     const resolved = resolveStatus(prefs, id, fingerprint);
     items.push({
       id,
@@ -135,7 +135,7 @@ export function buildDataQualityCenter(
     const id = `audit:${finding.id}`;
     const raw = records.find((row) => String(row.id || row.uid || '') === finding.recordId);
     const recordIds = finding.recordId ? [finding.recordId] : [];
-    const fingerprint = dataQualityFingerprint(recordIds);
+    const fingerprint = dataQualityFingerprint(recordIds, undefined, raw ? [raw] : undefined);
     const resolved = resolveStatus(prefs, id, fingerprint);
     items.push({
       id,

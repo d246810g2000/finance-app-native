@@ -343,6 +343,12 @@ features/health（InsightsSection + healthDrilldown）
 | P4 目標／現金流 | 新 `services/goals/` |
 | P5 MetricDetailSheet | 對齊 drilldown 欄位後再抽共用 |
 
+### 產品決策補註（R3）
+
+- 商家趨勢洞察的 `recordIds`：**僅本月**交易（比較期只作文案／統計）。
+- 固定支出 inferred id 含金額中位：金額變動可能失去 prefs；見 [p0-p5-round3-fixes.md](./p0-p5-round3-fixes.md)。
+
+
 ---
 
 ## 參考程式（現況）

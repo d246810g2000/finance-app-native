@@ -130,7 +130,7 @@ export function buildMetricExplanation(
           `本月生活結餘 ${money(ctx.cashFlowSplit.livingNet)}`,
         ],
         exclusions: [...COMMON_EXCLUSIONS, '投資桶收支不進生活結餘'],
-        sourceCount: counts.scoreLivingSurplus ?? counts.livingNet ?? 0,
+        sourceCount: counts.scoreLivingSurplus ?? counts.livingNet ?? null,
         hasDrilldown: true,
       };
     }
@@ -143,7 +143,7 @@ export function buildMetricExplanation(
         displayValue: `${ctx.breakdown.stability}/${max}`,
         formula: '本月生活支出（進行中月先推估）對上月比；僅支出衝高扣分',
         notes: [scoreNote(ctx.breakdown.stability, max)],
-        sourceCount: counts.scoreStability ?? 0,
+        sourceCount: counts.scoreStability ?? null,
         hasDrilldown: true,
       };
     }
@@ -156,7 +156,7 @@ export function buildMetricExplanation(
         displayValue: `${ctx.breakdown.spendControl}/${max}`,
         formula: '有預算看超支；無預算則對近 6 個月生活支出中位數，只扣超支',
         notes: [scoreNote(ctx.breakdown.spendControl, max)],
-        sourceCount: counts.scoreSpendControl ?? 0,
+        sourceCount: counts.scoreSpendControl ?? null,
         hasDrilldown: true,
       };
     }
@@ -170,7 +170,7 @@ export function buildMetricExplanation(
         formula: '（房貸＋住家／固定專案支出）÷ 生活收入；負擔越高分越低',
         notes: [scoreNote(ctx.breakdown.housingBurden, max)],
         exclusions: [...COMMON_EXCLUSIONS, '住房相關專案在日常口徑仍會計入'],
-        sourceCount: counts.scoreHousingBurden ?? 0,
+        sourceCount: counts.scoreHousingBurden ?? null,
         hasDrilldown: true,
       };
     }
@@ -183,7 +183,7 @@ export function buildMetricExplanation(
         displayValue: `${ctx.breakdown.investmentHabit}/${max}`,
         formula: '（投資收入＋理財投入 − 手續費）÷ 生活收入',
         notes: [scoreNote(ctx.breakdown.investmentHabit, max)],
-        sourceCount: counts.scoreInvestmentHabit ?? 0,
+        sourceCount: counts.scoreInvestmentHabit ?? null,
         hasDrilldown: true,
       };
     }
@@ -195,7 +195,7 @@ export function buildMetricExplanation(
         displayValue: money(ctx.kpi.income),
         formula: '本月收入列加總（所得口徑；不含期初／代付回款／轉帳）',
         notes: [],
-        sourceCount: counts.kpiIncome ?? 0,
+        sourceCount: counts.kpiIncome ?? null,
         hasDrilldown: true,
       };
     case 'kpiExpense':
@@ -206,7 +206,7 @@ export function buildMetricExplanation(
         displayValue: money(ctx.kpi.expense),
         formula: '本月支出列加總（不含代付／轉帳）',
         notes: [],
-        sourceCount: counts.kpiExpense ?? 0,
+        sourceCount: counts.kpiExpense ?? null,
         hasDrilldown: true,
       };
     case 'kpiNet':
@@ -217,7 +217,7 @@ export function buildMetricExplanation(
         displayValue: money(ctx.kpi.net),
         formula: '收入 − 支出（同一健檢口徑）',
         notes: [`收入 ${money(ctx.kpi.income)} · 支出 ${money(ctx.kpi.expense)}`],
-        sourceCount: counts.kpiNet ?? 0,
+        sourceCount: counts.kpiNet ?? null,
         hasDrilldown: true,
       };
     case 'livingNet':
@@ -232,7 +232,7 @@ export function buildMetricExplanation(
           `生活支出 ${money(ctx.cashFlowSplit.livingExpense)}`,
         ],
         exclusions: [...COMMON_EXCLUSIONS, '投資桶不計入'],
-        sourceCount: counts.livingNet ?? 0,
+        sourceCount: counts.livingNet ?? null,
         hasDrilldown: true,
       };
     case 'investmentNet':
@@ -246,7 +246,7 @@ export function buildMetricExplanation(
           `投資收入 ${money(ctx.cashFlowSplit.investmentIncome)}`,
           `投資支出 ${money(ctx.cashFlowSplit.investmentExpense)}`,
         ],
-        sourceCount: counts.investmentNet ?? 0,
+        sourceCount: counts.investmentNet ?? null,
         hasDrilldown: true,
       };
     case 'savingsRate':
@@ -258,7 +258,7 @@ export function buildMetricExplanation(
         periodLabel: '近 12 個月合計',
         formula: '（期間總收入 − 期間總支出）÷ 期間總收入；不是每月比率的算術平均',
         notes: ['與首頁「現金結餘率」同為期間合計口徑'],
-        sourceCount: counts.savingsRate ?? 0,
+        sourceCount: counts.savingsRate ?? null,
         hasDrilldown: false,
       };
     case 'avgDaily':

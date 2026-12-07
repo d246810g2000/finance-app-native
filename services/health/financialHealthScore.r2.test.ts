@@ -92,6 +92,19 @@ describe('R2.1 P0 score + MTD windows', () => {
     expect(investmentContribution(rows, new Date(2026, 11, 1), window)).toBe(1000);
   });
 
+  it('open-month KPI excludes future-dated transactions in the same month', () => {
+    const records = [
+      income('2026/12/01', '50000'),
+      expense('2026/12/03', '餐飲', '1000'),
+      expense('2026/12/25', '餐飲', '9000'),
+    ];
+    const open = computeHealthScore(records, new Date(2026, 11, 1), config, [], {
+      asOf: new Date(2026, 11, 7),
+    });
+    expect(open.kpi.expense).toBe(1000);
+    expect(open.kpi.income).toBe(50000);
+  });
+
   it('personal budget score ignores shared-account overspend', () => {
     const budgets: BudgetRule[] = [{ id: '1', category: '餐飲', monthlyLimit: 5000 }];
     const records = [

@@ -9,6 +9,8 @@ import { classifyStatsKind, normalizeTransaction } from '../core/transactionNorm
 import { incomeRule } from '../ledger/incomeScope';
 import { monthProgress } from '../health/monthProgress';
 import { shiftMonth } from '../../utils/dateUtils';
+import type { ForecastScope } from './forecastScope';
+import { recordTouchesForecastScope } from './forecastScope';
 
 export type ClosedMonthAverageResult = {
   avgIncome: number;
@@ -24,6 +26,7 @@ export type ClosedMonthAverageInput = {
   /** 預設 6；上限 12 */
   months?: number;
   accountFilter?: readonly string[] | null;
+  excludedAccounts?: readonly string[];
 };
 
 function monthKey(d: Date): string {
@@ -33,14 +36,16 @@ function monthKey(d: Date): string {
 function sumMonthCash(
   recordIndex: RecordIndex,
   month: Date,
-  accountFilter: readonly string[] | null | undefined,
+  scope: ForecastScope,
 ): { income: number; expense: number } {
   const start = new Date(month.getFullYear(), month.getMonth(), 1);
   const end = new Date(month.getFullYear(), month.getMonth() + 1, 0, 23, 59, 59, 999);
+  const accountFilter = scope.accountFilter;
   let income = 0;
   let expense = 0;
   for (const indexed of selectRecordsByPeriod(recordIndex, start, end)) {
     const record = indexed.raw;
+    if (!recordTouchesForecastScope(record, scope)) continue;
     const transaction = normalizeTransaction(record);
     if (transaction.dateKey === null) continue;
     const incomeAccount = transaction.incomeAccount || '';
@@ -76,13 +81,17 @@ export function averageClosedMonthIncomeExpense(
   const lastClosed = progress.state === 'closed' ? thisMonth : shiftMonth(thisMonth, -1);
 
   const recordIndex = input.recordIndex ?? buildRecordIndex(input.records);
+  const scope: ForecastScope = {
+    accountFilter: input.accountFilter,
+    excludedAccounts: input.excludedAccounts,
+  };
   const monthKeys: string[] = [];
   let incomeSum = 0;
   let expenseSum = 0;
 
   for (let i = 0; i < want; i += 1) {
     const month = shiftMonth(lastClosed, -i);
-    const { income, expense } = sumMonthCash(recordIndex, month, input.accountFilter);
+    const { income, expense } = sumMonthCash(recordIndex, month, scope);
     incomeSum += income;
     expenseSum += expense;
     monthKeys.push(monthKey(month));

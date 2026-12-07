@@ -56,6 +56,16 @@ describe('goalsService', () => {
     expect(isValidGoalDateYmd('20260228')).toBe(true);
   });
 
+  it('does not mark overdue on the morning of the target day', () => {
+    const morning = new Date(2026, 5, 30, 8, 0, 0);
+    const progress = computeGoalProgress(
+      goal({ targetAmount: 10_000, currentAmount: 1_000, targetDateYmd: '20260630' }),
+      morning,
+    );
+    expect(progress.overdue).toBeFalsy();
+    expect(progress.monthsLeft).toBeGreaterThanOrEqual(1);
+  });
+
   it('upserts and removes goals', () => {
     const g = goal({ id: 'a', name: '旅遊', targetAmount: 50_000 });
     const state = upsertGoal({ goals: [] }, g);

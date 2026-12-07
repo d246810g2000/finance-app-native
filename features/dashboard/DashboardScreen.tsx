@@ -40,6 +40,7 @@ import {
     deriveVariableExpenseAverage,
 } from '../../services/goals/cashflowForecast';
 import { averageClosedMonthIncomeExpense } from '../../services/goals/closedMonthAverages';
+import { filterRecordsForForecast } from '../../services/goals/forecastScope';
 import { computeNetWorthAsOf } from '../../services/ledger/netWorthService';
 import { detectRecurringCharges } from '../../services/health/financialHealthService';
 import {
@@ -274,21 +275,18 @@ export default function DashboardScreen() {
     const cashflowForecast = useMemo(() => {
         if (!balanceModalVisible) return null;
         const asOf = new Date();
+        const forecastScope = { accountFilter, excludedAccounts };
         const closed = averageClosedMonthIncomeExpense({
             records,
             recordIndex,
             asOf,
             months: 6,
-            accountFilter,
+            ...forecastScope,
         });
-        const ownershipScope =
-            accountViewType === 'personal'
-                ? { ownership: 'personal' as const }
-                : accountViewType === 'shared'
-                    ? { ownership: 'shared' as const }
-                    : undefined;
+        // 固定支出與月均／淨資產同一實際帳戶範圍（不套 Health 專案受益）
+        const forecastRecords = filterRecordsForForecast(records, forecastScope);
         const managed = applyRecurringPrefs(
-            detectRecurringCharges(records, ownershipScope),
+            detectRecurringCharges(forecastRecords, { excludedAccounts }),
             recurringPrefs,
         );
         const fixed = summarizeRecurringManage(managed).monthlyConfirmed;

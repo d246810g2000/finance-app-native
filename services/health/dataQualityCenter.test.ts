@@ -60,6 +60,31 @@ describe('dataQualityCenter', () => {
     expect(second.ignoredCount).toBe(1);
   });
 
+  it('reopens review when same record id changes amount content', () => {
+    const rows = [record({ id: 'u1', 專案: '', 子分類: '午餐', 金額: '200' })];
+    const first = buildDataQualityCenter(rows, { today: new Date(2026, 9, 1) });
+    const untagged = first.items.find((item) => item.kind === 'untagged_bucket')!;
+    const edited = buildDataQualityCenter(
+      [record({ id: 'u1', 專案: '', 子分類: '午餐', 金額: '999' })],
+      {
+        today: new Date(2026, 9, 1),
+        prefs: {
+          byId: {
+            [untagged.id]: {
+              status: 'reviewed',
+              updatedAt: '2026-12-01T00:00:00.000Z',
+              fingerprint: untagged.fingerprint,
+            },
+          },
+        },
+      },
+    );
+    const after = edited.items.find((item) => item.id === untagged.id)!;
+    expect(after.status).toBe('open');
+    expect(after.staleReview).toBe(true);
+    expect(after.fingerprint).not.toBe(untagged.fingerprint);
+  });
+
   it('reopens untagged review when new records change the fingerprint', () => {
     const firstRows = [record({ id: 'u1', 專案: '', 子分類: '午餐', 金額: '200' })];
     const first = buildDataQualityCenter(firstRows, { today: new Date(2026, 9, 1) });

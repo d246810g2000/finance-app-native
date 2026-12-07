@@ -16,8 +16,9 @@ function monthsBetween(asOf: Date, targetYmd: string): number | null {
   const y = Number(targetYmd.slice(0, 4));
   const m = Number(targetYmd.slice(4, 6));
   const d = Number(targetYmd.slice(6, 8));
-  const target = new Date(y, m - 1, d);
-  const ms = target.getTime() - asOf.getTime();
+  // 截止＝目標日結束，避免當天凌晨就被判逾期
+  const targetEnd = new Date(y, m - 1, d, 23, 59, 59, 999);
+  const ms = targetEnd.getTime() - asOf.getTime();
   if (ms <= 0) return 0;
   return Math.max(1, Math.ceil(ms / (30 * 24 * 60 * 60 * 1000)));
 }
