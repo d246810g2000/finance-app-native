@@ -133,7 +133,11 @@ export interface FinanceSettingsContextType {
   recurringPrefs: RecurringPrefs;
   setRecurringChargeStatus: (chargeId: string, status: RecurringManageStatus) => Promise<void>;
   dataQualityPrefs: DataQualityPrefs;
-  setDataQualityItemStatus: (itemId: string, status: DataQualityReviewStatus) => Promise<void>;
+  setDataQualityItemStatus: (
+    itemId: string,
+    status: DataQualityReviewStatus,
+    fingerprint?: string,
+  ) => Promise<void>;
   financialGoals: FinancialGoalsState;
   upsertFinancialGoal: (goal: FinancialGoal) => Promise<void>;
   removeFinancialGoal: (goalId: string) => Promise<void>;
@@ -354,9 +358,13 @@ function FinanceDataProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const setDataQualityItemStatus = useCallback(async (itemId: string, status: DataQualityReviewStatus) => {
+  const setDataQualityItemStatus = useCallback(async (
+    itemId: string,
+    status: DataQualityReviewStatus,
+    fingerprint?: string,
+  ) => {
     try {
-      const next = await setDataQualityItemStatusService(itemId, status);
+      const next = await setDataQualityItemStatusService(itemId, status, fingerprint);
       setDataQualityPrefs(next);
       setPersistenceError(null);
     } catch (error) {

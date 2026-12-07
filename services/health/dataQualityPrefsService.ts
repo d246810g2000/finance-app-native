@@ -7,6 +7,8 @@ export type DataQualityReviewStatus = 'open' | 'reviewed' | 'ignored';
 export type DataQualityItemPref = {
   status: DataQualityReviewStatus;
   updatedAt: string;
+  /** 複核當下的資料指紋；不符則視為需重開 */
+  fingerprint?: string;
 };
 
 export type DataQualityPrefs = {
@@ -25,6 +27,7 @@ function sanitize(parsed: Partial<DataQualityPrefs> | null | undefined): DataQua
       byId[id] = {
         status: value.status,
         updatedAt: typeof value.updatedAt === 'string' ? value.updatedAt : new Date().toISOString(),
+        fingerprint: typeof value.fingerprint === 'string' ? value.fingerprint : undefined,
       };
     }
   }
@@ -47,12 +50,17 @@ export async function saveDataQualityPrefs(prefs: DataQualityPrefs): Promise<voi
 export async function setDataQualityItemStatus(
   itemId: string,
   status: DataQualityReviewStatus,
+  fingerprint?: string,
 ): Promise<DataQualityPrefs> {
   const current = await loadDataQualityPrefs();
   const next: DataQualityPrefs = {
     byId: {
       ...current.byId,
-      [itemId]: { status, updatedAt: new Date().toISOString() },
+      [itemId]: {
+        status,
+        updatedAt: new Date().toISOString(),
+        fingerprint: fingerprint || undefined,
+      },
     },
   };
   await saveDataQualityPrefs(next);

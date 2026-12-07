@@ -14,7 +14,7 @@ type Props = {
   report: DataQualityCenterReport;
   onClose: () => void;
   onOpenItem: (item: DataQualityCenterItem) => void;
-  onSetStatus: (itemId: string, status: DataQualityReviewStatus) => void;
+  onSetStatus: (itemId: string, status: DataQualityReviewStatus, fingerprint?: string) => void;
 };
 
 const STATUS_LABEL: Record<DataQualityReviewStatus, string> = {
@@ -166,27 +166,44 @@ function ItemCard({
   styles: ReturnType<typeof createStyles>;
   colors: AppColors;
   onOpen: () => void;
-  onSetStatus: (itemId: string, status: DataQualityReviewStatus) => void;
+  onSetStatus: (itemId: string, status: DataQualityReviewStatus, fingerprint?: string) => void;
 }) {
   return (
     <View style={styles.card}>
       <Pressable onPress={onOpen} accessibilityRole="button" accessibilityLabel={`查看 ${item.title}`}>
         <View style={styles.titleRow}>
           <Text style={styles.title} numberOfLines={2}>{item.title}</Text>
-          <Text style={styles.badge}>{STATUS_LABEL[item.status]}</Text>
+          <Text style={styles.badge}>
+            {item.staleReview ? '需再檢查' : STATUS_LABEL[item.status]}
+          </Text>
         </View>
         <Text style={styles.detail} numberOfLines={3}>{item.detail}</Text>
         {item.count > 1 ? <Text style={styles.meta}>{item.count} 筆相關交易</Text> : null}
       </Pressable>
       <View style={styles.actions}>
         {item.status !== 'reviewed' ? (
-          <Chip label="已檢查" onPress={() => onSetStatus(item.id, 'reviewed')} styles={styles} colors={colors} />
+          <Chip
+            label="已檢查"
+            onPress={() => onSetStatus(item.id, 'reviewed', item.fingerprint)}
+            styles={styles}
+            colors={colors}
+          />
         ) : null}
         {item.status !== 'ignored' ? (
-          <Chip label="忽略" onPress={() => onSetStatus(item.id, 'ignored')} styles={styles} colors={colors} />
+          <Chip
+            label="忽略"
+            onPress={() => onSetStatus(item.id, 'ignored', item.fingerprint)}
+            styles={styles}
+            colors={colors}
+          />
         ) : null}
         {item.status !== 'open' ? (
-          <Chip label="重開" onPress={() => onSetStatus(item.id, 'open')} styles={styles} colors={colors} />
+          <Chip
+            label="重開"
+            onPress={() => onSetStatus(item.id, 'open', item.fingerprint)}
+            styles={styles}
+            colors={colors}
+          />
         ) : null}
       </View>
     </View>

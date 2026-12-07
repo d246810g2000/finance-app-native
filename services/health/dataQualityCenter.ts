@@ -11,6 +11,7 @@ import {
   type DataQualityReport,
 } from './dataQualityService';
 import type { DataQualityPrefs, DataQualityReviewStatus } from './dataQualityPrefsService';
+import { dataQualityFingerprint } from './dataQualityFingerprint';
 
 export type DataQualityItemKind =
   | 'duplicate_group'
@@ -29,6 +30,9 @@ export type DataQualityCenterItem = {
   status: DataQualityReviewStatus;
   recordIds: string[];
   records: RawRecord[];
+  fingerprint: string;
+  /** prefs 曾標記已處理，但資料指紋已變 */
+  staleReview?: boolean;
   audit?: RecordAuditFinding;
 };
 
@@ -39,6 +43,9 @@ export type DataQualityCenterReport = {
   reviewedCount: number;
   ignoredCount: number;
   infoCount: number;
+  auditFindingLimit: number;
+  auditFindingShown: number;
+  auditFindingTotal: number;
 };
 
 function recordIdsOf(records: RawRecord[]): string[] {
@@ -47,8 +54,17 @@ function recordIdsOf(records: RawRecord[]): string[] {
     .filter(Boolean);
 }
 
-function statusOf(prefs: DataQualityPrefs, id: string): DataQualityReviewStatus {
-  return prefs.byId[id]?.status ?? 'open';
+function resolveStatus(
+  prefs: DataQualityPrefs,
+  id: string,
+  fingerprint: string,
+): { status: DataQualityReviewStatus; staleReview: boolean } {
+  const pref = prefs.byId[id];
+  if (!pref || pref.status === 'open') return { status: 'open', staleReview: false };
+  if (!pref.fingerprint || pref.fingerprint !== fingerprint) {
+    return { status: 'open', staleReview: true };
+  }
+  return { status: pref.status, staleReview: false };
 }
 
 export function buildDataQualityCenter(
@@ -61,58 +77,91 @@ export function buildDataQualityCenter(
   const prefs = options.prefs ?? { byId: {} };
   const base = buildDataQualityReport(records, options);
   const items: DataQualityCenterItem[] = [];
+  const auditLimit = options.auditLimit ?? 80;
 
   for (const group of base.duplicateGroups) {
     const id = `dup:${group.key}`;
+    const recordIds = recordIdsOf(group.records);
+    const fingerprint = dataQualityFingerprint(recordIds, {
+      count: group.records.length,
+      amountTwd: group.amountTwd,
+    });
+    const resolved = resolveStatus(prefs, id, fingerprint);
     items.push({
       id,
       kind: 'duplicate_group',
       lane: 'review',
       title: '疑似重複記帳',
-      detail: `${group.dateKey} · $${Math.round(group.amountTwd).toLocaleString()} · ${group.category}${group.subcategory ? `／${group.subcategory}` : ''} · ${group.account || '—'}`,
+      detail: `${group.dateKey} · $${Math.round(group.amountTwd).toLocaleString()} · ${group.category}${group.subcategory ? `／${group.subcategory}` : ''} · ${group.account || '—'}${resolved.staleReview ? ' · 資料已變動，請再檢查' : ''}`,
       count: group.records.length,
-      status: statusOf(prefs, id),
-      recordIds: recordIdsOf(group.records),
+      status: resolved.status,
+      recordIds,
       records: group.records,
+      fingerprint,
+      staleReview: resolved.staleReview,
     });
   }
 
   const untaggedGroups = groupUntaggedRecords(records, options);
   for (const group of untaggedGroups) {
     const id = `untagged:${group.label}`;
+    const recordIds = recordIdsOf(group.records);
+    const fingerprint = dataQualityFingerprint(recordIds, {
+      count: group.count,
+      amountTwd: group.amountTwd,
+    });
+    const resolved = resolveStatus(prefs, id, fingerprint);
     items.push({
       id,
       kind: 'untagged_bucket',
       lane: 'review',
       title: `未標專案：${group.label}`,
-      detail: `${group.count} 筆 · $${Math.round(group.amountTwd).toLocaleString()}`,
+      detail: `${group.count} 筆 · $${Math.round(group.amountTwd).toLocaleString()}${resolved.staleReview ? ' · 資料已變動，請再檢查' : ''}`,
       count: group.count,
-      status: statusOf(prefs, id),
-      recordIds: recordIdsOf(group.records),
+      status: resolved.status,
+      recordIds,
       records: group.records,
+      fingerprint,
+      staleReview: resolved.staleReview,
     });
   }
 
-  const audit = auditRecords(records, { limit: options.auditLimit ?? 80 });
+  const audit = auditRecords(records, { limit: auditLimit });
+  const auditFindingTotal = (audit.bySeverity.high || 0) + (audit.bySeverity.medium || 0);
+  let auditFindingShown = 0;
   for (const finding of audit.findings) {
     if (finding.severity !== 'high' && finding.severity !== 'medium') continue;
+    auditFindingShown += 1;
     const id = `audit:${finding.id}`;
     const raw = records.find((row) => String(row.id || row.uid || '') === finding.recordId);
+    const recordIds = finding.recordId ? [finding.recordId] : [];
+    const fingerprint = dataQualityFingerprint(recordIds);
+    const resolved = resolveStatus(prefs, id, fingerprint);
     items.push({
       id,
       kind: 'audit_finding',
       lane: 'review',
       title: finding.reason || finding.kind,
-      detail: `${finding.date} · $${Math.round(Math.abs(finding.amount)).toLocaleString()} · ${finding.category}${finding.sub ? `／${finding.sub}` : ''}${finding.suggestProject ? ` → 建議「${finding.suggestProject}」` : ''}`,
+      detail: `${finding.date} · $${Math.round(Math.abs(finding.amount)).toLocaleString()} · ${finding.category}${finding.sub ? `／${finding.sub}` : ''}${finding.suggestProject ? ` → 建議「${finding.suggestProject}」` : ''}${resolved.staleReview ? ' · 資料已變動，請再檢查' : ''}`,
       count: 1,
-      status: statusOf(prefs, id),
-      recordIds: finding.recordId ? [finding.recordId] : [],
+      status: resolved.status,
+      recordIds,
       records: raw ? [raw] : [],
+      fingerprint,
+      staleReview: resolved.staleReview,
       audit: finding,
     });
   }
 
   const infoHints: Array<{ id: string; title: string; count: number; detail: string }> = [];
+  if (auditFindingTotal > auditFindingShown) {
+    infoHints.push({
+      id: 'info:audit-truncated',
+      title: '稽核結果已截斷',
+      count: auditFindingTotal,
+      detail: `目前顯示 ${auditFindingShown}／共 ${auditFindingTotal} 筆（上限 ${auditLimit}）`,
+    });
+  }
   if (base.futureDatedCount > 0) {
     infoHints.push({
       id: 'info:future-dated',
@@ -146,6 +195,8 @@ export function buildDataQualityCenter(
     });
   }
   for (const hint of infoHints) {
+    const fingerprint = dataQualityFingerprint([], { count: hint.count });
+    const resolved = resolveStatus(prefs, hint.id, fingerprint);
     items.push({
       id: hint.id,
       kind: 'info_hint',
@@ -153,9 +204,11 @@ export function buildDataQualityCenter(
       title: hint.title,
       detail: hint.detail,
       count: hint.count,
-      status: statusOf(prefs, hint.id),
+      status: resolved.status,
       recordIds: [],
       records: [],
+      fingerprint,
+      staleReview: resolved.staleReview,
     });
   }
 
@@ -186,6 +239,9 @@ export function buildDataQualityCenter(
     reviewedCount,
     ignoredCount,
     infoCount,
+    auditFindingLimit: auditLimit,
+    auditFindingShown,
+    auditFindingTotal,
   };
 }
 

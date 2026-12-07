@@ -43,17 +43,62 @@ describe('dataQualityCenter', () => {
   it('respects reviewed/ignored prefs in openReviewCount', () => {
     const rows = [record({}), record({})];
     const first = buildDataQualityCenter(rows, { today: new Date(2026, 9, 1) });
-    const dupId = first.items.find((item) => item.kind === 'duplicate_group')!.id;
+    const dup = first.items.find((item) => item.kind === 'duplicate_group')!;
     const second = buildDataQualityCenter(rows, {
       today: new Date(2026, 9, 1),
       prefs: {
         byId: {
-          [dupId]: { status: 'ignored', updatedAt: '2026-12-01T00:00:00.000Z' },
+          [dup.id]: {
+            status: 'ignored',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            fingerprint: dup.fingerprint,
+          },
         },
       },
     });
     expect(second.openReviewCount).toBe(first.openReviewCount - 1);
     expect(second.ignoredCount).toBe(1);
+  });
+
+  it('reopens untagged review when new records change the fingerprint', () => {
+    const firstRows = [record({ id: 'u1', 專案: '', 子分類: '午餐', 金額: '200' })];
+    const first = buildDataQualityCenter(firstRows, { today: new Date(2026, 9, 1) });
+    const untagged = first.items.find((item) => item.kind === 'untagged_bucket')!;
+    const withPrefs = buildDataQualityCenter(firstRows, {
+      today: new Date(2026, 9, 1),
+      prefs: {
+        byId: {
+          [untagged.id]: {
+            status: 'reviewed',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+            fingerprint: untagged.fingerprint,
+          },
+        },
+      },
+    });
+    expect(withPrefs.items.find((item) => item.id === untagged.id)?.status).toBe('reviewed');
+
+    const grown = buildDataQualityCenter(
+      [
+        ...firstRows,
+        record({ id: 'u2', 專案: '', 子分類: '午餐', 金額: '300' }),
+      ],
+      {
+        today: new Date(2026, 9, 1),
+        prefs: {
+          byId: {
+            [untagged.id]: {
+              status: 'reviewed',
+              updatedAt: '2026-12-01T00:00:00.000Z',
+              fingerprint: untagged.fingerprint,
+            },
+          },
+        },
+      },
+    );
+    const after = grown.items.find((item) => item.id === untagged.id)!;
+    expect(after.status).toBe('open');
+    expect(after.staleReview).toBe(true);
   });
 
   it('keeps info hints out of openReviewCount', () => {
