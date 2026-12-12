@@ -6,24 +6,69 @@ export interface StockPriceQuote {
   close: number;
 }
 
+/** Per-symbol sync bookkeeping: lets the app retry only what actually failed. */
+export interface StockPriceMeta {
+  /** Last network attempt (success or failure). */
+  lastAttemptAt: string;
+  /** Last successful fetch. */
+  lastSuccessAt?: string;
+  /** Newest quote date present for this symbol. */
+  lastQuoteDate?: string;
+  /** Last failure message; cleared after a success. */
+  lastError?: string;
+  /** Consecutive failed attempts. */
+  failureCount: number;
+}
+
 export interface StockPriceCache {
-  version: 1 | 2;
+  version: 1 | 2 | 3;
   syncedAt: string | null;
   prices: Record<string, Record<string, number>>;
+  /** Absent on legacy caches until the next sync upgrades the file. */
+  meta?: Record<string, StockPriceMeta>;
 }
 
 export interface StockPriceSyncResult {
   cache: StockPriceCache;
   errors: string[];
   updatedSymbols: string[];
+  failedSymbols: string[];
+  skippedSymbols: string[];
 }
+
+export interface StockQuoteFreshness {
+  symbol: string;
+  latestDate?: string;
+  lastAttemptAt?: string;
+  lastError?: string;
+  failureCount: number;
+  hasQuote: boolean;
+  /** The newest cached close is older than the freshness window. */
+  stale: boolean;
+  /** Calendar days between the newest close and today. */
+  daysOld: number | null;
+}
+
+export interface StockQuoteFreshnessSummary {
+  total: number;
+  priced: number;
+  missing: number;
+  stale: number;
+  failed: number;
+  staleSymbols: string[];
+  missingSymbols: string[];
+  failedSymbols: string[];
+  failures: Array<{ symbol: string; message: string }>;
+}
+
+export const DEFAULT_STALE_QUOTE_DAYS = 10;
 
 const CACHE_FILE_NAME = 'stock_daily_prices.json';
 const API_BASE = 'https://api.finmindtrade.com/api/v4/data';
 const dateIndexCache = new WeakMap<StockPriceCache, Map<string, string[]>>();
 
 export function createEmptyStockPriceCache(): StockPriceCache {
-  return { version: 2, syncedAt: null, prices: {} };
+  return { version: 3, syncedAt: null, prices: {}, meta: {} };
 }
 
 export function toCacheDate(value: Date): string {
@@ -37,7 +82,7 @@ function toApiDate(value: Date): string {
 function isCache(value: unknown): value is StockPriceCache {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<StockPriceCache>;
-  return (candidate.version === 1 || candidate.version === 2)
+  return (candidate.version === 1 || candidate.version === 2 || candidate.version === 3)
     && typeof candidate.prices === 'object'
     && candidate.prices !== null;
 }
@@ -46,6 +91,7 @@ export function mergeStockPriceCache(
   cache: StockPriceCache,
   quotes: StockPriceQuote[],
   syncedAt = new Date(),
+  meta: Record<string, StockPriceMeta> = {},
 ): StockPriceCache {
   const prices = { ...cache.prices };
 
@@ -58,9 +104,10 @@ export function mergeStockPriceCache(
   });
 
   return {
-    version: 2,
+    version: 3,
     syncedAt: syncedAt.toISOString(),
     prices,
+    meta: { ...(cache.meta || {}), ...meta },
   };
 }
 
@@ -79,6 +126,105 @@ function getDateIndex(cache: StockPriceCache, symbol: string): string[] {
 
 function datesOnOrBefore(cache: StockPriceCache, symbol: string, maxDate: string): string[] {
   return getDateIndex(cache, symbol).filter(date => date <= maxDate);
+}
+
+function cacheDateToTime(value: string): number | null {
+  if (!/^\d{8}$/.test(value)) return null;
+  return new Date(
+    Number(value.slice(0, 4)),
+    Number(value.slice(4, 6)) - 1,
+    Number(value.slice(6, 8)),
+  ).getTime();
+}
+
+function isSameCacheDate(iso: string | undefined, today: Date): boolean {
+  if (!iso) return false;
+  const date = new Date(iso);
+  return !Number.isNaN(date.getTime()) && toCacheDate(date) === toCacheDate(today);
+}
+
+/**
+ * Freshness is evaluated per held symbol. A quote is stale when its newest close
+ * is older than `staleAfterDays`; long holidays stay inside the default window.
+ */
+export function getQuoteFreshness(
+  cache: StockPriceCache,
+  symbols: string[],
+  options: { today?: Date; staleAfterDays?: number } = {},
+): StockQuoteFreshness[] {
+  const today = options.today || new Date();
+  const staleAfterDays = options.staleAfterDays ?? DEFAULT_STALE_QUOTE_DAYS;
+  const maxDate = toCacheDate(today);
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+
+  return Array.from(new Set(symbols.filter(Boolean))).map(symbol => {
+    const dates = datesOnOrBefore(cache, symbol, maxDate);
+    const latestDate = dates[dates.length - 1];
+    const meta = cache.meta?.[symbol];
+    const quoteTime = latestDate ? cacheDateToTime(latestDate) : null;
+    const daysOld = quoteTime === null
+      ? null
+      : Math.max(0, Math.round((todayStart - quoteTime) / 86_400_000));
+
+    return {
+      symbol,
+      latestDate,
+      lastAttemptAt: meta?.lastAttemptAt,
+      lastError: meta?.lastError,
+      failureCount: meta?.failureCount ?? 0,
+      hasQuote: Boolean(latestDate),
+      stale: Boolean(latestDate) && daysOld !== null && daysOld > staleAfterDays,
+      daysOld,
+    };
+  });
+}
+
+export function summarizeQuoteFreshness(
+  cache: StockPriceCache,
+  symbols: string[],
+  options: { today?: Date; staleAfterDays?: number } = {},
+): StockQuoteFreshnessSummary {
+  const rows = getQuoteFreshness(cache, symbols, options);
+  const stale = rows.filter(row => row.stale);
+  const missing = rows.filter(row => !row.hasQuote);
+  const failed = rows.filter(row => row.failureCount > 0);
+
+  return {
+    total: rows.length,
+    priced: rows.length - missing.length,
+    missing: missing.length,
+    stale: stale.length,
+    failed: failed.length,
+    staleSymbols: stale.map(row => row.symbol),
+    missingSymbols: missing.map(row => row.symbol),
+    failedSymbols: failed.map(row => row.symbol),
+    failures: failed.map(row => ({
+      symbol: row.symbol,
+      message: row.lastError || '同步失敗',
+    })),
+  };
+}
+
+/**
+ * Only refetch what is missing, failed, or was not attempted today. A successful
+ * intraday fetch is left alone so opening the page repeatedly does not hit FinMind.
+ */
+export function getSymbolsNeedingSync(
+  cache: StockPriceCache,
+  symbols: string[],
+  today = new Date(),
+  force = false,
+): string[] {
+  const uniqueSymbols = Array.from(new Set(symbols.filter(Boolean)));
+  if (force || cache.version < 2) return uniqueSymbols;
+
+  return uniqueSymbols.filter(symbol => {
+    const meta = cache.meta?.[symbol];
+    const hasPrices = Object.keys(cache.prices[symbol] || {}).length > 0;
+    if (!hasPrices || !meta?.lastAttemptAt) return true;
+    if (meta.failureCount > 0) return true;
+    return !isSameCacheDate(meta.lastAttemptAt, today);
+  });
 }
 
 export async function loadStockPriceCache(): Promise<StockPriceCache> {
@@ -244,32 +390,33 @@ export async function syncStockPrices(
   const today = options.today || new Date();
   const uniqueSymbols = Array.from(new Set(symbols.filter(Boolean)));
   let cache = await loadStockPriceCache();
-  const sameDay = Boolean(cache.syncedAt && toCacheDate(new Date(cache.syncedAt)) === toCacheDate(today));
-  // Version 1 caches used the old short sync window. Refresh once with the longer
-  // window so period returns have enough history.
-  const needsHistoryBackfill = cache.version < 2;
+  const pendingSymbols = getSymbolsNeedingSync(cache, uniqueSymbols, today, options.force);
 
-  if (
-    !options.force
-    && !needsHistoryBackfill
-    && sameDay
-    && uniqueSymbols.every(symbol => Object.keys(cache.prices[symbol] || {}).length > 0)
-  ) {
-    return { cache, errors: [], updatedSymbols: [] };
+  if (pendingSymbols.length === 0) {
+    return {
+      cache,
+      errors: [],
+      updatedSymbols: [],
+      failedSymbols: [],
+      skippedSymbols: uniqueSymbols,
+    };
   }
 
   const startDate = new Date(today);
   startDate.setDate(startDate.getDate() - (options.days || 400));
   const errors: string[] = [];
   const updatedSymbols: string[] = [];
+  const failedSymbols: string[] = [];
   const quotes: StockPriceQuote[] = [];
+  const metaUpdates: Record<string, StockPriceMeta> = {};
 
-  const workerCount = Math.max(1, Math.min(options.concurrency || 4, uniqueSymbols.length || 1));
+  const workerCount = Math.max(1, Math.min(options.concurrency || 4, pendingSymbols.length || 1));
   let cursor = 0;
   const workers = Array.from({ length: workerCount }, async () => {
-    while (cursor < uniqueSymbols.length) {
-      const symbol = uniqueSymbols[cursor];
+    while (cursor < pendingSymbols.length) {
+      const symbol = pendingSymbols[cursor];
       cursor += 1;
+      const previousMeta = cache.meta?.[symbol];
       try {
         const symbolQuotes = await fetchSymbolPrices(symbol, startDate, {
           timeoutMs: Math.max(1000, options.timeoutMs || 15000),
@@ -277,19 +424,46 @@ export async function syncStockPrices(
         });
         quotes.push(...symbolQuotes);
         if (symbolQuotes.length > 0) updatedSymbols.push(symbol);
+        const fetchedDates = symbolQuotes.map(quote => quote.date).sort();
+        const cachedDates = Object.keys(cache.prices[symbol] || {}).sort();
+        metaUpdates[symbol] = {
+          lastAttemptAt: today.toISOString(),
+          lastSuccessAt: today.toISOString(),
+          lastQuoteDate: fetchedDates[fetchedDates.length - 1]
+            || previousMeta?.lastQuoteDate
+            || cachedDates[cachedDates.length - 1],
+          lastError: undefined,
+          failureCount: 0,
+        };
       } catch (error: any) {
-        errors.push(`${symbol}: ${error?.message || '同步失敗'}`);
+        const message = error?.message || '同步失敗';
+        const cachedDates = Object.keys(cache.prices[symbol] || {}).sort();
+        errors.push(`${symbol}: ${message}`);
+        failedSymbols.push(symbol);
+        metaUpdates[symbol] = {
+          lastAttemptAt: today.toISOString(),
+          lastSuccessAt: previousMeta?.lastSuccessAt,
+          lastQuoteDate: previousMeta?.lastQuoteDate || cachedDates[cachedDates.length - 1],
+          lastError: message,
+          failureCount: (previousMeta?.failureCount ?? 0) + 1,
+        };
       }
     }
   });
   await Promise.all(workers);
 
-  cache = mergeStockPriceCache(cache, quotes, today);
+  cache = mergeStockPriceCache(cache, quotes, today, metaUpdates);
   try {
     await saveStockPriceCache(cache);
   } catch (error: any) {
     errors.push(`快取寫入失敗: ${error?.message || '未知錯誤'}`);
   }
 
-  return { cache, errors, updatedSymbols };
+  return {
+    cache,
+    errors,
+    updatedSymbols,
+    failedSymbols,
+    skippedSymbols: uniqueSymbols.filter(symbol => !pendingSymbols.includes(symbol)),
+  };
 }

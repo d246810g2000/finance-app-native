@@ -70,5 +70,53 @@ describe('buildPortfolioInsights allocation merge', () => {
     expect(tsmcMover?.shares).toBe(80);
     expect(tsmcMover?.change).toBe((2000 - 1900) * 80);
     expect(insights.movers.filter(item => item.symbol === '2330')).toHaveLength(1);
+    expect(insights.dayValuedAt).toBe('20260822');
+    expect(insights.dayValuedFrom).toBe('20260822');
+    expect(insights.dayPnlMixedDates).toBe(false);
+  });
+
+  it('flags day P&L built from more than one quote date', () => {
+    const positions: StockPosition[] = [
+      makePosition({
+        id: 'personal¦股票¦A',
+        name: 'A',
+        symbol: 'A',
+        shares: 10,
+        totalCost: 1000,
+        marketValue: 1100,
+        latestPrice: 110,
+        latestPriceDate: '20260822',
+        unrealizedPnl: 100,
+      }),
+      makePosition({
+        id: 'personal¦股票¦B',
+        name: 'B',
+        symbol: 'B',
+        shares: 10,
+        totalCost: 1000,
+        marketValue: 1050,
+        latestPrice: 105,
+        latestPriceDate: '20260821',
+        unrealizedPnl: 50,
+      }),
+      makePosition({
+        id: 'personal¦股票¦C',
+        name: 'C',
+        symbol: 'C',
+        shares: 10,
+        totalCost: 1000,
+        latestPrice: 100,
+        latestPriceDate: '20260820',
+      }),
+    ];
+
+    const insights = buildPortfolioInsights(positions, [], {
+      A: { symbol: 'A', date: '20260821', close: 100 },
+      B: { symbol: 'B', date: '20260820', close: 100 },
+    });
+
+    expect(insights.dayValuedFrom).toBe('20260821');
+    expect(insights.dayValuedAt).toBe('20260822');
+    expect(insights.dayPnlMixedDates).toBe(true);
   });
 });

@@ -31,7 +31,8 @@ import { InvestmentPnlRow } from '../investmentPnlViewModel';
 
 export type InvestmentSheetContent =
   | { kind: 'movers'; title: string; items: PositionMover[] }
-  | { kind: 'missingPrices'; title: string; items: StockPosition[] }
+  | { kind: 'missingPrices'; title: string; items: StockPosition[]; statusLabel?: string }
+  | { kind: 'syncErrors'; title: string; errors: string[] }
   | { kind: 'monthTrades'; title: string; trades: StockTrade[] }
   | {
     kind: 'position';
@@ -81,10 +82,12 @@ const PositionListItem = memo(function PositionListItem({
   item,
   colors,
   styles,
+  statusLabel,
 }: {
   item: StockPosition;
   colors: AppColors;
   styles: ReturnType<typeof createStyles>;
+  statusLabel?: string;
 }) {
   return (
     <View style={styles.row}>
@@ -95,9 +98,26 @@ const PositionListItem = memo(function PositionListItem({
         </Text>
         <Text style={styles.rowMeta}>
           {formatDecimal(item.shares)} 股 · 成本 ${item.averageCost.toFixed(2)} · {item.account}
+          {item.latestPriceDate ? ` · 至 ${formatDate(item.latestPriceDate)}` : ''}
         </Text>
       </View>
-      <Text style={[styles.rowValue, { color: colors.yellow }]}>缺收盤價</Text>
+      <Text style={[styles.rowValue, { color: colors.yellow }]}>
+        {statusLabel || '缺收盤價'}
+      </Text>
+    </View>
+  );
+});
+
+const StringListItem = memo(function StringListItem({
+  item,
+  styles,
+}: {
+  item: string;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  return (
+    <View style={styles.row}>
+      <Text style={styles.rowTitle} numberOfLines={3}>{item}</Text>
     </View>
   );
 });
@@ -158,6 +178,9 @@ export default function InvestmentDetailSheet({
     if (content.kind === 'monthTrades') {
       return `${content.trades.length} 筆交易`;
     }
+    if (content.kind === 'syncErrors') {
+      return `${content.errors.length} 則訊息`;
+    }
     return `${content.items.length} 項`;
   }, [content]);
 
@@ -172,23 +195,35 @@ export default function InvestmentDetailSheet({
     if (!content) return [];
     if (content.kind === 'movers') return content.items;
     if (content.kind === 'missingPrices') return content.items;
+    if (content.kind === 'syncErrors') return content.errors;
     if (content.kind === 'monthTrades') return content.trades;
     return [];
   }, [content]);
 
-  const renderItem = useCallback(({ item }: { item: PositionMover | StockPosition | StockTrade }) => {
+  const renderItem = useCallback(({ item }: { item: PositionMover | StockPosition | StockTrade | string }) => {
+    if (typeof item === 'string') {
+      return <StringListItem item={item} styles={styles} />;
+    }
     if (content?.kind === 'monthTrades') {
       return <TradeListItem item={item as StockTrade} colors={colors} styles={styles} />;
     }
     if (content?.kind === 'movers') {
       return <MoverListItem item={item as PositionMover} colors={colors} styles={styles} />;
     }
-    return <PositionListItem item={item as StockPosition} colors={colors} styles={styles} />;
-  }, [colors, content?.kind, styles]);
+    return (
+      <PositionListItem
+        item={item as StockPosition}
+        colors={colors}
+        styles={styles}
+        statusLabel={content?.kind === 'missingPrices' ? content.statusLabel : undefined}
+      />
+    );
+  }, [colors, content, styles]);
 
-  const keyExtractor = useCallback((item: PositionMover | StockPosition | StockTrade, index: number) => (
-    'id' in item && item.id ? item.id : `row-${index}`
-  ), []);
+  const keyExtractor = useCallback((item: PositionMover | StockPosition | StockTrade | string, index: number) => {
+    if (typeof item === 'string') return `text-${index}`;
+    return item.id ? item.id : `row-${index}`;
+  }, []);
 
   if (!content) return null;
 

@@ -4,6 +4,10 @@ import { formatDecimal } from '../../../utils/format';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors } from '../../../theme';
 import { InvestmentPnlRow } from '../investmentPnlViewModel';
+import {
+  currentHoldingIsFullyPriced,
+  currentHoldingValuation,
+} from '../../../services/investment/portfolioService';
 import type { InvestmentPnlSortKey } from './investmentPnlTableSort';
 import {
   createInvestmentTableStyles,
@@ -31,8 +35,13 @@ const HoldingsPnlRowCells = React.memo(function HoldingsPnlRowCells({
   totalMarketValue: number;
 }) {
   const pnl = row.unrealizedPnl || 0;
-  const hasPrice = row.marketValue !== undefined;
-  const valueColor = hasPrice ? tablePnlColor(pnl, colors) : colors.yellow;
+  const fullyPriced = currentHoldingIsFullyPriced(row);
+  const valuation = currentHoldingValuation(row);
+  const hasPnl = row.unrealizedPnl !== undefined;
+  const valueColor = hasPnl ? tablePnlColor(pnl, colors) : colors.yellow;
+  const missingLabel = (row.pricedMarketValue ?? row.marketValue ?? 0) > 0
+    ? '部分缺價'
+    : '無法評價';
 
   return (
     <View style={styles.tableRow}>
@@ -46,8 +55,10 @@ const HoldingsPnlRowCells = React.memo(function HoldingsPnlRowCells({
       <TableDataCell styles={styles} primary={formatQuotePrice(row.latestPrice)} />
       <TableDataCell
         styles={styles}
-        primary={hasPrice ? formatTableMoney(pnl, true) : '—'}
-        secondary={row.unrealizedPnlPercent === undefined ? '無法評價' : formatTablePercent(row.unrealizedPnlPercent, true)}
+        primary={hasPnl ? formatTableMoney(pnl, true) : '—'}
+        secondary={row.unrealizedPnlPercent === undefined
+          ? (fullyPriced ? '無法評價' : missingLabel)
+          : formatTablePercent(row.unrealizedPnlPercent, true)}
         primaryColor={valueColor}
         secondaryColor={row.unrealizedPnlPercent === undefined ? colors.textMuted : tablePnlColor(row.unrealizedPnlPercent, colors)}
       />
@@ -59,8 +70,11 @@ const HoldingsPnlRowCells = React.memo(function HoldingsPnlRowCells({
       />
       <TableDataCell
         styles={styles}
-        primary={hasPrice ? formatTableMoney(row.marketValue ?? 0) : '—'}
-        secondary={hasPrice && totalMarketValue > 0 ? formatTablePercent(((row.marketValue || 0) / totalMarketValue) * 100) : '—'}
+        primary={formatTableMoney(valuation)}
+        primaryColor={fullyPriced ? undefined : colors.onSurfaceVariant}
+        secondary={totalMarketValue > 0
+          ? `${formatTablePercent((valuation / totalMarketValue) * 100)}${fullyPriced ? '' : ' · 成本計'}`
+          : '—'}
       />
       {(['return5d', 'return20d', 'returnYtd'] as const).map(key => (
         <TableDataCell

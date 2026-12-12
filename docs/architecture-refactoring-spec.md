@@ -395,6 +395,53 @@ plugins/
 
 ---
 
+## Phase 6：投資可信度（P6）
+
+投資頁的持股成本、報價與歷史資產需可追溯。先修資料正確性，再處理估值口徑；不要新增交易寫入或第二套持倉狀態。
+
+### 6.1 Investment Lot & FIFO Accuracy（✅）
+
+- 交易身分：`ownership ¦ account ¦ symbol`；無代號才用正規化名稱 fallback，避免 `0050` 與「元大台灣50」被拆成兩檔。
+- FIFO 排序：日期 → 時間 → 原始紀錄順序 → 備註行號。
+- 賣出消耗 lot 剩餘成本 `matchedCost`；已實現損益 = `saleProceeds - matchedCost`。
+- 備註成本價僅作核對；差異超過 `amountTolerance` 進 `qualityIssues`。
+- 超額賣出／缺買進批次 → `unmatched_sell`，不丟棄剩餘股數、不臆造成本。
+- 個人／共享／帳戶各自獨立 lot book。
+- 檔案：`stockTradeTypes.ts`、`stockTradeService.ts`、`portfolioService.ts`。
+
+**驗收**：跨批次 FIFO（200@200＋100@260 賣 250@220）、代號／名稱混用、同日時間排序、超額賣出、個人／共享分離測試通過。
+
+### 6.2 Quote Data Quality（✅）
+
+- 每檔報價記錄 `lastAttemptAt`／`lastSuccessAt`／`lastQuoteDate`／`lastError`／`failureCount`；只重試缺價、失敗或今天尚未嘗試的股票。
+- `getQuoteFreshness()`／`summarizeQuoteFreshness()` 區分缺價、過期（預設 10 天）與同步失敗；健康頁淨資產同步標示過期檔數。
+- 今日損益只採 `movers` 實際使用的報價日期，`dayValuedFrom`／`dayPnlMixedDates` 可判斷是否混用不同交易日。
+- UI 資料狀態顯示「報價過期／同步失敗」，並可查看明細。
+
+### 6.3 Historical Month-End Valuation（待辦）
+
+- 歷史資產曲線用「當時持股 × 當時月底收盤」，非最新價回推。
+- 先排除超過 `throughDate` 的交易，再算持倉。
+
+### 6.4 Unified Market Value（✅）
+
+- `CurrentHolding` 拆出 `pricedMarketValue`／`pricedCost`／`unpricedCost`／`unpricedShares`／`valuation`／`fullyPriced`。
+- 總市值一律為 `pricedMarketValue + unpricedCost`；缺價持股以成本計並在首頁卡與庫存表標示。
+- 未實現損益與報酬率只使用有報價的股數；首頁、庫存分析、健檢淨資產共用同一口徑。
+
+### 6.5 Portfolio Return（待辦）
+
+- 以 Modified Dietz 計算期間報酬，現金流（買入／賣出／股息）按時間加權。
+- 與已實現／未實現損益分開呈現。
+
+### 6.6 Corporate Actions & Fees（待辦）
+
+- 股息區分 `expectedAmount` 與實際入帳 `amount`。
+- 公司配股不可只停在待複核；需有明確持股調整口徑。
+- 交易成本（手續費／證交稅）納入成本與報酬。
+
+---
+
 ## 工作項狀態看板（實作時更新）
 
 | ID | Phase | 項 | 狀態 |
@@ -420,6 +467,12 @@ plugins/
 | P5.2 | 5 | Widget 模板外提 | ✅ |
 | P5.3 | 5 | Assets 優化 | ✅（icon/adaptive 1024；splash 1284×2778；favicon 48；仍共用同一圖稿） |
 | P5.4 | 5 | 文件去重（不合併） | ✅（migrations 歸類；EXCHANGE_RATES invariant） |
+| P6.1 | 6 | Investment Lot & FIFO Accuracy | ✅（symbol-first、時間排序、matchedCost、qualityIssues） |
+| P6.2 | 6 | 報價資料品質 | ✅（per-symbol meta、重試、freshness、過期／失敗 UI） |
+| P6.3 | 6 | 歷史月底估值 | 待辦 |
+| P6.4 | 6 | 統一市值口徑 | ✅（priced/unpriced 拆分、valuation 共用） |
+| P6.5 | 6 | 投資組合報酬（Modified Dietz） | 待辦 |
+| P6.6 | 6 | 公司行動與交易成本 | 待辦 |
 
 ---
 
@@ -448,3 +501,5 @@ plugins/
 | 2026-12-06 | 續：Records／Budget／Upload viewModel + buildSearchMetadata 測 |
 | 2026-12-06 | 續：Search viewModel／FilterRow；assets 正確尺寸 |
 | 2026-12-06 | 收尾：scripts/migrations；no-direct-exchange-rates invariant |
+| 2026-12-10 | Phase 6 P6.1：symbol-first FIFO lot、時間排序、matchedCost、qualityIssues |
+| 2026-12-10 | Phase 6 P6.2／P6.4：per-symbol 報價重試與 freshness、qualityIssues UI、priced/unpriced 市值口徑 |

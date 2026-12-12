@@ -3,6 +3,11 @@ import { formatMoney, formatPercent, pnlColor } from '../investmentFormat';
 import { formatDecimal } from '../../../utils/format';
 import { StyleSheet, Text, View } from 'react-native';
 import { StockPosition, StockRealizedTrade } from '../../../services/investment/portfolioService';
+import {
+  currentHoldingIsFullyPriced,
+  currentHoldingPricedCost,
+  currentHoldingValuation,
+} from '../../../services/investment/portfolioService';
 import { StockOwnership, StockTrade } from '../../../services/investment/stockTradeService';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
@@ -42,8 +47,8 @@ export function buildPositionDetailFromHolding(
     latestPriceDate: holding.latestPriceDate,
     marketValue: holding.marketValue,
     unrealizedPnl: holding.unrealizedPnl,
-    unrealizedPnlPercent: holding.totalCost > 0 && holding.unrealizedPnl !== undefined
-      ? (holding.unrealizedPnl / holding.totalCost) * 100
+    unrealizedPnlPercent: currentHoldingPricedCost(holding) > 0 && holding.unrealizedPnl !== undefined
+      ? (holding.unrealizedPnl / currentHoldingPricedCost(holding)) * 100
       : undefined,
   };
 
@@ -75,6 +80,13 @@ export default function PositionDetailPanel({
   const unrealizedColor = position.unrealizedPnl === undefined
     ? colors.textMuted
     : pnlColor(unrealized, colors);
+  const fullyPriced = pnlMetrics
+    ? currentHoldingIsFullyPriced(pnlMetrics)
+    : position.marketValue !== undefined;
+  const marketValue = pnlMetrics
+    ? currentHoldingValuation(pnlMetrics)
+    : (position.marketValue ?? position.totalCost);
+  const hasMarketValue = pnlMetrics ? true : position.marketValue !== undefined;
   const dayChange = pnlMetrics?.dayChange;
   const dayChangePercent = pnlMetrics?.dayChangePercent;
   const dayColor = dayChange === undefined ? colors.textMuted : pnlColor(dayChange, colors);
@@ -106,8 +118,9 @@ export default function PositionDetailPanel({
           <View style={styles.metricCell}>
             <Text style={styles.metricLabel}>市值</Text>
             <Text style={styles.metricValue}>
-              {position.marketValue === undefined ? '—' : formatMoney(position.marketValue)}
+              {hasMarketValue ? formatMoney(marketValue) : '—'}
             </Text>
+            {!fullyPriced ? <Text style={styles.metricHint}>含成本</Text> : null}
           </View>
           <View style={styles.metricCell}>
             <Text style={styles.metricLabel}>成本</Text>
@@ -115,7 +128,9 @@ export default function PositionDetailPanel({
           </View>
         </View>
         <View style={styles.pnlStrip}>
-          <Text style={styles.pnlStripLabel}>未實現損益</Text>
+          <Text style={styles.pnlStripLabel}>
+            未實現損益{!fullyPriced ? '（僅有價股數）' : ''}
+          </Text>
           <Text style={[styles.pnlStripValue, { color: unrealizedColor }]} selectable>
             {position.unrealizedPnl === undefined
               ? '—'
@@ -201,6 +216,11 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontWeight: '800',
     color: colors.onSurface,
     fontVariant: ['tabular-nums'],
+  },
+  metricHint: {
+    fontSize: 9,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
   pnlStrip: {
     flexDirection: 'row',

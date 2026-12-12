@@ -59,8 +59,13 @@ export default function InvestmentSummaryCard({
         minimumFontScale={0.78}
         selectable
       >
-        {formatMoney(insights.totalMarketValue)}
+        {formatMoney(pnlSummary.totalValuation)}
       </Text>
+      {pnlSummary.missingPriceCount > 0 ? (
+        <Text style={styles.summaryHeadlineHint}>
+          含 {pnlSummary.missingPriceCount} 檔缺收盤價，以成本計
+        </Text>
+      ) : null}
       <View style={styles.segBarContainer}>
         <View style={styles.segBarTrack}>
           {summarySplits.map(split => (
@@ -226,6 +231,12 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontWeight: '800',
     color: colors.onSurface,
     fontVariant: ['tabular-nums'],
+  },
+  summaryHeadlineHint: {
+    marginTop: 2,
+    fontSize: 10,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
   segBarContainer: { marginTop: 14, marginBottom: 14 },
   segBarTrack: {

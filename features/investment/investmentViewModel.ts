@@ -11,15 +11,17 @@ import {
   buildCurrentHoldings,
   buildPortfolio,
   buildPortfolioInsights,
-  type CurrentHolding,
+  type StockPosition,
 } from '../../services/investment/portfolioService';
 import {
   filterByDateRange,
   sumRealizedPnl,
 } from '../../services/investment/investmentFilters';
 import {
+  createEmptyStockPriceCache,
   getLatestQuotes,
   getPreviousQuotes,
+  summarizeQuoteFreshness,
   StockPriceCache,
 } from '../../services/investment/stockPriceService';
 import { StockInfoCache } from '../../services/investment/stockInfoService';
@@ -36,6 +38,8 @@ export interface InvestmentViewModelInput {
   priceCache: StockPriceCache | null;
   startDate: Date;
   endDate: Date;
+  /** Deterministic clock for quote freshness (tests); production uses now. */
+  today?: Date;
 }
 
 export function collectInvestmentSymbols(options: {
@@ -91,13 +95,29 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
       ...accountDividends.map(dividend => dividend.symbol),
     ].filter((symbol): symbol is string => Boolean(symbol)),
   ));
-  const quotes = input.priceCache ? getLatestQuotes(input.priceCache, symbols) : {};
-  const previousQuotes = input.priceCache ? getPreviousQuotes(input.priceCache, symbols) : {};
+  const quotes = input.priceCache ? getLatestQuotes(input.priceCache, symbols, input.today) : {};
+  const previousQuotes = input.priceCache
+    ? getPreviousQuotes(input.priceCache, symbols, input.today)
+    : {};
   const portfolio = buildPortfolio(accountTrades, quotes, accountDividends);
   const insights = buildPortfolioInsights(
     portfolio.positions,
     portfolio.realizedTrades,
     previousQuotes,
+  );
+  const heldSymbols = Array.from(new Set(
+    portfolio.positions
+      .map(position => position.symbol)
+      .filter((symbol): symbol is string => Boolean(symbol)),
+  ));
+  const quoteFreshness = summarizeQuoteFreshness(
+    input.priceCache ?? createEmptyStockPriceCache(),
+    heldSymbols,
+    { today: input.today },
+  );
+  const staleSymbols = new Set(quoteFreshness.staleSymbols);
+  const stalePositions: StockPosition[] = portfolio.positions.filter(
+    position => Boolean(position.symbol && staleSymbols.has(position.symbol)),
   );
   const rangeRealizedTrades = filterByDateRange(portfolio.realizedTrades, input.startDate, input.endDate);
   const rangeDividends = filterByDateRange(accountDividends, input.startDate, input.endDate);
@@ -137,11 +157,15 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
     filteredDividends: accountDividends,
     hasStockData: accountTrades.length > 0
       || accountDividends.length > 0
-      || filteredIssues.length > 0,
+      || filteredIssues.length > 0
+      || portfolio.qualityIssues.length > 0,
     insights,
     assetTimeline: computeInvestmentAssetTimeline(accountTrades, quotes, input.endDate),
     moverByPositionId,
     portfolio,
+    qualityIssues: portfolio.qualityIssues,
+    quoteFreshness,
+    stalePositions,
     rangeFilteredTrades,
     rangeRealizedTrades,
     periodRealizedPnl,

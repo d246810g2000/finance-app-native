@@ -34,12 +34,15 @@ export function sumRealizedPnl(trades: StockRealizedTrade[]): number {
 
 export function matchesPosition(
   trade: StockTrade | StockRealizedTrade,
-  position: { name: string; account: string; ownership: string },
+  position: { name: string; symbol?: string; account: string; ownership: string },
 ): boolean {
+  const sameStock = position.symbol && trade.symbol
+    ? trade.symbol === position.symbol
+    : trade.name === position.name;
+  if (!sameStock) return false;
   if ('kind' in trade && trade.kind === 'dividend') {
-    return trade.name === position.name && trade.ownership === position.ownership;
+    return trade.ownership === position.ownership;
   }
-  return trade.name === position.name
-    && trade.account === position.account
+  return trade.account === position.account
     && trade.ownership === position.ownership;
 }

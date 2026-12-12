@@ -84,8 +84,8 @@ export default function InvestmentPnlSummaryMetrics({
             />
           </Pressable>
         </View>
-        <Text style={styles.metricValue} numberOfLines={1}>{formatMoney(summary.marketValue)}</Text>
-        <Text style={styles.metricPercent}>成本 {formatMoney(summary.evaluatedCost)}</Text>
+        <Text style={styles.metricValue} numberOfLines={1}>{formatMoney(summary.totalValuation)}</Text>
+        <Text style={styles.metricPercent}>成本 {formatMoney(summary.evaluatedCost + summary.unpricedCost)}</Text>
       </View>
     </View>
   );

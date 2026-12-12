@@ -375,6 +375,326 @@ describe('stock note parsing', () => {
   });
 });
 
+function makeTrade(
+  partial: Partial<StockTrade> & Pick<StockTrade, 'id' | 'date' | 'side' | 'name' | 'shares'>,
+): StockTrade {
+  return {
+    sourceId: partial.id,
+    amount: 0,
+    sourceAmount: 0,
+    account: '股票',
+    ownership: 'personal',
+    lineNumber: 1,
+    note: '',
+    ...partial,
+  };
+}
+
+describe('FIFO lot accuracy (P6.1)', () => {
+  it('consumes multiple buy lots FIFO and reports the matched cost', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 200, purchasePrice: 200, amount: 40000, sourceAmount: 40000,
+      }),
+      makeTrade({
+        id: 'b2', date: '20260802', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 260, amount: 26000, sourceAmount: 26000,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 250, costPrice: 212, salePrice: 220, amount: 55000, sourceAmount: 53000,
+      }),
+    ]);
+
+    expect(result.realizedTrades).toHaveLength(1);
+    expect(result.realizedTrades[0]).toMatchObject({
+      kind: 'sell',
+      shares: 250,
+      matchedCost: 53000,
+      unmatchedShares: 0,
+      saleProceeds: 55000,
+      pnl: 2000,
+    });
+    expect(result.realizedTrades[0].costPrice).toBeCloseTo(212, 10);
+    expect(result.realizedPnl).toBe(2000);
+    expect(result.positions).toHaveLength(1);
+    expect(result.positions[0]).toMatchObject({ shares: 50, totalCost: 13000 });
+    expect(result.positions[0].averageCost).toBe(260);
+    expect(result.qualityIssues).toEqual([]);
+  });
+
+  it('keeps FIFO pnl but flags the note cost when it differs from the matched lots', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 200, purchasePrice: 200, amount: 40000, sourceAmount: 40000,
+      }),
+      makeTrade({
+        id: 'b2', date: '20260802', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 260, amount: 26000, sourceAmount: 26000,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 250, costPrice: 200, salePrice: 220, amount: 55000, sourceAmount: 50000,
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      matchedCost: 53000,
+      unmatchedShares: 0,
+      saleProceeds: 55000,
+      pnl: 2000,
+    });
+    expect(result.qualityIssues).toEqual([
+      expect.objectContaining({
+        kind: 'cost_price_mismatch',
+        expectedCost: 53000,
+        noteCost: 50000,
+        difference: -3000,
+      }),
+    ]);
+  });
+
+  it('matches the same ticker even when notes mix a Chinese name and a symbol', () => {
+    const { trades, issues } = deriveStockData([
+      buyRecord({
+        id: 'buy-0050-name',
+        '日期': '20260801',
+        '金額': '42100',
+        '備註': '元大台灣50 84.2 500股',
+      }),
+      sellRecord({
+        id: 'sell-0050',
+        '日期': '20260810',
+        '金額': '42100',
+        '備註': '0050 84.2->88 500股',
+      }),
+    ]);
+
+    expect(issues).toHaveLength(0);
+    const result = buildPortfolio(trades);
+
+    expect(result.positions).toHaveLength(0);
+    expect(result.realizedTrades).toHaveLength(1);
+    expect(result.realizedTrades[0]).toMatchObject({
+      symbol: '0050',
+      matchedCost: 42100,
+      unmatchedShares: 0,
+      saleProceeds: 44000,
+      pnl: 1900,
+    });
+    expect(result.qualityIssues).toEqual([]);
+  });
+
+  it('orders same-day trades by time, not by note/record order', () => {
+    const buy = buyRecord({
+      id: 'same-day-buy',
+      '日期': '20260810',
+      '時間': '0900',
+      '金額': '20000',
+      '備註': '鴻海 200 100股',
+    });
+    const sell = sellRecord({
+      id: 'same-day-sell',
+      '日期': '20260810',
+      '時間': '1300',
+      '金額': '20000',
+      '備註': '鴻海 200->220 100股',
+    });
+
+    const chronological = deriveStockData([sell, buy]).trades;
+    const matched = buildPortfolio(chronological);
+    expect(matched.realizedTrades[0]).toMatchObject({ unmatchedShares: 0, pnl: 2000 });
+    expect(matched.qualityIssues).toEqual([]);
+
+    const inverted = deriveStockData([
+      { ...buy, '時間': '1300' },
+      { ...sell, '時間': '0900' },
+    ]).trades;
+    const unmatched = buildPortfolio(inverted);
+    expect(unmatched.realizedTrades[0]).toMatchObject({ unmatchedShares: 100, pnl: 0 });
+    expect(unmatched.qualityIssues).toEqual([
+      expect.objectContaining({ kind: 'unmatched_sell', unmatchedShares: 100 }),
+    ]);
+  });
+
+  it('keeps the original record order when date and time are equal', () => {
+    const buy = makeTrade({
+      id: 'tie-buy', date: '20260810', side: 'buy', name: '鴻海', symbol: '2317',
+      shares: 100, purchasePrice: 200, amount: 20000, sourceAmount: 20000,
+    });
+    const sell = makeTrade({
+      id: 'tie-sell', date: '20260810', side: 'sell', name: '鴻海', symbol: '2317',
+      shares: 100, costPrice: 200, salePrice: 220, amount: 22000, sourceAmount: 20000,
+    });
+
+    expect(buildPortfolio([buy, sell]).qualityIssues).toEqual([]);
+    expect(buildPortfolio([sell, buy]).qualityIssues).toEqual([
+      expect.objectContaining({ kind: 'unmatched_sell', unmatchedShares: 100 }),
+    ]);
+  });
+
+  it('reports unmatched shares instead of inventing cost for an over-sell', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 200, amount: 20000, sourceAmount: 20000,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 150, costPrice: 200, salePrice: 220, amount: 33000, sourceAmount: 30000,
+      }),
+    ]);
+
+    expect(result.positions).toHaveLength(0);
+    expect(result.realizedTrades[0]).toMatchObject({
+      shares: 150,
+      matchedCost: 20000,
+      unmatchedShares: 50,
+      saleProceeds: 22000,
+      pnl: 2000,
+    });
+    expect(result.qualityIssues).toEqual([
+      expect.objectContaining({
+        kind: 'unmatched_sell',
+        tradeId: 's1',
+        unmatchedShares: 50,
+      }),
+    ]);
+  });
+
+  it('reports a sell with no buy lot as a data-quality issue', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 100, costPrice: 200, salePrice: 220, amount: 22000, sourceAmount: 20000,
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      matchedCost: 0,
+      unmatchedShares: 100,
+      saleProceeds: 0,
+      pnl: 0,
+    });
+    expect(result.qualityIssues[0]).toMatchObject({
+      kind: 'unmatched_sell',
+      unmatchedShares: 100,
+    });
+  });
+
+  it('flags a note cost price that disagrees with the FIFO cost basis', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 100, amount: 10000, sourceAmount: 10000,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 100, costPrice: 90, salePrice: 120, amount: 12000, sourceAmount: 9000,
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({ matchedCost: 10000, pnl: 2000 });
+    expect(result.qualityIssues).toEqual([
+      expect.objectContaining({
+        kind: 'cost_price_mismatch',
+        tradeId: 's1',
+        expectedCost: 10000,
+        noteCost: 9000,
+        difference: -1000,
+      }),
+    ]);
+  });
+
+  it('does not let a personal sell consume a shared lot', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'p-buy', date: '20260801', side: 'buy', name: '台積電', symbol: '2330',
+        shares: 100, purchasePrice: 1000, amount: 100000, sourceAmount: 100000,
+      }),
+      makeTrade({
+        id: 's-buy', date: '20260801', side: 'buy', name: '台積電', symbol: '2330',
+        shares: 100, purchasePrice: 1000, amount: 100000, sourceAmount: 100000,
+        account: '共享股票帳戶', ownership: 'shared',
+      }),
+      makeTrade({
+        id: 'p-sell', date: '20260803', side: 'sell', name: '台積電', symbol: '2330',
+        shares: 100, costPrice: 1000, salePrice: 1100, amount: 110000, sourceAmount: 100000,
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      ownership: 'personal',
+      matchedCost: 100000,
+      unmatchedShares: 0,
+      pnl: 10000,
+    });
+    expect(result.positions).toHaveLength(1);
+    expect(result.positions[0]).toMatchObject({
+      ownership: 'shared',
+      account: '共享股票帳戶',
+      shares: 100,
+      totalCost: 100000,
+    });
+    expect(result.qualityIssues).toEqual([]);
+  });
+
+  it('keeps separate lot books per securities account', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'a-buy', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 200, amount: 20000, sourceAmount: 20000,
+        account: '股票',
+      }),
+      makeTrade({
+        id: 'b-buy', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 200, amount: 20000, sourceAmount: 20000,
+        account: '玉山證券',
+      }),
+      makeTrade({
+        id: 'b-sell', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 100, costPrice: 200, salePrice: 220, amount: 22000, sourceAmount: 20000,
+        account: '玉山證券',
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      account: '玉山證券',
+      matchedCost: 20000,
+      unmatchedShares: 0,
+    });
+    expect(result.positions).toHaveLength(1);
+    expect(result.positions[0]).toMatchObject({
+      account: '股票',
+      shares: 100,
+      totalCost: 20000,
+    });
+    expect(result.qualityIssues).toEqual([]);
+  });
+
+  it('falls back to the normalized name when a ticker cannot be resolved', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '未上市甲',
+        shares: 100, purchasePrice: 10, amount: 1000, sourceAmount: 1000,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '未上市甲',
+        shares: 100, costPrice: 10, salePrice: 12, amount: 1200, sourceAmount: 1000,
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      matchedCost: 1000,
+      unmatchedShares: 0,
+      pnl: 200,
+    });
+    expect(result.qualityIssues).toEqual([]);
+  });
+});
+
 describe('FIFO portfolio calculation', () => {
   it('uses floored principal for holding cost (券商成交價金元以下捨去)', () => {
     const trades: StockTrade[] = [

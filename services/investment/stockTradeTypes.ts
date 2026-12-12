@@ -7,6 +7,10 @@ export interface StockTrade {
   id: string;
   sourceId: string;
   date: string;
+  /** Raw AndroMoney 時間 value (e.g. 0900 / 09:00); used to order same-day trades. */
+  time?: string;
+  /** Original record position in the imported ledger; used as a stable FIFO tiebreak. */
+  recordIndex?: number;
   side: StockTradeSide;
   name: string;
   symbol?: string;

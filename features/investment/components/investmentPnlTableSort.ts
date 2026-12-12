@@ -1,4 +1,5 @@
 import { InvestmentPnlRow } from '../investmentPnlViewModel';
+import { currentHoldingValuation } from '../../../services/investment/portfolioService';
 import type { SortDirection } from './investmentTablePrimitives';
 
 export type InvestmentPnlSortKey =
@@ -25,7 +26,7 @@ export function investmentPnlSortValue(row: InvestmentPnlRow, key: InvestmentPnl
   if (key === 'unrealizedPnl') return row.unrealizedPnl ?? Number.NEGATIVE_INFINITY;
   if (key === 'shares') return row.shares;
   if (key === 'averageCost') return row.averageCost;
-  if (key === 'marketValue') return row.marketValue ?? Number.NEGATIVE_INFINITY;
+  if (key === 'marketValue') return currentHoldingValuation(row);
   return row[key] ?? Number.NEGATIVE_INFINITY;
 }
 

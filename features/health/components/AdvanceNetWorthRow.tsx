@@ -54,6 +54,7 @@ export default function AdvanceNetWorthRow({
                 ? `未實現 ${formatMoney(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
                 : null,
             valuation.unpricedCount > 0 ? `${valuation.unpricedCount} 檔缺價以成本計` : null,
+            valuation.staleCount > 0 ? `${valuation.staleCount} 檔報價過期` : null,
             netWorth.isPartial ? '本月至今' : null,
         ].filter(Boolean).join(' · ')
         : '';

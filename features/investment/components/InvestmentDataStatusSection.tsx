@@ -6,72 +6,129 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 
 interface InvestmentDataStatusSectionProps {
-  issueCount: number;
+  noteIssueCount: number;
+  qualityIssueCount: number;
   missingPriceCount: number;
+  stalePriceCount: number;
+  syncFailureCount: number;
   lastSyncLabel: string;
+  quoteDateLabel?: string;
   onOpenIssues: () => void;
+  onOpenQualityIssues: () => void;
   onOpenMissingPrices: () => void;
+  onOpenStalePrices: () => void;
+  onOpenSyncErrors: () => void;
+}
+
+interface StatusRow {
+  key: string;
+  title: string;
+  subtitle: string;
+  count: number;
+  color: string;
+  onPress: () => void;
 }
 
 export default function InvestmentDataStatusSection({
-  issueCount,
+  noteIssueCount,
+  qualityIssueCount,
   missingPriceCount,
+  stalePriceCount,
+  syncFailureCount,
   lastSyncLabel,
+  quoteDateLabel,
   onOpenIssues,
+  onOpenQualityIssues,
   onOpenMissingPrices,
+  onOpenStalePrices,
+  onOpenSyncErrors,
 }: InvestmentDataStatusSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
+  const rows: StatusRow[] = [
+    {
+      key: 'quality',
+      title: '配對異常',
+      subtitle: '超額賣出或 FIFO 成本與備註不一致',
+      count: qualityIssueCount,
+      color: colors.red,
+      onPress: onOpenQualityIssues,
+    },
+    {
+      key: 'notes',
+      title: '待補備註',
+      subtitle: '備註無法解析或金額不符',
+      count: noteIssueCount,
+      color: colors.red,
+      onPress: onOpenIssues,
+    },
+    {
+      key: 'missing',
+      title: '缺收盤價',
+      subtitle: '以成本計入市值，未計入損益',
+      count: missingPriceCount,
+      color: colors.yellow,
+      onPress: onOpenMissingPrices,
+    },
+    {
+      key: 'stale',
+      title: '報價過期',
+      subtitle: '仍以最近收盤估算市值與損益',
+      count: stalePriceCount,
+      color: colors.yellow,
+      onPress: onOpenStalePrices,
+    },
+    {
+      key: 'sync',
+      title: '同步失敗',
+      subtitle: '最近同步未取得報價，返回頁面或下拉可重試',
+      count: syncFailureCount,
+      color: colors.yellow,
+      onPress: onOpenSyncErrors,
+    },
+  ].filter(row => row.count > 0);
+
+  const quoteNote = quoteDateLabel
+    ? `今日損益以 ${quoteDateLabel} 收盤計算。`
+    : '';
+
   return (
     <View style={styles.section}>
       <SectionHeader title="資料狀態" accent={colors.yellow} />
-      {issueCount === 0 && missingPriceCount === 0 ? (
+      {rows.length === 0 ? (
         <View style={[styles.statusOk, { backgroundColor: colors.greenLight }]}>
           <Ionicons name="checkmark-circle" size={16} color={colors.green} />
           <Text style={[styles.statusOkText, { color: colors.green }]}>
-            備註與收盤價正常
+            備註、配對與收盤價正常
             {lastSyncLabel !== '尚未同步' ? ` · 同步 ${lastSyncLabel}` : ''}
           </Text>
         </View>
       ) : (
         <View style={styles.statusRows}>
-          {issueCount > 0 ? (
+          {rows.map(row => (
             <Pressable
+              key={row.key}
               style={({ pressed }) => [styles.statusRow, pressed && styles.summaryTilePressed]}
-              onPress={onOpenIssues}
+              onPress={row.onPress}
               accessibilityRole="button"
+              accessibilityLabel={`${row.title} ${row.count}，${row.subtitle}`}
             >
-              <View>
-                <Text style={styles.statusRowTitle}>待補備註</Text>
-                <Text style={styles.statusRowSub}>備註無法解析或金額不符</Text>
+              <View style={styles.statusRowMain}>
+                <Text style={styles.statusRowTitle}>{row.title}</Text>
+                <Text style={styles.statusRowSub}>{row.subtitle}</Text>
               </View>
-              <Text style={[styles.statusRowValue, { color: colors.red }]}>
-                {issueCount}
+              <Text style={[styles.statusRowValue, { color: row.color }]}>
+                {row.count}
               </Text>
               <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
             </Pressable>
-          ) : null}
-          {missingPriceCount > 0 ? (
-            <Pressable
-              style={({ pressed }) => [styles.statusRow, pressed && styles.summaryTilePressed]}
-              onPress={onOpenMissingPrices}
-              accessibilityRole="button"
-            >
-              <View>
-                <Text style={styles.statusRowTitle}>缺收盤價</Text>
-                <Text style={styles.statusRowSub}>點擊查看明細</Text>
-              </View>
-              <Text style={[styles.statusRowValue, { color: colors.yellow }]}>
-                {missingPriceCount}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </Pressable>
-          ) : null}
+          ))}
         </View>
       )}
       <Text style={styles.dataNote}>
-        損益以備註成本與 FinMind 日收盤計算；未含手續費、稅負與除權息還原。
+        {quoteNote ? `${quoteNote}\n` : ''}
+        損益以 FIFO 成本與 FinMind 日收盤計算；未含手續費、稅負與除權息還原。
       </Text>
     </View>
   );
@@ -100,6 +157,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     paddingVertical: 12,
     ...withContinuousRadius(RADIUS.sm),
   },
+  statusRowMain: { flex: 1, minWidth: 0 },
   statusRowTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
   statusRowSub: { marginTop: 2, fontSize: 11, color: colors.textMuted },
   statusRowValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },

@@ -54,6 +54,11 @@ function RealizedTableRow({
 }) {
   const isDividend = trade.kind === 'dividend';
   const dps = trade.dividendPerShare ?? trade.salePrice;
+  const priceSecondary = isDividend
+    ? `每股 × ${formatDecimal(trade.shares)}`
+    : (trade.unmatchedShares ?? 0) > 0
+      ? `未配對 ${formatDecimal(trade.unmatchedShares || 0)} 股`
+      : undefined;
 
   if (positionMode) {
     return (
@@ -73,7 +78,7 @@ function RealizedTableRow({
           primary={isDividend
             ? `$${dps}`
             : `$${trade.costPrice.toFixed(2)}→$${trade.salePrice.toFixed(2)}`}
-          secondary={isDividend ? `每股 × ${formatDecimal(trade.shares)}` : undefined}
+          secondary={priceSecondary}
           wide
         />
         <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />
@@ -105,7 +110,7 @@ function RealizedTableRow({
         primary={isDividend
           ? `$${dps}`
           : `$${trade.costPrice.toFixed(2)}→$${trade.salePrice.toFixed(2)}`}
-        secondary={isDividend ? `每股 × ${formatDecimal(trade.shares)}` : undefined}
+        secondary={priceSecondary}
         wide
       />
       <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />

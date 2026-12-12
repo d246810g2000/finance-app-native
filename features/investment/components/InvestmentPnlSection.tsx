@@ -7,6 +7,7 @@ import SectionHeader from '../../../components/ui/SectionHeader';
 import {
   InvestmentPnlViewModel,
 } from '../investmentPnlViewModel';
+import { currentHoldingValuation } from '../../../services/investment/portfolioService';
 import InvestmentMarketAllocationExpanded from './InvestmentMarketAllocationExpanded';
 import InvestmentPnlHoldingsTable from './InvestmentPnlHoldingsTable';
 import InvestmentPnlSplitExpanded from './InvestmentPnlSplitExpanded';
@@ -41,8 +42,8 @@ export default function InvestmentPnlSection({
   const [expandedSummary, setExpandedSummary] = useState<InvestmentPnlSummaryExpansion>(null);
   const allocationRows = useMemo(
     () => rows
-      .filter(row => row.marketValue !== undefined && row.marketValue > 0)
-      .sort((left, right) => (right.marketValue || 0) - (left.marketValue || 0)),
+      .filter(row => currentHoldingValuation(row) > 0)
+      .sort((left, right) => currentHoldingValuation(right) - currentHoldingValuation(left)),
     [rows],
   );
   const allocationColors = useMemo(
@@ -51,7 +52,7 @@ export default function InvestmentPnlSection({
   );
   const allocationChartData = useMemo(
     () => allocationRows.map((row, index) => ({
-      value: Math.max(Math.round(row.marketValue || 0), 1),
+      value: Math.max(Math.round(currentHoldingValuation(row)), 1),
       color: allocationColors[index % allocationColors.length],
     })),
     [allocationRows, allocationColors],
@@ -108,7 +109,7 @@ export default function InvestmentPnlSection({
         {expandedSummary === 'value' ? (
           <InvestmentMarketAllocationExpanded
             allocationRows={allocationRows}
-            marketValue={summary.marketValue}
+            marketValue={summary.totalValuation}
             allocationChartData={allocationChartData}
             allocationColors={allocationColors}
           />
@@ -121,7 +122,7 @@ export default function InvestmentPnlSection({
           sortKey={sortKey}
           sortDirection={sortDirection}
           onSort={handleSort}
-          totalMarketValue={summary.marketValue}
+          totalMarketValue={summary.totalValuation}
         />
 
         {summary.missingPriceCount > 0 ? (
@@ -133,7 +134,7 @@ export default function InvestmentPnlSection({
           >
             <Ionicons name="alert-circle-outline" size={16} color={colors.yellow} />
             <Text style={styles.missingText}>
-              缺收盤價 {summary.missingPriceCount} 檔，未計入損益
+              缺收盤價 {summary.missingPriceCount} 檔，成本已計入市值、未計入損益
             </Text>
             <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />
           </Pressable>

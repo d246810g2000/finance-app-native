@@ -80,4 +80,64 @@ describe('investment screen view model', () => {
     expect(personal.pnl.summary.marketValue).toBe(2000);
     expect(shared.pnl.summary.marketValue).toBe(2000);
   });
+
+  it('surfaces FIFO quality issues from the portfolio', () => {
+    const sellRecord: RawRecord = {
+      id: 'sell',
+      '日期': '20260202',
+      '分類': '轉帳',
+      '收款(轉入)': '現金',
+      '付款(轉出)': '股票',
+      '金額': '100000',
+      '幣別': 'TWD',
+      '備註': '台積電 1000->2000 100股',
+    };
+
+    const result = buildInvestmentScreenData({
+      records: [sellRecord],
+      ownership: 'all',
+      infoCache: null,
+      priceCache: null,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 11, 31),
+    });
+
+    expect(result.qualityIssues).toEqual([
+      expect.objectContaining({ kind: 'unmatched_sell', unmatchedShares: 100 }),
+    ]);
+  });
+
+  it('reports stale and failed quotes for held symbols', () => {
+    const priceCache: StockPriceCache = {
+      version: 3,
+      syncedAt: '2026-08-20T09:00:00.000Z',
+      prices: { '2330': { '20260820': 2000 } },
+      meta: {
+        '2330': {
+          lastAttemptAt: '2026-08-20T09:00:00.000Z',
+          lastQuoteDate: '20260820',
+          lastError: 'offline',
+          failureCount: 1,
+        },
+      },
+    };
+
+    const result = buildInvestmentScreenData({
+      records: [buyRecord('old', '20240102')],
+      ownership: 'all',
+      infoCache: null,
+      priceCache,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 11, 31),
+      today: new Date(2026, 8, 1),
+    });
+
+    expect(result.quoteFreshness).toMatchObject({
+      total: 1,
+      stale: 1,
+      failed: 1,
+    });
+    expect(result.quoteFreshness.staleSymbols).toEqual(['2330']);
+    expect(result.stalePositions).toHaveLength(1);
+  });
 });

@@ -2,12 +2,14 @@ import * as FileSystem from 'expo-file-system/legacy';
 import {
   createEmptyStockPriceCache,
   getFirstTradingYearQuote,
+  getQuoteFreshness,
   getTradingPointQuote,
   getYearStartQuote,
   getLatestQuotes,
   getPreviousQuotes,
   loadStockPriceCache,
   mergeStockPriceCache,
+  summarizeQuoteFreshness,
   syncStockPrices,
   type StockPriceCache,
 } from './stockPriceService';
@@ -128,7 +130,7 @@ describe('stock price cache', () => {
     const result = await syncStockPrices(['2330'], { today: new Date(2026, 7, 21) });
 
     expect(result.updatedSymbols).toEqual(['2330']);
-    expect(result.cache.version).toBe(2);
+    expect(result.cache.version).toBe(3);
     expect(result.cache.prices['2330']['20260819']).toBe(1000);
     expect(mockedWrite).toHaveBeenCalledTimes(1);
   });
@@ -182,5 +184,149 @@ describe('stock price cache', () => {
 
     expect(result.errors).toEqual(['2330: offline']);
     expect(result.cache.prices['2330']['20260819']).toBe(1000);
+  });
+
+  it('does not refetch symbols that already succeeded today', async () => {
+    const syncedAt = new Date(2026, 7, 20, 9);
+    const cache = mergeStockPriceCache(
+      createEmptyStockPriceCache(),
+      [{ symbol: '2330', date: '20260820', close: 1010 }],
+      syncedAt,
+      {
+        '2330': {
+          lastAttemptAt: syncedAt.toISOString(),
+          lastSuccessAt: syncedAt.toISOString(),
+          lastQuoteDate: '20260820',
+          failureCount: 0,
+        },
+      },
+    );
+    mockedGetInfo.mockResolvedValue({ exists: true });
+    mockedRead.mockResolvedValue(JSON.stringify(cache));
+    global.fetch = jest.fn() as any;
+
+    const result = await syncStockPrices(['2330'], {
+      today: new Date(2026, 7, 20, 18),
+    });
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(result.skippedSymbols).toEqual(['2330']);
+    expect(result.errors).toEqual([]);
+  });
+
+  it('retries a symbol that failed earlier the same day', async () => {
+    const failedAt = new Date(2026, 7, 20, 9);
+    const cache = mergeStockPriceCache(
+      createEmptyStockPriceCache(),
+      [{ symbol: '2330', date: '20260819', close: 1000 }],
+      failedAt,
+      {
+        '2330': {
+          lastAttemptAt: failedAt.toISOString(),
+          lastQuoteDate: '20260819',
+          lastError: 'offline',
+          failureCount: 1,
+        },
+      },
+    );
+    mockedGetInfo.mockResolvedValue({ exists: true });
+    mockedRead.mockResolvedValue(JSON.stringify(cache));
+    mockedWrite.mockResolvedValue(undefined);
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: 200,
+        msg: 'success',
+        data: [{ stock_id: '2330', date: '2026-08-20', close: 1010 }],
+      }),
+    }) as any;
+
+    const result = await syncStockPrices(['2330'], {
+      today: new Date(2026, 7, 20, 18),
+    });
+
+    expect(global.fetch).toHaveBeenCalledTimes(1);
+    expect(result.errors).toEqual([]);
+    expect(result.cache.meta?.['2330']).toMatchObject({
+      lastQuoteDate: '20260820',
+      failureCount: 0,
+      lastError: undefined,
+    });
+  });
+
+  it('records failure metadata without dropping the last good quote', async () => {
+    const syncedAt = new Date(2026, 7, 19);
+    const existing = mergeStockPriceCache(
+      createEmptyStockPriceCache(),
+      [{ symbol: '2330', date: '20260819', close: 1000 }],
+      syncedAt,
+      {
+        '2330': {
+          lastAttemptAt: syncedAt.toISOString(),
+          lastSuccessAt: syncedAt.toISOString(),
+          lastQuoteDate: '20260819',
+          failureCount: 0,
+        },
+      },
+    );
+    mockedGetInfo.mockResolvedValue({ exists: true });
+    mockedRead.mockResolvedValue(JSON.stringify(existing));
+    mockedWrite.mockResolvedValue(undefined);
+    global.fetch = jest.fn().mockRejectedValue(new Error('offline')) as any;
+
+    const result = await syncStockPrices(['2330'], {
+      today: new Date(2026, 7, 20),
+      force: true,
+    });
+
+    expect(result.errors).toEqual(['2330: offline']);
+    expect(result.failedSymbols).toEqual(['2330']);
+    expect(result.cache.prices['2330']['20260819']).toBe(1000);
+    expect(result.cache.meta?.['2330']).toMatchObject({
+      lastQuoteDate: '20260819',
+      lastError: 'offline',
+      failureCount: 1,
+    });
+  });
+
+  it('marks only quotes older than the freshness window as stale', () => {
+    const cache = mergeStockPriceCache(createEmptyStockPriceCache(), [
+      { symbol: '2330', date: '20260820', close: 1000 },
+      { symbol: '2317', date: '20260701', close: 400 },
+    ], new Date(2026, 7, 20), {
+      '2330': {
+        lastAttemptAt: new Date(2026, 7, 20, 18).toISOString(),
+        lastQuoteDate: '20260820',
+        failureCount: 0,
+      },
+      '2317': {
+        lastAttemptAt: new Date(2026, 7, 20, 18).toISOString(),
+        lastQuoteDate: '20260701',
+        lastError: 'offline',
+        failureCount: 2,
+      },
+    });
+
+    expect(getQuoteFreshness(cache, ['2330'], {
+      today: new Date(2026, 7, 24),
+      staleAfterDays: 10,
+    })[0]).toMatchObject({ hasQuote: true, stale: false, daysOld: 4 });
+
+    const summary = summarizeQuoteFreshness(cache, ['2330', '2317', '2303'], {
+      today: new Date(2026, 7, 21),
+      staleAfterDays: 10,
+    });
+
+    expect(summary).toMatchObject({
+      total: 3,
+      priced: 2,
+      missing: 1,
+      stale: 1,
+      failed: 1,
+    });
+    expect(summary.staleSymbols).toEqual(['2317']);
+    expect(summary.missingSymbols).toEqual(['2303']);
+    expect(summary.failedSymbols).toEqual(['2317']);
+    expect(summary.failures).toEqual([{ symbol: '2317', message: 'offline' }]);
   });
 });

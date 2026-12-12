@@ -232,4 +232,69 @@ describe('investment P&L view model', () => {
     });
     expect(result.topRows[0].unrealizedPnlPercent).toBe(10);
   });
+
+  it('includes unpriced holdings at cost in total valuation but not in P&L', () => {
+    const result = buildInvestmentPnlViewModel({
+      holdings: [
+        makeHolding({
+          id: 'priced',
+          name: '有價股',
+          totalCost: 90000,
+          averageCost: 90,
+          latestPrice: 100,
+          marketValue: 100000,
+          unrealizedPnl: 10000,
+          displayValue: 100000,
+        }),
+        makeHolding({
+          id: 'unpriced',
+          name: '缺價股',
+          totalCost: 70000,
+          averageCost: 70,
+          displayValue: 70000,
+        }),
+      ],
+    });
+
+    expect(result.summary).toMatchObject({
+      marketValue: 100000,
+      evaluatedCost: 90000,
+      totalValuation: 170000,
+      unpricedCost: 70000,
+      missingPriceCount: 1,
+      unrealizedPnl: 10000,
+      unrealizedPnlPercent: 11.11,
+    });
+  });
+
+  it('evaluates only the priced shares of a partially priced holding', () => {
+    const result = buildInvestmentPnlViewModel({
+      holdings: [makeHolding({
+        id: 'mixed',
+        name: '部分缺價',
+        shares: 150,
+        totalCost: 30000,
+        averageCost: 200,
+        pricedMarketValue: 25000,
+        pricedCost: 20000,
+        unpricedCost: 10000,
+        unpricedShares: 50,
+        valuation: 35000,
+        fullyPriced: false,
+        unrealizedPnl: 5000,
+        displayValue: 35000,
+      })],
+    });
+
+    expect(result.summary).toMatchObject({
+      marketValue: 25000,
+      evaluatedCost: 20000,
+      totalValuation: 35000,
+      unpricedCost: 10000,
+      missingPriceCount: 1,
+      unrealizedPnl: 5000,
+      unrealizedPnlPercent: 25,
+    });
+    expect(result.rows[0].unrealizedPnlPercent).toBe(25);
+  });
 });

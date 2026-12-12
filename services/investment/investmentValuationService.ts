@@ -10,7 +10,11 @@
 import type { RawRecord } from '../../types';
 import { buildPortfolio, type StockPosition } from './portfolioService';
 import { deriveStockData, withResolvedSymbols } from './stockTradeService';
-import { getLatestQuotes, type StockPriceCache } from './stockPriceService';
+import {
+  getLatestQuotes,
+  summarizeQuoteFreshness,
+  type StockPriceCache,
+} from './stockPriceService';
 
 export interface InvestmentValuationAccount {
   account: string;
@@ -29,6 +33,8 @@ export interface InvestmentValuation {
   unrealizedPnl: number;
   pricedCount: number;
   unpricedCount: number;
+  /** Held symbols whose newest close is older than the freshness window. */
+  staleCount: number;
   /** 最新報價日期 YYYYMMDD；null 表示完全沒有報價。 */
   asOfDate: string | null;
   accounts: InvestmentValuationAccount[];
@@ -40,6 +46,8 @@ export interface InvestmentValuationOptions {
   accounts?: readonly string[] | null;
   /** 股票名稱 → 代號，讓沒有代號的舊紀錄也能對到報價。 */
   infoByName?: Record<string, string>;
+  /** Deterministic clock for freshness (tests). */
+  today?: Date;
 }
 
 const EMPTY: InvestmentValuation = {
@@ -48,6 +56,7 @@ const EMPTY: InvestmentValuation = {
   unrealizedPnl: 0,
   pricedCount: 0,
   unpricedCount: 0,
+  staleCount: 0,
   asOfDate: null,
   accounts: [],
   hasHoldings: false,
@@ -74,9 +83,20 @@ export function buildInvestmentValuation(
       .map((trade) => trade.symbol)
       .filter((symbol): symbol is string => Boolean(symbol)),
   ));
-  const quotes = priceCache ? getLatestQuotes(priceCache, symbols) : {};
+  const quotes = priceCache
+    ? getLatestQuotes(priceCache, symbols, options.today)
+    : {};
   const portfolio = buildPortfolio(scope, quotes);
   if (portfolio.positions.length === 0) return EMPTY;
+
+  const heldSymbols = Array.from(new Set(
+    portfolio.positions
+      .map((position) => position.symbol)
+      .filter((symbol): symbol is string => Boolean(symbol)),
+  ));
+  const freshness = priceCache
+    ? summarizeQuoteFreshness(priceCache, heldSymbols, { today: options.today })
+    : null;
 
   const accounts = new Map<string, InvestmentValuationAccount>();
   let cost = 0;
@@ -125,6 +145,7 @@ export function buildInvestmentValuation(
     unrealizedPnl: round(unrealizedPnl),
     pricedCount,
     unpricedCount,
+    staleCount: freshness?.stale ?? 0,
     asOfDate: quoteDates.length > 0 ? quoteDates[quoteDates.length - 1] : null,
     accounts: Array.from(accounts.values())
       .map((row) => ({

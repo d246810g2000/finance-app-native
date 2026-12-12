@@ -128,6 +128,7 @@ function parseRecordLines(
   record: RawRecord,
   side: StockTradeSide,
   lines: string[],
+  recordIndex: number,
 ): ParsedRecord {
   const parsed: ParsedStockLine[] = [];
   const reasons = new Set<StockNoteIssueReason>();
@@ -177,6 +178,8 @@ function parseRecordLines(
     id: `${sourceId}:${item.lineNumber}`,
     sourceId,
     date: String(record['日期'] || ''),
+    time: String(record['時間'] || '').trim(),
+    recordIndex,
     side,
     name: item.name,
     symbol: resolveStockSymbol(item.name),
@@ -295,7 +298,7 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
   const dividends: StockDividend[] = [];
   const issues: StockNoteIssue[] = [];
 
-  records.forEach(record => {
+  records.forEach((record, recordIndex) => {
     if (String(record['分類'] || '') === 'SYSTEM') return;
 
     const note = String(record['備註'] || '');
@@ -332,7 +335,7 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
       return;
     }
 
-    const parsed = parseRecordLines(record, side, lines);
+    const parsed = parseRecordLines(record, side, lines, recordIndex);
     if (parsed.trades) {
       trades.push(...parsed.trades);
       return;

@@ -64,6 +64,8 @@ function nextMonth(month: string): string {
 
 function compareTrades(left: StockTrade, right: StockTrade): number {
   return left.date.localeCompare(right.date)
+    || (left.time || '').localeCompare(right.time || '')
+    || (left.recordIndex ?? 0) - (right.recordIndex ?? 0)
     || left.lineNumber - right.lineNumber
     || left.id.localeCompare(right.id);
 }

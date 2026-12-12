@@ -32,7 +32,7 @@ function HoldingTile({
   onPress: () => void;
 }) {
   const pnl = row.unrealizedPnl ?? 0;
-  const hasPrice = row.marketValue !== undefined;
+  const hasPrice = row.unrealizedPnl !== undefined;
   const pnlColor = hasPrice ? tablePnlColor(pnl, colors) : colors.yellow;
   const pnlAmount = hasPrice ? formatTableMoney(pnl, true) : '無法評價';
   const pnlPercent = hasPrice && row.unrealizedPnlPercent !== undefined

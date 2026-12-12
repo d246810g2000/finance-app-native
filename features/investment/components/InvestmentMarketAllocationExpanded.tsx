@@ -5,6 +5,7 @@ import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { formatMoney, formatPercent } from '../investmentFormat';
 import { InvestmentPnlRow } from '../investmentPnlViewModel';
+import { currentHoldingValuation } from '../../../services/investment/portfolioService';
 
 interface InvestmentMarketAllocationExpandedProps {
   allocationRows: InvestmentPnlRow[];
@@ -49,7 +50,9 @@ export default function InvestmentMarketAllocationExpanded({
         </View>
         <View style={styles.allocationLegendCompact}>
           {allocationRows.map((row, index) => {
-            const weight = marketValue > 0 ? ((row.marketValue || 0) / marketValue) * 100 : 0;
+            const weight = marketValue > 0
+              ? (currentHoldingValuation(row) / marketValue) * 100
+              : 0;
             return (
               <View key={row.id} style={styles.allocationLine}>
                 <View

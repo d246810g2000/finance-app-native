@@ -2,10 +2,12 @@ import {
   createDefaultInvestmentDateRange,
   filterByDateRange,
   inDateRange,
+  matchesPosition,
   sumRealizedPnl,
   toYmd,
 } from './investmentFilters';
 import { StockRealizedTrade } from './portfolioService';
+import { StockTrade } from './stockTradeService';
 
 describe('investmentFilters', () => {
   it('formats local dates as YYYYMMDD', () => {
@@ -66,5 +68,32 @@ describe('investmentFilters', () => {
     const { startDate, endDate } = createDefaultInvestmentDateRange(today);
     expect(toYmd(startDate)).toBe('20260101');
     expect(toYmd(endDate)).toBe('20261231');
+  });
+
+  it('matches trades by symbol first and falls back to the name', () => {
+    const trade = {
+      name: '台積電',
+      symbol: '2330',
+      account: '股票',
+      ownership: 'personal',
+    } as StockTrade;
+
+    expect(matchesPosition(trade, {
+      name: 'TSMC',
+      symbol: '2330',
+      account: '股票',
+      ownership: 'personal',
+    })).toBe(true);
+    expect(matchesPosition(trade, {
+      name: '台積電',
+      symbol: '2317',
+      account: '股票',
+      ownership: 'personal',
+    })).toBe(false);
+    expect(matchesPosition(trade, {
+      name: '台積電',
+      account: '股票',
+      ownership: 'personal',
+    })).toBe(true);
   });
 });

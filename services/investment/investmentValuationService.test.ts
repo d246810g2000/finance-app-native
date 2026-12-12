@@ -74,4 +74,21 @@ describe('investment valuation', () => {
     expect(formatValuationDate(null)).toBeNull();
     expect(formatValuationDate('bad')).toBeNull();
   });
+
+  it('reports stale held quotes so net worth can label old prices', () => {
+    const staleCache: StockPriceCache = {
+      version: 3,
+      syncedAt: null,
+      prices: { '2330': { '20260701': 3000 } },
+    };
+
+    const valuation = buildInvestmentValuation(
+      [buyRecord('a', '20240102')],
+      staleCache,
+      { today: new Date(2026, 8, 1) },
+    );
+
+    expect(valuation.staleCount).toBe(1);
+    expect(valuation.pricedCount).toBe(1);
+  });
 });

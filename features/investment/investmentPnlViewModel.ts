@@ -1,4 +1,10 @@
 import type { CurrentHolding, PositionMover } from '../../services/investment/portfolioService';
+import {
+  currentHoldingIsFullyPriced,
+  currentHoldingPricedCost,
+  currentHoldingUnpricedCost,
+  currentHoldingValuation,
+} from '../../services/investment/portfolioService';
 import type { StockDividend } from '../../services/investment/stockTradeService';
 
 export type InvestmentPnlSplitId = 'profit' | 'loss' | 'flat';
@@ -13,6 +19,10 @@ export interface InvestmentPnlSplit {
 export interface InvestmentPnlSummary {
   /** Market value of holdings that have a latest close. */
   marketValue: number;
+  /** Priced market value + unpriced cost. This is the total shown across the app. */
+  totalValuation: number;
+  /** Cost carried for holdings without a close. */
+  unpricedCost: number;
   /** Cost of holdings that have a latest close. */
   evaluatedCost: number;
   unrealizedPnl: number;
@@ -75,11 +85,12 @@ export function buildInvestmentPnlViewModel({
     .filter(holding => holding.shares > 0)
     .map(holding => {
       const mover = moversById.get(holding.id);
+      const pricedCost = currentHoldingPricedCost(holding);
       return {
         ...holding,
-        unrealizedPnlPercent: holding.unrealizedPnl === undefined || holding.totalCost <= 0
+        unrealizedPnlPercent: holding.unrealizedPnl === undefined || pricedCost <= 0
           ? undefined
-          : round((holding.unrealizedPnl / holding.totalCost) * 100),
+          : round((holding.unrealizedPnl / pricedCost) * 100),
         dayChange: mover?.change,
         dayChangePercent: mover?.changePercent,
         ...periodReturnsById.get(holding.id),
@@ -91,24 +102,48 @@ export function buildInvestmentPnlViewModel({
       };
     });
 
-  const pricedRows = rows.filter(row => row.marketValue !== undefined);
+  const pricedRows = rows.filter(row => (
+    row.unrealizedPnl !== undefined
+    || row.marketValue !== undefined
+    || (row.pricedMarketValue ?? 0) > 0
+  ));
+  const fullyPricedRows = rows.filter(row => currentHoldingIsFullyPriced(row));
   const profitRows = pricedRows.filter(row => (row.unrealizedPnl || 0) > 0);
   const lossRows = pricedRows.filter(row => (row.unrealizedPnl || 0) < 0);
   const flatRows = pricedRows.filter(row => (row.unrealizedPnl || 0) === 0);
 
-  const marketValue = pricedRows.reduce((sum, row) => sum + (row.marketValue || 0), 0);
-  const evaluatedCost = pricedRows.reduce((sum, row) => sum + row.totalCost, 0);
+  const marketValue = pricedRows.reduce(
+    (sum, row) => sum + (row.pricedMarketValue ?? row.marketValue ?? 0),
+    0,
+  );
+  const evaluatedCost = pricedRows.reduce(
+    (sum, row) => sum + currentHoldingPricedCost(row),
+    0,
+  );
   const unrealizedPnl = pricedRows.reduce((sum, row) => sum + (row.unrealizedPnl || 0), 0);
   const profitPnl = profitRows.reduce((sum, row) => sum + (row.unrealizedPnl || 0), 0);
   const lossPnl = lossRows.reduce((sum, row) => sum + (row.unrealizedPnl || 0), 0);
-  const profitMarketValue = profitRows.reduce((sum, row) => sum + (row.marketValue || 0), 0);
-  const lossMarketValue = lossRows.reduce((sum, row) => sum + (row.marketValue || 0), 0);
-  const flatMarketValue = flatRows.reduce((sum, row) => sum + (row.marketValue || 0), 0);
+  const profitMarketValue = profitRows.reduce(
+    (sum, row) => sum + (row.pricedMarketValue ?? row.marketValue ?? 0),
+    0,
+  );
+  const lossMarketValue = lossRows.reduce(
+    (sum, row) => sum + (row.pricedMarketValue ?? row.marketValue ?? 0),
+    0,
+  );
+  const flatMarketValue = flatRows.reduce(
+    (sum, row) => sum + (row.pricedMarketValue ?? row.marketValue ?? 0),
+    0,
+  );
   const evaluatedMarketValue = profitMarketValue + lossMarketValue + flatMarketValue;
-  const missingPriceCount = rows.length - pricedRows.length;
+  const missingPriceCount = rows.length - fullyPricedRows.length;
+  const unpricedCost = rows.reduce((sum, row) => sum + currentHoldingUnpricedCost(row), 0);
+  const totalValuation = rows.reduce((sum, row) => sum + currentHoldingValuation(row), 0);
 
   const summary: InvestmentPnlSummary = {
     marketValue: Math.round(marketValue),
+    totalValuation: Math.round(totalValuation),
+    unpricedCost: Math.round(unpricedCost),
     evaluatedCost: Math.round(evaluatedCost),
     unrealizedPnl: Math.round(unrealizedPnl),
     unrealizedPnlPercent: round(signedDividend(unrealizedPnl, evaluatedCost)),
@@ -133,8 +168,7 @@ export function buildInvestmentPnlViewModel({
     }))
     .sort((left, right) => (
       right.impact - left.impact
-        || (right.row.marketValue ?? right.row.displayValue)
-          - (left.row.marketValue ?? left.row.displayValue)
+        || currentHoldingValuation(right.row) - currentHoldingValuation(left.row)
         || left.row.name.localeCompare(right.row.name)
     ))
     .map(item => item.row);

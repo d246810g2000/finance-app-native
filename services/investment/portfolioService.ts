@@ -4,6 +4,7 @@ import {
   StockTrade,
   roundStockPrincipal,
 } from './stockTradeService';
+import { amountTolerance } from './stockNoteParse';
 import { StockPriceQuote } from './stockPriceService';
 
 export interface StockLot {
@@ -14,6 +15,8 @@ export interface StockLot {
   ownership: StockOwnership;
   shares: number;
   purchasePrice: number;
+  /** Remaining FIFO cost basis for these shares (floored like broker 成交價金). */
+  cost: number;
   date: string;
 }
 
@@ -42,16 +45,50 @@ export interface StockRealizedTrade {
   ownership: StockOwnership;
   date: string;
   shares: number;
+  /** FIFO-weighted unit cost for matched shares; note cost price for unmatched sells. */
   costPrice: number;
   salePrice: number;
   dividendPerShare?: number;
   pnl: number;
+  /** FIFO cost consumed by the matched shares (0 for dividends / fully unmatched sells). */
+  matchedCost?: number;
+  /** Sold shares that had no buy lot to match. */
+  unmatchedShares?: number;
+  /** Sale proceeds attributable to matched shares. */
+  saleProceeds?: number;
+  /** 備註 cost price, kept only for reconciliation against the FIFO basis. */
+  noteCostPrice?: number;
+}
+
+export type PortfolioQualityIssueKind =
+  | 'unmatched_sell'
+  | 'cost_price_mismatch'
+  | 'missing_buy_price'
+  | 'missing_sell_price';
+
+export interface PortfolioQualityIssue {
+  id: string;
+  kind: PortfolioQualityIssueKind;
+  tradeId: string;
+  date: string;
+  name: string;
+  symbol?: string;
+  account: string;
+  ownership: StockOwnership;
+  shares: number;
+  unmatchedShares?: number;
+  expectedCost?: number;
+  noteCost?: number;
+  difference?: number;
+  message: string;
 }
 
 export interface PortfolioResult {
   positions: StockPosition[];
   realizedTrades: StockRealizedTrade[];
   realizedPnl: number;
+  /** Non-fatal data gaps that must be surfaced instead of silently dropped. */
+  qualityIssues: PortfolioQualityIssue[];
 }
 
 export interface PositionMover {
@@ -86,6 +123,10 @@ export interface PortfolioInsights {
   dayDeclines: number;
   dayFlat: number;
   dayValuedAt?: string;
+  /** Oldest quote date used by the day P&L movers. */
+  dayValuedFrom?: string;
+  /** True when movers used quotes from more than one trading date. */
+  dayPnlMixedDates: boolean;
   movers: PositionMover[];
   allocation: AllocationItem[];
   accountAllocation: AllocationItem[];
@@ -110,16 +151,82 @@ export interface CurrentHolding {
   marketValue?: number;
   unrealizedPnl?: number;
   displayValue: number;
+  /** Cost basis of the shares that do have a close. */
+  pricedCost?: number;
+  /** Market value of the shares that do have a close. */
+  pricedMarketValue?: number;
+  /** Cost carried by shares that have no close yet. */
+  unpricedCost?: number;
+  /** Shares without a close. */
+  unpricedShares?: number;
+  /** pricedMarketValue + unpricedCost; the one total every surface should use. */
+  valuation?: number;
+  /** False when at least one share is carried at cost. */
+  fullyPriced?: boolean;
+}
+
+/** Total valuation shared by the dashboard card, P&L table and detail panels. */
+export function currentHoldingValuation(holding: CurrentHolding): number {
+  return holding.valuation ?? holding.marketValue ?? holding.displayValue;
+}
+
+/** Cost basis that is actually backed by a close (denominator for P&L%). */
+export function currentHoldingPricedCost(holding: CurrentHolding): number {
+  return holding.pricedCost ?? (holding.marketValue !== undefined ? holding.totalCost : 0);
+}
+
+/** Cost carried for shares without a close. */
+export function currentHoldingUnpricedCost(holding: CurrentHolding): number {
+  return holding.unpricedCost
+    ?? (holding.marketValue === undefined ? holding.totalCost : 0);
+}
+
+export function currentHoldingIsFullyPriced(holding: CurrentHolding): boolean {
+  return holding.fullyPriced ?? holding.marketValue !== undefined;
+}
+
+function normalizeInstrumentName(name: string): string {
+  return String(name || '').trim().toUpperCase();
+}
+
+/**
+ * Symbol is the identity when known, so 「0050」 and 「元大台灣50」 share one lot book.
+ * Name is only a fallback for instruments without a resolvable ticker.
+ */
+function instrumentKey(trade: StockTrade): string {
+  return trade.symbol
+    ? `symbol:${trade.symbol.toUpperCase()}`
+    : `name:${normalizeInstrumentName(trade.name)}`;
 }
 
 function groupKey(trade: StockTrade): string {
-  return [trade.ownership, trade.account, trade.name].join('¦');
+  return [trade.ownership, trade.account, instrumentKey(trade)].join('¦');
 }
 
+/** Normalize 0900 / 09:00 / 9:00 into a comparable HHMM key. */
+function sortableTime(time?: string): string {
+  const digits = String(time || '').replace(/\D/g, '');
+  return digits ? digits.slice(0, 4).padStart(4, '0') : '0000';
+}
+
+/**
+ * FIFO order: date → time → original record order → note line.
+ * Input order is the stable fallback for hand-built trades without a record index.
+ */
 function sortTrades(trades: StockTrade[]): StockTrade[] {
-  return [...trades].sort((a, b) => (
-    a.date.localeCompare(b.date) || a.lineNumber - b.lineNumber
-  ));
+  return trades
+    .map((trade, index) => ({ trade, index }))
+    .sort((a, b) => {
+      const byDate = a.trade.date.localeCompare(b.trade.date);
+      if (byDate !== 0) return byDate;
+      const byTime = sortableTime(a.trade.time).localeCompare(sortableTime(b.trade.time));
+      if (byTime !== 0) return byTime;
+      const orderA = a.trade.recordIndex ?? a.index;
+      const orderB = b.trade.recordIndex ?? b.index;
+      if (orderA !== orderB) return orderA - orderB;
+      return a.trade.lineNumber - b.trade.lineNumber;
+    })
+    .map(item => item.trade);
 }
 
 function buildPosition(
@@ -128,10 +235,7 @@ function buildPosition(
   quotes: Record<string, StockPriceQuote>,
 ): StockPosition {
   const shares = lots.reduce((sum, lot) => sum + lot.shares, 0);
-  const totalCost = lots.reduce(
-    (sum, lot) => sum + roundStockPrincipal(lot.purchasePrice, lot.shares),
-    0,
-  );
+  const totalCost = lots.reduce((sum, lot) => sum + lot.cost, 0);
   const first = lots[0];
   const quote = first.symbol ? quotes[first.symbol] : undefined;
   const marketValue = quote ? quote.close * shares : undefined;
@@ -181,10 +285,18 @@ export function buildCurrentHoldings(positions: StockPosition[]): CurrentHolding
   return Array.from(groups.entries()).map(([id, parts]) => {
     const shares = parts.reduce((sum, position) => sum + position.shares, 0);
     const totalCost = parts.reduce((sum, position) => sum + position.totalCost, 0);
-    const fullyPriced = parts.every(position => position.marketValue !== undefined);
-    const marketValue = fullyPriced
-      ? parts.reduce((sum, position) => sum + (position.marketValue || 0), 0)
-      : undefined;
+    const pricedParts = parts.filter(position => position.marketValue !== undefined);
+    const unpricedParts = parts.filter(position => position.marketValue === undefined);
+    const pricedMarketValue = pricedParts.reduce(
+      (sum, position) => sum + (position.marketValue || 0),
+      0,
+    );
+    const pricedCost = pricedParts.reduce((sum, position) => sum + position.totalCost, 0);
+    const unpricedCost = unpricedParts.reduce((sum, position) => sum + position.totalCost, 0);
+    const unpricedShares = unpricedParts.reduce((sum, position) => sum + position.shares, 0);
+    const fullyPriced = unpricedParts.length === 0;
+    const marketValue = fullyPriced ? pricedMarketValue : undefined;
+    const valuation = pricedMarketValue + unpricedCost;
     const priced = parts.find(position => position.latestPrice !== undefined);
     const latestPriceDate = parts
       .map(position => position.latestPriceDate)
@@ -202,8 +314,14 @@ export function buildCurrentHoldings(positions: StockPosition[]): CurrentHolding
       latestPrice: priced?.latestPrice,
       latestPriceDate,
       marketValue,
-      unrealizedPnl: marketValue === undefined ? undefined : marketValue - totalCost,
-      displayValue: marketValue ?? totalCost,
+      unrealizedPnl: pricedParts.length > 0 ? pricedMarketValue - pricedCost : undefined,
+      displayValue: valuation,
+      pricedCost,
+      pricedMarketValue,
+      unpricedCost,
+      unpricedShares,
+      valuation,
+      fullyPriced,
     };
   }).sort((a, b) => b.displayValue - a.displayValue || a.name.localeCompare(b.name));
 }
@@ -301,7 +419,7 @@ export function buildPortfolioInsights(
   const unrealizedPnl = positions.reduce((sum, position) => sum + (position.unrealizedPnl || 0), 0);
   const realizedPnl = realizedTrades.reduce((sum, trade) => sum + trade.pnl, 0);
   const realizedCost = realizedTrades.reduce(
-    (sum, trade) => sum + roundStockPrincipal(trade.costPrice, trade.shares),
+    (sum, trade) => sum + (trade.matchedCost ?? roundStockPrincipal(trade.costPrice, trade.shares)),
     0,
   );
   const totalInvestedCost = totalCost + realizedCost;
@@ -316,6 +434,13 @@ export function buildPortfolioInsights(
     .map(position => position.latestPriceDate)
     .filter((date): date is string => Boolean(date))
     .sort();
+  const moverDates = movers
+    .map(mover => mover.date)
+    .filter((date): date is string => Boolean(date))
+    .sort();
+  const dayDates = moverDates.length > 0 ? moverDates : dates;
+  const dayValuedFrom = dayDates[0];
+  const dayValuedAt = dayDates[dayDates.length - 1];
 
   const accountMap = new Map<string, number>();
   positions.forEach(position => {
@@ -368,7 +493,9 @@ export function buildPortfolioInsights(
     dayAdvances: movers.filter(mover => mover.change > 0).length,
     dayDeclines: movers.filter(mover => mover.change < 0).length,
     dayFlat: movers.filter(mover => mover.change === 0).length,
-    dayValuedAt: dates[dates.length - 1],
+    dayValuedAt,
+    dayValuedFrom,
+    dayPnlMixedDates: Boolean(dayValuedFrom && dayValuedAt && dayValuedFrom !== dayValuedAt),
     movers,
     allocation: buildAllocation(positions, totalMarketValue, 4),
     accountAllocation,
@@ -385,6 +512,37 @@ export function buildPortfolioInsights(
   };
 }
 
+interface LotConsumption {
+  matchedShares: number;
+  matchedCost: number;
+}
+
+/**
+ * Consume the oldest lots first. Cost is drawn from each lot's remaining basis so
+ * matched cost + remaining basis always adds back to the original buy principal.
+ */
+function consumeLots(lots: StockLot[], requestedShares: number): LotConsumption {
+  let remaining = requestedShares;
+  let matchedCost = 0;
+
+  while (remaining > 0 && lots.length > 0) {
+    const lot = lots[0];
+    const matched = Math.min(remaining, lot.shares);
+    const costPortion = matched >= lot.shares
+      ? lot.cost
+      : Math.round((lot.cost * matched) / lot.shares);
+
+    lot.shares -= matched;
+    lot.cost -= costPortion;
+    remaining -= matched;
+    matchedCost += costPortion;
+
+    if (lot.shares <= 0) lots.shift();
+  }
+
+  return { matchedShares: requestedShares - remaining, matchedCost };
+}
+
 /** Build current holdings and realized P&L using FIFO matching (+ cash dividends). */
 export function buildPortfolio(
   inputTrades: StockTrade[],
@@ -393,6 +551,7 @@ export function buildPortfolio(
 ): PortfolioResult {
   const lotsByGroup = new Map<string, StockLot[]>();
   const realizedTrades: StockRealizedTrade[] = [];
+  const qualityIssues: PortfolioQualityIssue[] = [];
 
   sortTrades(inputTrades).forEach(trade => {
     const key = groupKey(trade);
@@ -400,7 +559,21 @@ export function buildPortfolio(
     lotsByGroup.set(key, lots);
 
     if (trade.side === 'buy') {
-      if (!trade.purchasePrice) return;
+      if (!trade.purchasePrice) {
+        qualityIssues.push({
+          id: `${trade.id}:missing_buy_price`,
+          kind: 'missing_buy_price',
+          tradeId: trade.id,
+          date: trade.date,
+          name: trade.name,
+          symbol: trade.symbol,
+          account: trade.account,
+          ownership: trade.ownership,
+          shares: trade.shares,
+          message: `買進 ${trade.name} ${trade.shares} 股缺少買進價，未建立庫存批次`,
+        });
+        return;
+      }
       lots.push({
         id: trade.id,
         name: trade.name,
@@ -409,21 +582,35 @@ export function buildPortfolio(
         ownership: trade.ownership,
         shares: trade.shares,
         purchasePrice: trade.purchasePrice,
+        cost: roundStockPrincipal(trade.purchasePrice, trade.shares),
         date: trade.date,
       });
       return;
     }
 
-    if (!trade.costPrice || !trade.salePrice) return;
-
-    let remaining = trade.shares;
-    while (remaining > 0 && lots.length > 0) {
-      const lot = lots[0];
-      const matched = Math.min(remaining, lot.shares);
-      lot.shares -= matched;
-      remaining -= matched;
-      if (lot.shares <= 0) lots.shift();
+    if (!trade.costPrice || !trade.salePrice) {
+      qualityIssues.push({
+        id: `${trade.id}:missing_sell_price`,
+        kind: 'missing_sell_price',
+        tradeId: trade.id,
+        date: trade.date,
+        name: trade.name,
+        symbol: trade.symbol,
+        account: trade.account,
+        ownership: trade.ownership,
+        shares: trade.shares,
+        message: `賣出 ${trade.name} ${trade.shares} 股缺少成本價或賣出價，無法配對`,
+      });
+      return;
     }
+
+    const consumption = consumeLots(lots, trade.shares);
+    const unmatchedShares = trade.shares - consumption.matchedShares;
+    const saleProceeds = roundStockPrincipal(trade.salePrice, consumption.matchedShares);
+    const pnl = saleProceeds - consumption.matchedCost;
+    const matchedCostPrice = consumption.matchedShares > 0
+      ? consumption.matchedCost / consumption.matchedShares
+      : trade.costPrice;
 
     realizedTrades.push({
       id: trade.id,
@@ -434,11 +621,52 @@ export function buildPortfolio(
       ownership: trade.ownership,
       date: trade.date,
       shares: trade.shares,
-      costPrice: trade.costPrice,
+      costPrice: matchedCostPrice,
       salePrice: trade.salePrice,
-      pnl: roundStockPrincipal(trade.salePrice, trade.shares)
-        - roundStockPrincipal(trade.costPrice, trade.shares),
+      pnl,
+      matchedCost: consumption.matchedCost,
+      unmatchedShares,
+      saleProceeds,
+      noteCostPrice: trade.costPrice,
     });
+
+    if (unmatchedShares > 0) {
+      qualityIssues.push({
+        id: `${trade.id}:unmatched`,
+        kind: 'unmatched_sell',
+        tradeId: trade.id,
+        date: trade.date,
+        name: trade.name,
+        symbol: trade.symbol,
+        account: trade.account,
+        ownership: trade.ownership,
+        shares: trade.shares,
+        unmatchedShares,
+        message: `賣出 ${trade.name} ${trade.shares} 股，僅配對 ${consumption.matchedShares} 股，${unmatchedShares} 股缺少買進批次`,
+      });
+    }
+
+    if (consumption.matchedShares > 0) {
+      const noteCost = roundStockPrincipal(trade.costPrice, consumption.matchedShares);
+      const difference = noteCost - consumption.matchedCost;
+      if (Math.abs(difference) > amountTolerance(noteCost)) {
+        qualityIssues.push({
+          id: `${trade.id}:cost`,
+          kind: 'cost_price_mismatch',
+          tradeId: trade.id,
+          date: trade.date,
+          name: trade.name,
+          symbol: trade.symbol,
+          account: trade.account,
+          ownership: trade.ownership,
+          shares: trade.shares,
+          expectedCost: consumption.matchedCost,
+          noteCost,
+          difference,
+          message: `備註成本 ${noteCost} 與 FIFO 配對成本 ${consumption.matchedCost} 相差 ${difference}`,
+        });
+      }
+    }
   });
 
   dividends.forEach(dividend => {
@@ -455,6 +683,9 @@ export function buildPortfolio(
       salePrice: dividend.dividendPerShare,
       dividendPerShare: dividend.dividendPerShare,
       pnl: dividend.amount,
+      matchedCost: 0,
+      unmatchedShares: 0,
+      saleProceeds: dividend.amount,
     });
   });
 
@@ -471,5 +702,6 @@ export function buildPortfolio(
     positions,
     realizedTrades: realizedTrades.sort((a, b) => b.date.localeCompare(a.date)),
     realizedPnl: realizedTrades.reduce((sum, trade) => sum + trade.pnl, 0),
+    qualityIssues,
   };
 }

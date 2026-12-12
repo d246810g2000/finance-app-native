@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  formatDate,
   formatMoney,
   formatShortDateRange,
   formatSyncLabel,
@@ -30,6 +31,7 @@ import InvestmentSummaryCard from './components/InvestmentSummaryCard';
 import InvestmentDataStatusSection from './components/InvestmentDataStatusSection';
 import InvestmentSyncErrorBanner from './components/InvestmentSyncErrorBanner';
 import IssueCard, { IssuesAllClearCard } from './components/IssueCard';
+import QualityIssueCard, { QualityIssuesAllClearCard } from './components/QualityIssueCard';
 import EmptyState from '../../components/ui/EmptyState';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import InvestmentDetailSheet, {
@@ -65,13 +67,14 @@ import {
   collectInvestmentSymbols,
 } from './investmentViewModel';
 import type { InvestmentPnlRow } from './investmentPnlViewModel';
-type DetailPanel = 'holdings' | 'realized' | 'trades' | 'issues';
+type DetailPanel = 'holdings' | 'realized' | 'trades' | 'issues' | 'quality';
 
 const DETAIL_TITLES: Record<DetailPanel, string> = {
   holdings: '未實現持股',
   realized: '已實現損益',
   trades: '交易紀錄',
   issues: '資料問題',
+  quality: '配對問題',
 };
 
 export default function InvestmentScreen() {
@@ -92,7 +95,7 @@ export default function InvestmentScreen() {
   const [syncErrors, setSyncErrors] = useState<string[]>([]);
   const [sheetContent, setSheetContent] = useState<InvestmentSheetContent | null>(null);
   const [sheetVisible, setSheetVisible] = useState(false);
-  const syncStartedRef = useRef(false);
+  const syncedEpochRef = useRef<number | null>(null);
   const defaultRange = useMemo(() => createDefaultInvestmentDateRange(), []);
   const { startDate, endDate, handleDateChange } = useDateRange(defaultRange.startDate, defaultRange.endDate);
 
@@ -118,6 +121,9 @@ export default function InvestmentScreen() {
     hasStockData: computedHasStockData,
     insights,
     portfolio,
+    qualityIssues,
+    quoteFreshness,
+    stalePositions,
     rangeFilteredTrades,
     rangeRealizedTrades,
     periodRealizedPnl,
@@ -192,15 +198,26 @@ export default function InvestmentScreen() {
     };
   }, []);
 
+  // Retry on every focus / ledger change: `getSymbolsNeedingSync` skips symbols
+  // that already succeeded today, so this only refetches missing or failed ones.
   useEffect(() => {
-    if (!isFocused || syncStartedRef.current) return;
-    syncStartedRef.current = true;
+    if (!isFocused) {
+      syncedEpochRef.current = null;
+      return;
+    }
+    if (syncedEpochRef.current === ledgerEpoch) return;
+    syncedEpochRef.current = ledgerEpoch;
     loadPrices(false);
-  }, [isFocused, loadPrices]);
+  }, [isFocused, ledgerEpoch, loadPrices]);
 
   const lastSyncLabel = priceCache?.syncedAt
     ? formatSyncLabel(priceCache.syncedAt)
     : '尚未同步';
+  const quoteDateLabel = insights.movers.length > 0 && insights.dayValuedAt
+    ? (insights.dayValuedFrom && insights.dayValuedFrom !== insights.dayValuedAt
+      ? `${formatDate(insights.dayValuedFrom)}–${formatDate(insights.dayValuedAt)}`
+      : formatDate(insights.dayValuedAt))
+    : undefined;
   const hasStockData = computedHasStockData;
   const hasHuiQianData = useMemo(() => recordsHaveHuiQian(records), [records]);
 
@@ -209,6 +226,7 @@ export default function InvestmentScreen() {
   const openRealizedDetail = useCallback(() => openDetail('realized'), [openDetail]);
   const openTradesDetail = useCallback(() => openDetail('trades'), [openDetail]);
   const openIssuesDetail = useCallback(() => openDetail('issues'), [openDetail]);
+  const openQualityIssuesDetail = useCallback(() => openDetail('quality'), [openDetail]);
   const clearAccountFilter = useCallback(() => setAccountFilter(null), []);
   const handleForcePriceSync = useCallback(() => {
     void loadPrices(true);
@@ -220,6 +238,25 @@ export default function InvestmentScreen() {
       items: insights.missingPrices,
     });
   }, [insights.missingPrices, openSheet]);
+  const openStalePricesSheet = useCallback(() => {
+    openSheet({
+      kind: 'missingPrices',
+      title: '報價過期持股',
+      items: stalePositions,
+      statusLabel: '報價過期',
+    });
+  }, [openSheet, stalePositions]);
+  const openSyncErrorsSheet = useCallback(() => {
+    const messages = syncErrors.length > 0
+      ? syncErrors
+      : quoteFreshness.failures.map(failure => `${failure.symbol}: ${failure.message}`);
+    openSheet({
+      kind: 'syncErrors',
+      title: '同步失敗',
+      errors: messages,
+    });
+  }, [openSheet, quoteFreshness.failures, syncErrors]);
+  const syncFailureCount = Math.max(syncErrors.length, quoteFreshness.failed);
   const closeDetail = useCallback(() => {
     setSelectedHolding(null);
     setDetailPanel(null);
@@ -239,7 +276,8 @@ export default function InvestmentScreen() {
 
   const periodRealizedCost = useMemo(
     () => rangeRealizedTrades.reduce(
-      (sum, trade) => sum + roundStockPrincipal(Math.max(0, trade.costPrice), trade.shares),
+      (sum, trade) => sum + (trade.matchedCost
+        ?? roundStockPrincipal(Math.max(0, trade.costPrice), trade.shares)),
       0,
     ),
     [rangeRealizedTrades],
@@ -287,9 +325,9 @@ export default function InvestmentScreen() {
     .reduce((sum, trade) => sum + trade.amount, 0);
   const chromeSubLabel = detailPanel
     ? (detailPanel === 'holdings'
-      ? `${pnl.rows.length} 檔 · 市值 ${formatMoney(insights.totalMarketValue)}`
+      ? `${pnl.rows.length} 檔 · 市值 ${formatMoney(pnl.summary.totalValuation)}`
       : formatShortDateRange(startDate, endDate))
-    : `總市值 ${formatMoney(insights.totalMarketValue)} · ${portfolio.positions.length} 檔`;
+    : `總市值 ${formatMoney(pnl.summary.totalValuation)} · ${portfolio.positions.length} 檔`;
   const detailTrailing = detailPanel === 'holdings'
     ? (selectedHolding
       ? `${formatDecimal(selectedHolding.shares)} 股`
@@ -300,7 +338,9 @@ export default function InvestmentScreen() {
         ? `${rangeFilteredTrades.length} 筆`
         : detailPanel === 'issues'
           ? `${filteredIssues.length} 筆`
-          : undefined;
+          : detailPanel === 'quality'
+            ? `${qualityIssues.length} 筆`
+            : undefined;
 
   return (
     <View style={styles.container}>
@@ -356,7 +396,7 @@ export default function InvestmentScreen() {
                       style={styles.inlineSummary}
                       items={[
                         { label: '持股', value: `${pnl.rows.length} 檔` },
-                        { label: '市值', value: formatMoney(insights.totalMarketValue) },
+                        { label: '市值', value: formatMoney(pnl.summary.totalValuation) },
                         {
                           label: '未實現',
                           value: formatMoney(insights.unrealizedPnl, true),
@@ -426,6 +466,18 @@ export default function InvestmentScreen() {
                 )}
               </View>
             ) : null}
+
+            {detailPanel === 'quality' ? (
+              <View style={styles.drillSection}>
+                {qualityIssues.length === 0 ? (
+                  <QualityIssuesAllClearCard />
+                ) : (
+                  qualityIssues.map(issue => (
+                    <QualityIssueCard key={issue.id} issue={issue} />
+                  ))
+                )}
+              </View>
+            ) : null}
           </ScrollView>
         </View>
       ) : (
@@ -476,11 +528,18 @@ export default function InvestmentScreen() {
 
           {hasStockData ? (
             <InvestmentDataStatusSection
-              issueCount={filteredIssues.length}
-              missingPriceCount={insights.missingPrices.length}
+              noteIssueCount={filteredIssues.length}
+              qualityIssueCount={qualityIssues.length}
+              missingPriceCount={pnl.summary.missingPriceCount}
+              stalePriceCount={quoteFreshness.stale}
+              syncFailureCount={syncFailureCount}
               lastSyncLabel={lastSyncLabel}
+              quoteDateLabel={quoteDateLabel}
               onOpenIssues={openIssuesDetail}
+              onOpenQualityIssues={openQualityIssuesDetail}
               onOpenMissingPrices={openMissingPricesSheet}
+              onOpenStalePrices={openStalePricesSheet}
+              onOpenSyncErrors={openSyncErrorsSheet}
             />
           ) : null}
 
