@@ -122,7 +122,13 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
   );
   const rangeRealizedTrades = filterByDateRange(portfolio.realizedTrades, input.startDate, input.endDate);
   const rangeDividends = filterByDateRange(accountDividends, input.startDate, input.endDate);
-  const periodRealizedPnl = sumRealizedPnl(rangeRealizedTrades);
+  const includedTradeIds = new Set(accountTrades.map(trade => trade.id));
+  const ownedFees = input.ownership === 'all'
+    ? stockData.fees
+    : stockData.fees.filter(fee => fee.ownership === input.ownership);
+  const unmatchedFees = ownedFees.filter(
+    fee => !fee.matchedTradeIds.some(id => includedTradeIds.has(id)),
+  );  const periodRealizedPnl = sumRealizedPnl(rangeRealizedTrades);
   const rangeFilteredTrades = filterByDateRange(accountTrades, input.startDate, input.endDate)
     .sort((a, b) => b.date.localeCompare(a.date) || b.lineNumber - a.lineNumber);
   const moverByPositionId = new Map(insights.movers.map(mover => [mover.id, mover]));
@@ -181,6 +187,7 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
     quoteFreshness,
     stalePositions,
     periodReturn,
+    unmatchedFees,
     rangeFilteredTrades,
     rangeRealizedTrades,
     periodRealizedPnl,

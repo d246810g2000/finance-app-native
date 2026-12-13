@@ -125,6 +125,7 @@ export default function InvestmentScreen() {
     quoteFreshness,
     stalePositions,
     periodReturn,
+    unmatchedFees,
     rangeFilteredTrades,
     rangeRealizedTrades,
     periodRealizedPnl,
@@ -537,6 +538,8 @@ export default function InvestmentScreen() {
               syncFailureCount={syncFailureCount}
               feeTotal={portfolio.totalFees}
               corporateActionCount={portfolio.corporateActions.length}
+              unmatchedFeeCount={unmatchedFees.length}
+              unmatchedFeeTotal={unmatchedFees.reduce((sum, fee) => sum + fee.amount, 0)}
               lastSyncLabel={lastSyncLabel}
               quoteDateLabel={quoteDateLabel}
               onOpenIssues={openIssuesDetail}

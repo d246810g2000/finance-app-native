@@ -14,6 +14,8 @@ interface InvestmentDataStatusSectionProps {
   syncFailureCount: number;
   feeTotal?: number;
   corporateActionCount?: number;
+  unmatchedFeeCount?: number;
+  unmatchedFeeTotal?: number;
   lastSyncLabel: string;
   quoteDateLabel?: string;
   onOpenIssues: () => void;
@@ -40,6 +42,8 @@ export default function InvestmentDataStatusSection({
   syncFailureCount,
   feeTotal = 0,
   corporateActionCount = 0,
+  unmatchedFeeCount = 0,
+  unmatchedFeeTotal = 0,
   lastSyncLabel,
   quoteDateLabel,
   onOpenIssues,
@@ -100,6 +104,9 @@ export default function InvestmentDataStatusSection({
   const costNote = [
     '損益以 FIFO 成本與 FinMind 日收盤計算。',
     feeTotal > 0 ? `已計入可配對手續費與證交稅 ${formatMoney(feeTotal)}。` : '',
+    unmatchedFeeCount > 0
+      ? `另有 ${unmatchedFeeCount} 筆手續費（${formatMoney(unmatchedFeeTotal)}）無對應交易，未計入。`
+      : '',
     corporateActionCount > 0 ? `配股調整 ${corporateActionCount} 筆已計入持股。` : '',
     '未含除權息還原。',
   ].filter(Boolean).join('');

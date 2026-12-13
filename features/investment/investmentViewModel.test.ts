@@ -107,6 +107,39 @@ describe('investment screen view model', () => {
     ]);
   });
 
+  it('surfaces fee rows that could not be matched to the filtered trades', () => {
+    const feeRecord = (id: string, amount: string, note: string): RawRecord => ({
+      id,
+      '日期': '20260803',
+      '分類': '理財投資',
+      '子分類': '手續費',
+      '收款(轉入)': '',
+      '付款(轉出)': '大戶 DAWHO',
+      '金額': amount,
+      '幣別': 'TWD',
+      '備註': note,
+    });
+
+    const result = buildInvestmentScreenData({
+      records: [
+        buyRecord('buy-1', '20260803'),
+        feeRecord('fee-matched', '20', '台積電 1000 1股'),
+        feeRecord('fee-unmatched', '30', ''),
+      ],
+      ownership: 'all',
+      infoCache: null,
+      priceCache: null,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 11, 31),
+    });
+
+    expect(result.filteredTrades[0].fee).toBe(20);
+    expect(result.portfolio.totalFees).toBe(20);
+    expect(result.unmatchedFees).toEqual([
+      expect.objectContaining({ id: 'fee-unmatched', amount: 30 }),
+    ]);
+  });
+
   it('computes a Modified Dietz period return for the selected range', () => {
     const priceCache: StockPriceCache = {
       version: 3,

@@ -131,18 +131,21 @@ const TradeListItem = memo(function TradeListItem({
   colors: AppColors;
   styles: ReturnType<typeof createStyles>;
 }) {
+  const isCorporateAction = Boolean(item.corporateAction);
   const isBuy = item.side === 'buy';
-  const priceLabel = isBuy
-    ? (item.purchasePrice ? `$${item.purchasePrice.toFixed(2)}` : '—')
-    : (item.costPrice && item.salePrice
-      ? `$${item.costPrice.toFixed(2)}→$${item.salePrice.toFixed(2)}`
-      : '—');
+  const priceLabel = isCorporateAction
+    ? '—'
+    : isBuy
+      ? (item.purchasePrice ? `$${item.purchasePrice.toFixed(2)}` : '—')
+      : (item.costPrice && item.salePrice
+        ? `$${item.costPrice.toFixed(2)}→$${item.salePrice.toFixed(2)}`
+        : '—');
 
   return (
     <View style={styles.row}>
       <View style={styles.rowMain}>
         <Text style={styles.rowTitle} numberOfLines={1}>
-          {isBuy ? '買入' : '賣出'}
+          {isCorporateAction ? '配股' : isBuy ? '買入' : '賣出'}
           {' · '}
           {formatDate(item.date)}
         </Text>
@@ -150,8 +153,10 @@ const TradeListItem = memo(function TradeListItem({
           {formatDecimal(item.shares)} 股 · {priceLabel} · {item.ownership === 'shared' ? '共享' : '個人'}
         </Text>
       </View>
-      <Text style={[styles.rowValue, { color: isBuy ? colors.red : colors.green }]}>
-        {formatMoney(item.amount, !isBuy)}
+      <Text style={[styles.rowValue, {
+        color: isCorporateAction ? colors.yellow : isBuy ? colors.red : colors.green,
+      }]}>
+        {isCorporateAction ? '零成本' : formatMoney(item.amount, !isBuy)}
       </Text>
     </View>
   );
