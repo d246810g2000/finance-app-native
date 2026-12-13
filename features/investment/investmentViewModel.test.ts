@@ -140,6 +140,24 @@ describe('investment screen view model', () => {
     ]);
   });
 
+  it('stops the asset timeline at today when the range ends in the future', () => {
+    const result = buildInvestmentScreenData({
+      records: [buyRecord('buy', '20260115')],
+      ownership: 'all',
+      infoCache: null,
+      priceCache: null,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 11, 31),
+      today: new Date(2026, 2, 15),
+    });
+
+    expect(result.assetTimeline.map(point => point.month)).toEqual([
+      '2026-01',
+      '2026-02',
+      '2026-03',
+    ]);
+  });
+
   it('computes a Modified Dietz period return for the selected range', () => {
     const priceCache: StockPriceCache = {
       version: 3,

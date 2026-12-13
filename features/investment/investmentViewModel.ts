@@ -120,6 +120,10 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
   const stalePositions: StockPosition[] = portfolio.positions.filter(
     position => Boolean(position.symbol && staleSymbols.has(position.symbol)),
   );
+  const today = input.today || new Date();
+  const timelineThroughDate = input.endDate.getTime() > today.getTime()
+    ? today
+    : input.endDate;
   const rangeRealizedTrades = filterByDateRange(portfolio.realizedTrades, input.startDate, input.endDate);
   const rangeDividends = filterByDateRange(accountDividends, input.startDate, input.endDate);
   const includedTradeIds = new Set(accountTrades.map(trade => trade.id));
@@ -128,7 +132,8 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
     : stockData.fees.filter(fee => fee.ownership === input.ownership);
   const unmatchedFees = ownedFees.filter(
     fee => !fee.matchedTradeIds.some(id => includedTradeIds.has(id)),
-  );  const periodRealizedPnl = sumRealizedPnl(rangeRealizedTrades);
+  );
+  const periodRealizedPnl = sumRealizedPnl(rangeRealizedTrades);
   const rangeFilteredTrades = filterByDateRange(accountTrades, input.startDate, input.endDate)
     .sort((a, b) => b.date.localeCompare(a.date) || b.lineNumber - a.lineNumber);
   const moverByPositionId = new Map(insights.movers.map(mover => [mover.id, mover]));
@@ -178,7 +183,7 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
     assetTimeline: computeInvestmentAssetTimeline(
       accountTrades,
       quotes,
-      input.endDate,
+      timelineThroughDate,
       input.priceCache,
     ),
     moverByPositionId,
