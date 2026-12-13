@@ -74,6 +74,7 @@ export interface StockRealizedTrade {
 export type PortfolioQualityIssueKind =
   | 'unmatched_sell'
   | 'cost_price_mismatch'
+  | 'sale_proceeds_mismatch'
   | 'missing_buy_price'
   | 'missing_sell_price'
   | 'dividend_amount_mismatch';
@@ -673,6 +674,28 @@ export function buildPortfolio(
         shares: trade.shares,
         unmatchedShares,
         message: `賣出 ${trade.name} ${trade.shares} 股，僅配對 ${consumption.matchedShares} 股，${unmatchedShares} 股缺少買進批次`,
+      });
+    }
+
+    const noteProceeds = roundStockPrincipal(trade.salePrice, trade.shares);
+    if (
+      trade.cashDifference !== undefined
+      && Math.abs(trade.cashDifference) > Math.max(200, Math.round(noteProceeds * 0.002))
+    ) {
+      qualityIssues.push({
+        id: `${trade.id}:cash`,
+        kind: 'sale_proceeds_mismatch',
+        tradeId: trade.id,
+        date: trade.date,
+        name: trade.name,
+        symbol: trade.symbol,
+        account: trade.account,
+        ownership: trade.ownership,
+        shares: trade.shares,
+        expectedCost: trade.cashProceeds,
+        noteCost: noteProceeds,
+        difference: trade.cashDifference,
+        message: `備註價金 ${noteProceeds} 與實際入帳 ${trade.cashProceeds ?? 0} 相差 ${trade.cashDifference}`,
       });
     }
 

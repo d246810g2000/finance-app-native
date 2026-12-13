@@ -13,6 +13,7 @@ import { formatDecimal } from '../../../utils/format';
 const KIND_LABELS: Record<PortfolioQualityIssueKind, string> = {
   unmatched_sell: '賣出未配對',
   cost_price_mismatch: '成本價差異',
+  sale_proceeds_mismatch: '入帳價金差異',
   missing_buy_price: '缺買入價',
   missing_sell_price: '缺賣出價',
   dividend_amount_mismatch: '股息金額差異',
@@ -80,6 +81,19 @@ export default function QualityIssueCard({ issue }: QualityIssueCardProps) {
           </Text>
         </View>
       ) : null}
+
+      {issue.kind === 'sale_proceeds_mismatch' && issue.expectedCost !== undefined && issue.noteCost !== undefined ? (
+        <View style={styles.metrics}>
+          <Text style={styles.metricLabel}>實際入帳</Text>
+          <Text style={styles.metricValue}>{formatMoney(issue.expectedCost)}</Text>
+          <Text style={styles.metricLabel}>備註價金</Text>
+          <Text style={styles.metricValue}>{formatMoney(issue.noteCost)}</Text>
+          <Text style={styles.metricLabel}>差額</Text>
+          <Text style={[styles.metricValue, { color: colors.red }]}>
+            {formatMoney(issue.difference ?? 0, true)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -92,7 +106,7 @@ export function QualityIssuesAllClearCard() {
     <View style={[styles.cleanCard, { backgroundColor: colors.greenLight }]}>
       <Ionicons name="checkmark-circle" size={18} color={colors.green} />
       <Text style={[styles.cleanText, { color: colors.green }]}>
-        目前 FIFO 配對、股息與成本價一致
+        目前 FIFO 配對、股息與入帳價金一致
       </Text>
     </View>
   );

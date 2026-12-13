@@ -486,6 +486,12 @@ describe('FIFO lot accuracy (P6.1)', () => {
         '金額': '42100',
         '備註': '0050 84.2->88 500股',
       }),
+      incomeRecord({
+        id: 'income-0050',
+        '日期': '20260810',
+        '金額': '1900',
+        '備註': '0050 84.2->88 500股',
+      }),
     ]);
 
     expect(issues).toHaveLength(0);
@@ -519,7 +525,11 @@ describe('FIFO lot accuracy (P6.1)', () => {
       '備註': '鴻海 200->220 100股',
     });
 
-    const chronological = deriveStockData([sell, buy]).trades;
+    const chronological = deriveStockData([
+      sell,
+      buy,
+      incomeRecord({ id: 'same-day-income', '日期': '20260810', '金額': '2000', '備註': '鴻海 200->220 100股' }),
+    ]).trades;
     const matched = buildPortfolio(chronological);
     expect(matched.realizedTrades[0]).toMatchObject({ unmatchedShares: 0, pnl: 2000 });
     expect(matched.qualityIssues).toEqual([]);
@@ -527,6 +537,7 @@ describe('FIFO lot accuracy (P6.1)', () => {
     const inverted = deriveStockData([
       { ...buy, '時間': '1300' },
       { ...sell, '時間': '0900' },
+      incomeRecord({ id: 'same-day-income', '日期': '20260810', '金額': '2000', '備註': '鴻海 200->220 100股' }),
     ]).trades;
     const unmatched = buildPortfolio(inverted);
     expect(unmatched.realizedTrades[0]).toMatchObject({ unmatchedShares: 100, pnl: 0 });
@@ -1058,6 +1069,135 @@ describe('corporate actions and trade fees (P6.6)', () => {
       totalCost: 10015 + 22040,
       heldBuyFees: 55,
     });
+  });
+});
+
+const incomeRecord = (overrides: Partial<RawRecord> = {}): RawRecord => ({
+  id: 'income-1',
+  '日期': '20260810',
+  '時間': '',
+  '分類': '投資收入',
+  '子分類': '股票',
+  '收款(轉入)': '大戶 DAWHO',
+  '付款(轉出)': '',
+  '金額': '500',
+  '幣別': 'TWD',
+  '商家(公司)': '',
+  '專案': '',
+  '備註': '鴻海 250->255 100股',
+  ...overrides,
+} as RawRecord);
+
+const stockExpenseRecord = (overrides: Partial<RawRecord> = {}): RawRecord => ({
+  id: 'stock-expense-1',
+  '日期': '20260810',
+  '時間': '',
+  '分類': '理財投資',
+  '子分類': '股票',
+  '收款(轉入)': '',
+  '付款(轉出)': '大戶 DAWHO',
+  '金額': '1000',
+  '幣別': 'TWD',
+  '商家(公司)': '',
+  '專案': '',
+  '備註': '鴻海 250->240 100股',
+  ...overrides,
+} as RawRecord);
+
+describe('sell cash reconciliation', () => {
+  const buy = buyRecord({ id: 'buy-base', '日期': '20260801', '金額': '25000', '備註': '鴻海 250 100股' });
+  const sell = sellRecord({ id: 'sell-base', '金額': '25000', '備註': '鴻海 250->255 100股' });
+
+  it('matches note proceeds when the gain is booked as 投資收入/股票', () => {
+    const { trades } = deriveStockData([buy, sell, incomeRecord()]);
+    const sellTrade = trades.find(trade => trade.side === 'sell');
+
+    expect(sellTrade).toMatchObject({ cashProceeds: 25500, cashDifference: 0 });
+    expect(buildPortfolio(trades).qualityIssues).toEqual([]);
+  });
+
+  it('nets a matched fee from both the note and the actual cash', () => {
+    const { trades } = deriveStockData([
+      buy,
+      sell,
+      incomeRecord(),
+      feeRecord({ id: 'sell-fee', '日期': '20260810', '金額': '30', '備註': '鴻海 250->255 100股' }),
+    ]);
+
+    expect(trades.find(trade => trade.side === 'sell')).toMatchObject({
+      cashProceeds: 25470,
+      cashDifference: 0,
+    });
+  });
+
+  it('does not flag a loss booked as 理財投資/股票', () => {
+    const { trades } = deriveStockData([
+      buy,
+      sellRecord({ id: 'loss-sell', '金額': '25000', '備註': '鴻海 250->240 100股' }),
+      stockExpenseRecord(),
+    ]);
+    const sellTrade = trades.find(trade => trade.side === 'sell');
+
+    expect(sellTrade).toMatchObject({ cashProceeds: 24000, cashDifference: 0 });
+    expect(buildPortfolio(trades).qualityIssues).toEqual([]);
+  });
+
+  it('treats a 理財投資/股票 row that matches note proceeds as a fee/tax', () => {
+    const { trades, fees } = deriveStockData([
+      buy,
+      sell,
+      incomeRecord(),
+      stockExpenseRecord({ id: 'tax', '金額': '100', '備註': '鴻海 250->255 100股' }),
+    ]);
+    const sellTrade = trades.find(trade => trade.side === 'sell');
+
+    expect(sellTrade).toMatchObject({ fee: 100, cashProceeds: 25400, cashDifference: 0 });
+    expect(fees).toEqual([
+      expect.objectContaining({ amount: 100, matchedTradeIds: ['sell-base:1'] }),
+    ]);
+    expect(buildPortfolio(trades).realizedTrades[0].pnl).toBe(400);
+  });
+
+  it('keeps a no-note 理財投資/股票 row visible as an unmatched fee', () => {
+    const { fees } = deriveStockData([
+      stockExpenseRecord({ id: 'no-note-expense', '金額': '64', '備註': '' }),
+    ]);
+
+    expect(fees).toEqual([
+      expect.objectContaining({ amount: 64, matchedTradeIds: [] }),
+    ]);
+  });
+
+  it('reports a quality issue when the booked cash disagrees with the note', () => {
+    const { trades } = deriveStockData([buy, sell]);
+    const portfolio = buildPortfolio(trades);
+    const issue = portfolio.qualityIssues.find(item => item.kind === 'sale_proceeds_mismatch');
+
+    expect(issue).toMatchObject({
+      expectedCost: 25000,
+      noteCost: 25500,
+      difference: 500,
+    });
+  });
+
+  it('splits multi-line cash by each line’s note proceeds', () => {
+    const { trades } = deriveStockData([
+      buy,
+      buyRecord({ id: 'buy-2330', '金額': '10000', '備註': '台積電 1000 10股' }),
+      sellRecord({
+        id: 'sell-both',
+        '金額': '35000',
+        '備註': '鴻海 250->255 100股 n 台積電 1000->1010 10股',
+      }),
+      incomeRecord({
+        id: 'income-both',
+        '金額': '600',
+        '備註': '鴻海 250->255 100股 n 台積電 1000->1010 10股',
+      }),
+    ]);
+    const sells = trades.filter(trade => trade.side === 'sell');
+
+    expect(sells.map(trade => trade.cashDifference)).toEqual([0, 0]);
   });
 });
 

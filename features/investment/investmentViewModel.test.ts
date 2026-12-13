@@ -93,8 +93,20 @@ describe('investment screen view model', () => {
       '備註': '台積電 1000->2000 100股',
     };
 
+    const incomeRecord: RawRecord = {
+      id: 'sell-gain',
+      '日期': '20260202',
+      '分類': '投資收入',
+      '子分類': '股票',
+      '收款(轉入)': '現金',
+      '付款(轉出)': '',
+      '金額': '100000',
+      '幣別': 'TWD',
+      '備註': '台積電 1000->2000 100股',
+    };
+
     const result = buildInvestmentScreenData({
-      records: [sellRecord],
+      records: [sellRecord, incomeRecord],
       ownership: 'all',
       infoCache: null,
       priceCache: null,

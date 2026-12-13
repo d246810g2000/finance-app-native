@@ -16,6 +16,8 @@
 - [x] 股息以實際入帳計損益；`expectedAmount` 保留備註預期，差額過大列為資料品質問題
 - [x] 公司配股解析成零成本批次並調整持股；無法解析時才留在待複核
 - [x] 獨立的手續費／證交稅紀錄依同日同備註配對到交易，買進計入成本、賣出自價金扣除
+- [x] `理財投資/股票` 費用列以備註價金判斷是資本損失或證交稅／手續費；費用類計入成本，損失不重複列費用
+- [x] 賣出備註價金與實際入帳（轉帳＋投資收入−投資支出−手續費）核對，差距過大列為資料品質問題
 - [x] 無法配對的手續費在「資料狀態」揭露筆數與金額，不默默消失
 - [x] 備註解析（如 `0050 84.2 500股`）與別名（元大台灣50）正確
 - [x] 同一標的以代號優先配對，名稱僅作 fallback；個人／共享／帳戶分開計算
@@ -28,6 +30,7 @@
   - `unmatched_sell`：超額賣出／找不到買進批次，附 `unmatchedShares`
   - `cost_price_mismatch`：備註成本價與 FIFO 配對成本差異，附 `expectedCost`／`noteCost`／`difference`
   - `dividend_amount_mismatch`：股息入帳與備註預期差異過大（>5% 且 >100 元），股息仍全額計入
+  - `sale_proceeds_mismatch`：備註價金（扣費用）與同日同備註實際入帳差異過大（>200 元且 >0.2%）
   - `missing_buy_price`／`missing_sell_price`：成交缺價，不建立錯誤批次
 - `StockRealizedTrade`：`matchedCost`、`unmatchedShares`、`saleProceeds` 與 `pnl` 同口徑。
   - 賣出 `saleProceeds` 已扣除分攤手續費；`fee` 為計入的費用
@@ -35,6 +38,9 @@
 - `StockDataResult.fees`：手續費紀錄與交易配對結果
   - 先以「同日 + 正規化備註」配對，再以「同日 + 名稱/股數指紋」配對（`2張` = `2000股`）
   - 多行費用依成交金額比例分攤；`matchedTradeIds` 為空表示未配對
+  - `理財投資/股票` 費用列：備註價金 ≈ 轉帳＋投資收入時視為稅費並轉成 fee；≈ 兩者扣掉該列時視為資本損失，不列費用
+  - 無備註的 `理財投資/股票` 費用列保留為未配對 fee，不再默默忽略
+- `StockTrade.cashProceeds`／`cashDifference`：同日同備註的實際入帳與備註價金核對結果
 - `PortfolioResult`：`corporateActions`（已調整的配股）、`totalFees`（已配對費用）
 - `StockPosition.heldBuyFees`：仍留在成本內的買進手續費
   - 買進費從現金扣、未轉入證券戶，但已計入 FIFO 成本；淨資產需加回避免重複扣

@@ -26,6 +26,13 @@ export interface StockTrade {
   note: string;
   /** Broker fee / securities tax matched from a separate 理財投資/手續費 record. */
   fee?: number;
+  /**
+   * Net cash actually received for this sell (轉帳 + 投資收入 − 投資支出 − 手續費).
+   * Only set when a same-day, same-note cash movement could be matched.
+   */
+  cashProceeds?: number;
+  /** 備註價金 − 手續費 − `cashProceeds`; non-zero means the ledger cash disagrees. */
+  cashDifference?: number;
   /** 公司配股 (stock dividend) grant: adds shares without a cash purchase. */
   corporateAction?: boolean;
 }
