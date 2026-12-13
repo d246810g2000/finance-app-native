@@ -17,6 +17,8 @@ export interface StockLot {
   purchasePrice: number;
   /** Remaining FIFO cost basis for these shares (floored like broker 成交價金). */
   cost: number;
+  /** Buy fee still inside `cost`; it was paid from cash, not the brokerage account. */
+  fee?: number;
   date: string;
 }
 
@@ -34,6 +36,11 @@ export interface StockPosition {
   marketValue?: number;
   unrealizedPnl?: number;
   unrealizedPnlPercent?: number;
+  /**
+   * Buy fees still held in this position's cost basis. Fees are charged to cash but
+   * not transferred into the brokerage balance, so net worth has to add them back.
+   */
+  heldBuyFees?: number;
 }
 
 export interface StockRealizedTrade {
@@ -245,6 +252,7 @@ function buildPosition(
 ): StockPosition {
   const shares = lots.reduce((sum, lot) => sum + lot.shares, 0);
   const totalCost = lots.reduce((sum, lot) => sum + lot.cost, 0);
+  const heldBuyFees = lots.reduce((sum, lot) => sum + (lot.fee || 0), 0);
   const first = lots[0];
   const quote = first.symbol ? quotes[first.symbol] : undefined;
   const marketValue = quote ? quote.close * shares : undefined;
@@ -266,6 +274,7 @@ function buildPosition(
     unrealizedPnlPercent: unrealizedPnl === undefined || totalCost === 0
       ? undefined
       : (unrealizedPnl / totalCost) * 100,
+    heldBuyFees,
   };
 }
 
@@ -540,9 +549,13 @@ function consumeLots(lots: StockLot[], requestedShares: number): LotConsumption 
     const costPortion = matched >= lot.shares
       ? lot.cost
       : Math.round((lot.cost * matched) / lot.shares);
+    const feePortion = lot.fee
+      ? (matched >= lot.shares ? lot.fee : Math.round((lot.fee * matched) / lot.shares))
+      : 0;
 
     lot.shares -= matched;
     lot.cost -= costPortion;
+    if (lot.fee) lot.fee -= feePortion;
     remaining -= matched;
     matchedCost += costPortion;
 
@@ -594,6 +607,7 @@ export function buildPortfolio(
         shares: trade.shares,
         purchasePrice: trade.purchasePrice,
         cost: principal + (trade.fee || 0),
+        fee: trade.fee || 0,
         date: trade.date,
       });
       if (trade.corporateAction) corporateActions.push(trade);

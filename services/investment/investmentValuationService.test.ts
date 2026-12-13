@@ -41,6 +41,29 @@ describe('investment valuation', () => {
     expect(valuation.asOfDate).toBe('20261030');
   });
 
+  it('reports buy fees already expensed in cash so net worth is not charged twice', () => {
+    const feeRecord: RawRecord = {
+      id: 'fee',
+      '日期': '20240102',
+      '分類': '理財投資',
+      '子分類': '手續費',
+      '付款(轉出)': '現金',
+      '金額': '20',
+      '幣別': 'TWD',
+      '備註': '台積電 1000 1股',
+    };
+
+    const valuation = buildInvestmentValuation(
+      [buyRecord('a', '20240102'), feeRecord],
+      cache,
+    );
+
+    expect(valuation.cost).toBe(1020);
+    expect(valuation.unrealizedPnl).toBe(1980);
+    // 現金已扣 20 元手續費；帳面淨資產再加未實現時要把這 20 元加回，避免重複扣。
+    expect(valuation.heldBuyFees).toBe(20);
+  });
+
   it('falls back to cost and counts missing quotes instead of reporting zero value', () => {
     const valuation = buildInvestmentValuation([buyRecord('a', '20240102')], null);
 

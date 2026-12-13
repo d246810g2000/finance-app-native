@@ -1035,5 +1035,29 @@ describe('corporate actions and trade fees (P6.6)', () => {
       fee: 20,
     });
   });
+
+  it('keeps only the unsold portion of a buy fee in the held position', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 200, amount: 20000, sourceAmount: 20000, fee: 30,
+      }),
+      makeTrade({
+        id: 'b2', date: '20260802', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 220, amount: 22000, sourceAmount: 22000, fee: 40,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 50, costPrice: 200, salePrice: 220, amount: 11000, sourceAmount: 10000,
+      }),
+    ]);
+
+    // 第一批賣掉一半：30 → 15；第二批 40 仍在成本內。
+    expect(result.positions[0]).toMatchObject({
+      shares: 150,
+      totalCost: 10015 + 22040,
+      heldBuyFees: 55,
+    });
+  });
 });
 

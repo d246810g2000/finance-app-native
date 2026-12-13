@@ -36,7 +36,7 @@ export default function AdvanceNetWorthRow({
     const netWorthValue = netWorth
         ? formatMoney(
             valuation.hasHoldings && valuation.pricedCount > 0
-                ? netWorth.end.netWorth + valuation.unrealizedPnl
+                ? netWorth.end.netWorth + valuation.unrealizedPnl + valuation.heldBuyFees
                 : netWorth.end.netWorth,
         )
         : '';
@@ -52,6 +52,9 @@ export default function AdvanceNetWorthRow({
                 : `${netWorth.rate >= 0 ? '+' : ''}${netWorth.rate.toFixed(1)}% 帳面成長`,
             valuation.hasHoldings && valuation.pricedCount > 0
                 ? `未實現 ${formatMoney(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
+                : null,
+            valuation.hasHoldings && valuation.pricedCount > 0 && valuation.heldBuyFees > 0
+                ? `買進費 ${formatMoney(valuation.heldBuyFees)} 加回`
                 : null,
             valuation.unpricedCount > 0 ? `${valuation.unpricedCount} 檔缺價以成本計` : null,
             valuation.staleCount > 0 ? `${valuation.staleCount} 檔報價過期` : null,
