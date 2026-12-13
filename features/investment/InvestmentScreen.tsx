@@ -325,6 +325,10 @@ export default function InvestmentScreen() {
   const rangeSellAmount = rangeFilteredTrades
     .filter(trade => trade.side === 'sell')
     .reduce((sum, trade) => sum + trade.amount, 0);
+  const rangeBuyCount = rangeFilteredTrades
+    .filter(trade => trade.side === 'buy' && !trade.corporateAction).length;
+  const rangeSellCount = rangeFilteredTrades.filter(trade => trade.side === 'sell').length;
+  const rangeCorporateActionCount = rangeFilteredTrades.filter(trade => trade.corporateAction).length;
   const chromeSubLabel = detailPanel
     ? (detailPanel === 'holdings'
       ? `${pnl.rows.length} 檔 · 市值 ${formatMoney(pnl.summary.totalValuation)}`
@@ -427,7 +431,7 @@ export default function InvestmentScreen() {
                       value: formatMoney(periodRealizedPnl, true),
                       valueColor: pnlColor(periodRealizedPnl, colors),
                     },
-                    { label: '交易筆數', value: `${rangeRealizedTrades.length} 筆` },
+                    { label: '損益紀錄', value: `${rangeRealizedTrades.length} 筆` },
                     {
                       label: '全期合計',
                       value: formatMoney(insights.realizedPnl, true),
@@ -447,8 +451,11 @@ export default function InvestmentScreen() {
                   compact
                   style={styles.inlineSummary}
                   items={[
-                    { label: '買入', value: `${rangeFilteredTrades.filter(trade => trade.side === 'buy').length} 筆 · ${formatMoney(rangeBuyAmount)}` },
-                    { label: '賣出', value: `${rangeFilteredTrades.filter(trade => trade.side === 'sell').length} 筆 · ${formatMoney(rangeSellAmount)}` },
+                    {
+                      label: '買入',
+                      value: `${rangeBuyCount} 筆 · ${formatMoney(rangeBuyAmount)}${rangeCorporateActionCount > 0 ? ` · 配股 ${rangeCorporateActionCount} 筆` : ''}`,
+                    },
+                    { label: '賣出', value: `${rangeSellCount} 筆 · ${formatMoney(rangeSellAmount)}` },
                   ]}
                 />
                 <View style={styles.drillTablePanel}>

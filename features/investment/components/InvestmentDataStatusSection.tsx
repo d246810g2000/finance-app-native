@@ -108,7 +108,7 @@ export default function InvestmentDataStatusSection({
       ? `另有 ${unmatchedFeeCount} 筆手續費（${formatMoney(unmatchedFeeTotal)}）無對應交易，未計入。`
       : '',
     corporateActionCount > 0 ? `配股調整 ${corporateActionCount} 筆已計入持股。` : '',
-    '未含除權息還原。',
+    '價格未做除權息還原。',
   ].filter(Boolean).join('');
 
   return (

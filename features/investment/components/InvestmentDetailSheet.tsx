@@ -151,6 +151,7 @@ const TradeListItem = memo(function TradeListItem({
         </Text>
         <Text style={styles.rowMeta}>
           {formatDecimal(item.shares)} 股 · {priceLabel} · {item.ownership === 'shared' ? '共享' : '個人'}
+          {item.fee ? ` · 費 ${formatMoney(item.fee)}` : ''}
         </Text>
       </View>
       <Text style={[styles.rowValue, {
