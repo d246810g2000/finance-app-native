@@ -9,6 +9,11 @@
 - [x] 報價 per-symbol 記錄失敗原因與時間；缺價、過期、同步失敗分開顯示
 - [x] 回到投資頁或帳本變更時自動重試缺價／失敗股票，當日已成功者不重打 API
 - [x] 總市值統一為「有報價市值 + 缺價成本」，首頁卡、庫存表、持股明細與健檢淨資產同口徑
+- [x] 資產累積曲線以「當時持股 × 當月底前最後收盤」計算，不把最新價套用到歷史月份
+- [x] 區間報酬以 Modified Dietz 計算，買入／賣出／股息按時間加權，與已實現／未實現分開
+- [x] 股息以實際入帳計損益；`expectedAmount` 保留備註預期，差額過大列為資料品質問題
+- [x] 公司配股解析成零成本批次並調整持股；無法解析時才留在待複核
+- [x] 獨立的手續費／證交稅紀錄依同日同備註配對到交易，買進計入成本、賣出自價金扣除
 - [x] 備註解析（如 `0050 84.2 500股`）與別名（元大台灣50）正確
 - [x] 同一標的以代號優先配對，名稱僅作 fallback；個人／共享／帳戶分開計算
 - [x] 賣出以 FIFO 實際消耗成本計算已實現損益；備註成本價僅作核對並列差異
@@ -19,8 +24,15 @@
 - `buildPortfolio()` 回傳 `qualityIssues`：
   - `unmatched_sell`：超額賣出／找不到買進批次，附 `unmatchedShares`
   - `cost_price_mismatch`：備註成本價與 FIFO 配對成本差異，附 `expectedCost`／`noteCost`／`difference`
+  - `dividend_amount_mismatch`：股息入帳與備註預期差異過大（>5% 且 >100 元），股息仍全額計入
   - `missing_buy_price`／`missing_sell_price`：成交缺價，不建立錯誤批次
 - `StockRealizedTrade`：`matchedCost`、`unmatchedShares`、`saleProceeds` 與 `pnl` 同口徑。
+  - 賣出 `saleProceeds` 已扣除分攤手續費；`fee` 為計入的費用
+  - 股息 `expectedAmount` 為備註預期（股數 × 每股股利），`pnl` 為實際入帳
+- `StockDataResult.fees`：手續費紀錄與交易配對結果
+  - 先以「同日 + 正規化備註」配對，再以「同日 + 名稱/股數指紋」配對（`2張` = `2000股`）
+  - 多行費用依成交金額比例分攤；`matchedTradeIds` 為空表示未配對
+- `PortfolioResult`：`corporateActions`（已調整的配股）、`totalFees`（已配對費用）
 - `CurrentHolding`：
   - `pricedMarketValue` + `unpricedCost` = `valuation`（UI 總市值）
   - `pricedCost` 是未實現報酬率分母；`fullyPriced` 標示是否所有股數都有報價
@@ -28,6 +40,15 @@
   - `StockPriceMeta`：`lastAttemptAt`／`lastSuccessAt`／`lastQuoteDate`／`lastError`／`failureCount`
   - `getSymbolsNeedingSync()` 只重試缺價、失敗或今天尚未嘗試的股票；投資頁每次取得焦點會自動再檢查一次
   - `summarizeQuoteFreshness()` 回傳缺價、過期、失敗與失敗訊息
+  - `getQuoteOnOrBefore()` 取指定日期前最後收盤，供歷史月底估值使用
+- `computeInvestmentAssetTimeline(trades, latestQuotes, throughDate, priceCache)`：
+  - 先排除 `throughDate` 之後的交易，再逐月累積持股
+  - 每月以月底前最後收盤估值；最後一個月以 `throughDate` 為上限
+  - 無歷史報價的舊月份退回該月最後成交價，不用最新價回推
+- `computePortfolioPeriodReturn()`：
+  - Modified Dietz：`(期末 − 期初 − 淨現金流) ÷ (期初 + 時間加權現金流)`
+  - 買入為投入（含手續費）、賣出為提領（扣手續費）、股息為提領；期末日超過今天以今天計
+  - 期初為 `startDate` 前持股，期末為 `endDate` 當日（含）持股；缺價以成本計
 
 ## 相關模組
 - Feature 包：`features/investment/`（畫面＋components＋viewModels＋`investmentFormat`）

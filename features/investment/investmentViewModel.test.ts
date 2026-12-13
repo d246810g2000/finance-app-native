@@ -107,8 +107,34 @@ describe('investment screen view model', () => {
     ]);
   });
 
-  it('reports stale and failed quotes for held symbols', () => {
+  it('computes a Modified Dietz period return for the selected range', () => {
     const priceCache: StockPriceCache = {
+      version: 3,
+      syncedAt: null,
+      prices: { '2330': { '20251231': 1000, '20260331': 1100 } },
+    };
+    const result = buildInvestmentScreenData({
+      records: [buyRecord('opening', '20251201')],
+      ownership: 'all',
+      infoCache: null,
+      priceCache,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 2, 31),
+      today: new Date(2026, 3, 1),
+    });
+
+    expect(result.periodReturn).toMatchObject({
+      startValue: 1000,
+      endValue: 1100,
+      netFlows: 0,
+      gain: 100,
+      returnPercent: 10,
+      startDate: '20260101',
+      endDate: '20260331',
+    });
+  });
+
+  it('reports stale and failed quotes for held symbols', () => {    const priceCache: StockPriceCache = {
       version: 3,
       syncedAt: '2026-08-20T09:00:00.000Z',
       prices: { '2330': { '20260820': 2000 } },

@@ -69,6 +69,7 @@ export function withResolvedDividendSymbols(
 
 export const BUY_FORMAT = '鴻海 250 100股（或 0050 84.2 500股）';
 export const SELL_FORMAT = '鴻海 240->255 100股（或 0050 80->84.2 500股）';
+export const CORPORATE_ACTION_FORMAT = '鴻海 配股 100股';
 export const DIVIDEND_FORMAT = '名稱 股息 每股股利 股數股';
 const SELL_PRICE_PATTERN = /([0-9]+(?:\.[0-9]+)?)\s*(?:->|→|=>)\s*([0-9]+(?:\.[0-9]+)?)/i;
 

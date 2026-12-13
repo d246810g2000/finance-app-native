@@ -22,6 +22,22 @@ const buyRecord = (overrides: Partial<RawRecord> = {}): RawRecord => ({
   ...overrides,
 } as RawRecord);
 
+const feeRecord = (overrides: Partial<RawRecord> = {}): RawRecord => ({
+  id: 'fee-1',
+  '日期': '20260801',
+  '時間': '',
+  '分類': '理財投資',
+  '子分類': '手續費',
+  '收款(轉入)': '',
+  '付款(轉出)': '大戶 DAWHO',
+  '金額': '20',
+  '幣別': 'TWD',
+  '商家(公司)': '',
+  '專案': '',
+  '備註': '鴻海 250 100股',
+  ...overrides,
+} as RawRecord);
+
 const sellRecord = (overrides: Partial<RawRecord> = {}): RawRecord => ({
   id: 'sell-1',
   '日期': '20260810',
@@ -821,3 +837,203 @@ describe('FIFO portfolio calculation', () => {
     expect(result.realizedPnl).toBe(255);
   });
 });
+
+describe('corporate actions and trade fees (P6.6)', () => {
+  it('creates a zero-cost lot from a parsed 公司配股 record', () => {
+    const { trades, issues } = deriveStockData([{
+      id: 'grant-1',
+      '日期': '20260701',
+      '時間': '',
+      '分類': '投資收入',
+      '子分類': '公司配股',
+      '收款(轉入)': '股票',
+      '付款(轉出)': '',
+      '金額': '0',
+      '幣別': 'TWD',
+      '商家(公司)': '',
+      '專案': '',
+      '備註': '鴻海 配股 100股',
+    } as RawRecord]);
+
+    expect(issues).toHaveLength(0);
+    expect(trades).toHaveLength(1);
+    expect(trades[0]).toMatchObject({
+      side: 'buy',
+      name: '鴻海',
+      symbol: '2317',
+      shares: 100,
+      purchasePrice: 0,
+      corporateAction: true,
+    });
+
+    const portfolio = buildPortfolio(trades);
+    expect(portfolio.positions[0]).toMatchObject({ shares: 100, totalCost: 0 });
+    expect(portfolio.qualityIssues).toEqual([]);
+    expect(portfolio.corporateActions).toEqual([
+      expect.objectContaining({ name: '鴻海', shares: 100 }),
+    ]);
+  });
+
+  it('keeps a 公司配股 without a parseable note in the repair queue', () => {
+    const { trades, issues } = deriveStockData([{
+      id: 'grant-bad',
+      '日期': '20260701',
+      '時間': '',
+      '分類': '投資收入',
+      '子分類': '公司配股',
+      '收款(轉入)': '股票',
+      '付款(轉出)': '',
+      '金額': '0',
+      '幣別': 'TWD',
+      '商家(公司)': '',
+      '專案': '',
+      '備註': '公司配股',
+    } as RawRecord]);
+
+    expect(trades).toHaveLength(0);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].reasons).toContain('corporate_action');
+  });
+
+  it('keeps a dividend whose credited cash differs from shares × DPS', () => {
+    // 2000 × 5.8 = 11600, 入帳 11355（二代健保等扣繳）
+    const { dividends, issues } = deriveStockData([{
+      id: 'div-withhold',
+      '日期': '20250731',
+      '時間': '',
+      '分類': '投資收入',
+      '子分類': '股息',
+      '收款(轉入)': '大戶 DAWHO',
+      '付款(轉出)': '',
+      '金額': '11355',
+      '幣別': 'TWD',
+      '商家(公司)': '',
+      '專案': '投資股票',
+      '備註': '鴻海 股息 5.8 2000股',
+    } as RawRecord]);
+
+    expect(issues).toHaveLength(0);
+    expect(dividends[0]).toMatchObject({
+      amount: 11355,
+      expectedAmount: 11600,
+    });
+  });
+
+  it('flags a dividend note that disagrees with the credited cash by a wide margin', () => {
+    const result = buildPortfolio([], {}, [{
+      id: 'd1', sourceId: 'd1', date: '20260109', name: '台積電', symbol: '2330',
+      shares: 51, dividendPerShare: 5, amount: 500, expectedAmount: 255,
+      account: '共享樂天帳戶', ownership: 'shared', lineNumber: 1, note: '',
+      project: '投資股票',
+    }]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      kind: 'dividend',
+      pnl: 500,
+      expectedAmount: 255,
+    });
+    expect(result.qualityIssues).toEqual([
+      expect.objectContaining({
+        kind: 'dividend_amount_mismatch',
+        expectedCost: 500,
+        noteCost: 255,
+      }),
+    ]);
+  });
+
+  it('attaches a same-day 手續費 record to the trade with the same note', () => {
+    const { trades, fees, issues } = deriveStockData([
+      buyRecord({ id: 'buy-fee', '金額': '25000', '備註': '鴻海 250 100股' }),
+      feeRecord({ id: 'fee-1', '金額': '20', '備註': '鴻海 250 100股' }),
+    ]);
+
+    expect(issues).toHaveLength(0);
+    expect(trades[0].fee).toBe(20);
+    expect(fees).toEqual([
+      expect.objectContaining({ amount: 20, matchedTradeIds: ['buy-fee:1'] }),
+    ]);
+
+    const portfolio = buildPortfolio(trades);
+    expect(portfolio.positions[0].totalCost).toBe(25020);
+  });
+
+  it('matches fee notes after whitespace normalization and splits them by amount', () => {
+    const { trades, fees } = deriveStockData([
+      buyRecord({
+        id: 'buy-multi-fee',
+        '金額': '35000',
+        '備註': '鴻海 250 100股  n 台積電 1000 10股',
+      }),
+      feeRecord({
+        id: 'fee-multi',
+        '金額': '30',
+        '備註': '鴻海 250 100股 n 台積電 1000 10股',
+      }),
+    ]);
+
+    expect(fees[0].matchedTradeIds).toHaveLength(2);
+    expect(trades.reduce((sum, trade) => sum + (trade.fee || 0), 0)).toBe(30);
+    expect(trades.find(trade => trade.symbol === '2317')?.fee).toBe(21);
+    expect(trades.find(trade => trade.symbol === '2330')?.fee).toBe(9);
+  });
+
+  it('keeps an unmatched fee visible instead of dropping it', () => {
+    const { fees } = deriveStockData([feeRecord({ '備註': '' })]);
+
+    expect(fees).toHaveLength(1);
+    expect(fees[0].matchedTradeIds).toEqual([]);
+  });
+
+  it('matches a 張 fee note to a 股 trade note with the same quantity', () => {
+    const { trades, fees } = deriveStockData([
+      buyRecord({ id: 'buy-lot', '金額': '250000', '備註': '鴻海 250 1張' }),
+      feeRecord({ id: 'fee-lot', '金額': '20', '備註': '鴻海 250 1000股' }),
+    ]);
+
+    expect(trades[0]).toMatchObject({ shares: 1000, fee: 20 });
+    expect(fees[0].matchedTradeIds).toEqual(['buy-lot:1']);
+  });
+
+  it('deducts a sell fee from realized proceeds', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 200, amount: 20000, sourceAmount: 20000,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 100, costPrice: 200, salePrice: 220, amount: 22000, sourceAmount: 20000,
+        fee: 30,
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      saleProceeds: 21970,
+      pnl: 1970,
+      fee: 30,
+    });
+    expect(result.totalFees).toBe(30);
+  });
+
+  it('only charges the matched share portion of a partially unmatched sell', () => {
+    const result = buildPortfolio([
+      makeTrade({
+        id: 'b1', date: '20260801', side: 'buy', name: '鴻海', symbol: '2317',
+        shares: 100, purchasePrice: 200, amount: 20000, sourceAmount: 20000,
+      }),
+      makeTrade({
+        id: 's1', date: '20260803', side: 'sell', name: '鴻海', symbol: '2317',
+        shares: 150, costPrice: 200, salePrice: 220, amount: 33000, sourceAmount: 30000,
+        fee: 30,
+      }),
+    ]);
+
+    expect(result.realizedTrades[0]).toMatchObject({
+      unmatchedShares: 50,
+      saleProceeds: 21980,
+      pnl: 1980,
+      fee: 20,
+    });
+  });
+});
+

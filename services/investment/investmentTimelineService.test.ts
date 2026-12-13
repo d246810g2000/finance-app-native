@@ -6,6 +6,7 @@ import {
   tradesInTimelineMonth,
 } from './investmentTimelineService';
 import { StockTrade } from './stockTradeService';
+import { StockPriceCache } from './stockPriceService';
 
 function makeTrade(partial: Partial<StockTrade> & Pick<StockTrade, 'id' | 'date' | 'side' | 'name'>): StockTrade {
   return {
@@ -22,7 +23,7 @@ function makeTrade(partial: Partial<StockTrade> & Pick<StockTrade, 'id' | 'date'
 }
 
 describe('investmentTimelineService', () => {
-  it('builds a non-negative asset timeline from share balances and current prices', () => {
+  it('builds a non-negative asset timeline from share balances and historical prices', () => {
     const trades = [
       makeTrade({
         id: 'buy',
@@ -48,7 +49,7 @@ describe('investmentTimelineService', () => {
     expect(computeInvestmentAssetTimeline(trades, {
       '2317': { symbol: '2317', date: '20260220', close: 120 },
     })).toEqual([
-      { month: '2026-01', value: 1200 },
+      { month: '2026-01', value: 1000 },
       { month: '2026-02', value: 0 },
     ]);
   });
@@ -102,10 +103,100 @@ describe('investmentTimelineService', () => {
     );
 
     expect(timeline).toEqual([
-      { month: '2026-05', value: 1200 },
-      { month: '2026-06', value: 1200 },
-      { month: '2026-07', value: 1200 },
+      { month: '2026-05', value: 1000 },
+      { month: '2026-06', value: 1000 },
+      { month: '2026-07', value: 1000 },
       { month: '2026-08', value: 1200 },
+    ]);
+  });
+
+  it('values each month at that month-end close instead of the latest price', () => {
+    const trades = [
+      makeTrade({
+        id: 'jan',
+        date: '20260115',
+        side: 'buy',
+        name: '台積電',
+        symbol: '2330',
+        purchasePrice: 500,
+        shares: 10,
+      }),
+      makeTrade({
+        id: 'feb',
+        date: '20260215',
+        side: 'buy',
+        name: '台積電',
+        symbol: '2330',
+        purchasePrice: 600,
+        shares: 10,
+      }),
+    ];
+    const cache: StockPriceCache = {
+      version: 3,
+      syncedAt: null,
+      prices: {
+        '2330': {
+          '20260130': 550,
+          '20260227': 650,
+          '20260331': 700,
+        },
+      },
+    };
+
+    expect(computeInvestmentAssetTimeline(
+      trades,
+      {},
+      new Date(2026, 2, 31),
+      cache,
+    )).toEqual([
+      { month: '2026-01', value: 5500 },
+      { month: '2026-02', value: 13000 },
+      { month: '2026-03', value: 14000 },
+    ]);
+  });
+
+  it('excludes trades after throughDate and clamps the final month quote', () => {
+    const trades = [
+      makeTrade({
+        id: 'jan',
+        date: '20260110',
+        side: 'buy',
+        name: '台積電',
+        symbol: '2330',
+        purchasePrice: 500,
+        shares: 10,
+      }),
+      makeTrade({
+        id: 'mar',
+        date: '20260310',
+        side: 'buy',
+        name: '台積電',
+        symbol: '2330',
+        purchasePrice: 900,
+        shares: 10,
+      }),
+    ];
+    const cache: StockPriceCache = {
+      version: 3,
+      syncedAt: null,
+      prices: {
+        '2330': {
+          '20260130': 550,
+          '20260213': 600,
+          '20260227': 650,
+          '20260331': 700,
+        },
+      },
+    };
+
+    expect(computeInvestmentAssetTimeline(
+      trades,
+      {},
+      new Date(2026, 1, 15),
+      cache,
+    )).toEqual([
+      { month: '2026-01', value: 5500 },
+      { month: '2026-02', value: 6000 },
     ]);
   });
 

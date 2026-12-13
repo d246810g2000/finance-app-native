@@ -54,11 +54,19 @@ function RealizedTableRow({
 }) {
   const isDividend = trade.kind === 'dividend';
   const dps = trade.dividendPerShare ?? trade.salePrice;
+  const expectedDividend = trade.expectedAmount;
   const priceSecondary = isDividend
-    ? `每股 × ${formatDecimal(trade.shares)}`
+    ? [
+      `每股 × ${formatDecimal(trade.shares)}`,
+      expectedDividend !== undefined && Math.abs(expectedDividend - trade.pnl) >= 1
+        ? `預期 ${formatTableMoney(expectedDividend)}`
+        : '',
+    ].filter(Boolean).join(' · ')
     : (trade.unmatchedShares ?? 0) > 0
       ? `未配對 ${formatDecimal(trade.unmatchedShares || 0)} 股`
-      : undefined;
+      : (trade.fee ?? 0) > 0
+        ? `手續費 ${formatTableMoney(trade.fee || 0)}`
+        : undefined;
 
   if (positionMode) {
     return (

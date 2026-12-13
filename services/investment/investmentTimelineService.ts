@@ -1,5 +1,5 @@
 import { StockTrade, roundStockPrincipal } from './stockTradeService';
-import type { StockPriceQuote } from './stockPriceService';
+import { getQuoteOnOrBefore, type StockPriceCache, type StockPriceQuote } from './stockPriceService';
 
 export const PORTFOLIO_TIMELINE_ID = '__portfolio__';
 
@@ -38,6 +38,19 @@ function ymdToMonth(ymd: string): string | null {
 
 function dateToMonth(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function toLocalYmd(date: Date): string {
+  return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, '0')}${String(date.getDate()).padStart(2, '0')}`;
+}
+
+/** Calendar month end as YYYYMMDD; quote lookup walks back over weekends/holidays. */
+function monthEndYmd(month: string): string {
+  const [yearText, monthText] = month.split('-');
+  const year = Number(yearText);
+  const monthIndex = Number(monthText);
+  const day = new Date(year, monthIndex, 0).getDate();
+  return `${year}${String(monthIndex).padStart(2, '0')}${String(day).padStart(2, '0')}`;
 }
 
 function monthSpanFromDates(first: string, last: string): number {
@@ -97,29 +110,28 @@ export function tradesInTimelineMonth(
 }
 
 /**
- * Value each month's share balance at the latest close. Account-level balances are
- * clamped at zero because CSV exports may omit lots that existed before the export.
+ * Value each month's end-of-month share balance at that month's last close.
+ *
+ * - Trades after `throughDate` are excluded before balances are built.
+ * - With a price cache, each month uses the last close on or before month end.
+ * - Without a cache, older months fall back to the last trade price in that
+ *   month; only the final month may use today's quote. This avoids silently
+ *   revaluing history with the latest price.
+ * - Account-level balances are clamped at zero because CSV exports may omit
+ *   lots that existed before the export.
  */
 export function computeInvestmentAssetTimeline(
   inputTrades: StockTrade[],
   quotes: Record<string, StockPriceQuote> = {},
   throughDate?: Date,
+  priceCache?: StockPriceCache | null,
 ): InvestmentAssetTimelinePoint[] {
+  const throughYmd = throughDate ? toLocalYmd(throughDate) : null;
   const trades = inputTrades
     .filter(trade => ymdToMonth(trade.date) !== null)
+    .filter(trade => !throughYmd || trade.date <= throughYmd)
     .sort(compareTrades);
   if (trades.length === 0) return [];
-
-  const prices = new Map<string, number>();
-  [...trades].reverse().forEach(trade => {
-    const price = tradeUnitPrice(trade);
-    if (price && price > 0 && !prices.has(timelineStockKey(trade))) {
-      prices.set(timelineStockKey(trade), price);
-    }
-  });
-  Object.values(quotes).forEach(quote => {
-    if (quote.symbol && quote.close > 0) prices.set(quote.symbol, quote.close);
-  });
 
   const tradesByMonth = new Map<string, StockTrade[]>();
   const months: string[] = [];
@@ -133,28 +145,50 @@ export function computeInvestmentAssetTimeline(
 
   const firstMonth = months[0];
   const tradeLastMonth = months[months.length - 1];
-  const requestedLastMonth = throughDate ? dateToMonth(throughDate) : tradeLastMonth;
-  const lastMonth = requestedLastMonth.localeCompare(tradeLastMonth) > 0
-    ? requestedLastMonth
+  const throughMonth = throughDate ? dateToMonth(throughDate) : null;
+  const lastMonth = throughMonth && throughMonth.localeCompare(tradeLastMonth) > 0
+    ? throughMonth
     : tradeLastMonth;
   const balances = new Map<string, { symbolKey: string; shares: number }>();
+  const lastTradePrice = new Map<string, number>();
   const timeline: InvestmentAssetTimelinePoint[] = [];
 
   for (let month = firstMonth; month.localeCompare(lastMonth) <= 0; month = nextMonth(month)) {
     tradesByMonth.get(month)?.forEach(trade => {
-      const groupKey = [trade.ownership, trade.account, timelineStockKey(trade)].join('¦');
-      const balance = balances.get(groupKey) || { symbolKey: timelineStockKey(trade), shares: 0 };
+      const symbolKey = timelineStockKey(trade);
+      const groupKey = [trade.ownership, trade.account, symbolKey].join('¦');
+      const balance = balances.get(groupKey) || { symbolKey, shares: 0 };
       balance.shares += trade.side === 'buy' ? trade.shares : -trade.shares;
       balances.set(groupKey, balance);
+
+      const unitPrice = tradeUnitPrice(trade);
+      if (unitPrice && unitPrice > 0) lastTradePrice.set(symbolKey, unitPrice);
     });
 
     balances.forEach(balance => {
       if (balance.shares < 0) balance.shares = 0;
     });
 
+    const calendarMonthEnd = monthEndYmd(month);
+    const ceiling = throughMonth === month && throughYmd && throughYmd < calendarMonthEnd
+      ? throughYmd
+      : calendarMonthEnd;
+
     const value = Array.from(balances.values()).reduce((sum, balance) => {
       if (balance.shares <= 0) return sum;
-      return sum + balance.shares * (prices.get(balance.symbolKey) || 0);
+
+      const cached = priceCache
+        ? getQuoteOnOrBefore(priceCache, balance.symbolKey, ceiling)
+        : undefined;
+      // Legacy callers only pass the latest quote; never apply it to older months.
+      const latest = !priceCache && month === lastMonth
+        ? quotes[balance.symbolKey]
+        : undefined;
+      const price = cached?.close
+        ?? latest?.close
+        ?? lastTradePrice.get(balance.symbolKey)
+        ?? 0;
+      return sum + balance.shares * price;
     }, 0);
 
     timeline.push({ month, value: Math.round(value) });

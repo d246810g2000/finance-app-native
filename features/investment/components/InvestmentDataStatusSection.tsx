@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import SectionHeader from '../../../components/ui/SectionHeader';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
+import { formatMoney } from '../investmentFormat';
 
 interface InvestmentDataStatusSectionProps {
   noteIssueCount: number;
@@ -11,6 +12,8 @@ interface InvestmentDataStatusSectionProps {
   missingPriceCount: number;
   stalePriceCount: number;
   syncFailureCount: number;
+  feeTotal?: number;
+  corporateActionCount?: number;
   lastSyncLabel: string;
   quoteDateLabel?: string;
   onOpenIssues: () => void;
@@ -35,6 +38,8 @@ export default function InvestmentDataStatusSection({
   missingPriceCount,
   stalePriceCount,
   syncFailureCount,
+  feeTotal = 0,
+  corporateActionCount = 0,
   lastSyncLabel,
   quoteDateLabel,
   onOpenIssues,
@@ -50,7 +55,7 @@ export default function InvestmentDataStatusSection({
     {
       key: 'quality',
       title: '配對異常',
-      subtitle: '超額賣出或 FIFO 成本與備註不一致',
+      subtitle: '超額賣出、成本或股息金額與備註不一致',
       count: qualityIssueCount,
       color: colors.red,
       onPress: onOpenQualityIssues,
@@ -92,6 +97,12 @@ export default function InvestmentDataStatusSection({
   const quoteNote = quoteDateLabel
     ? `今日損益以 ${quoteDateLabel} 收盤計算。`
     : '';
+  const costNote = [
+    '損益以 FIFO 成本與 FinMind 日收盤計算。',
+    feeTotal > 0 ? `已計入可配對手續費與證交稅 ${formatMoney(feeTotal)}。` : '',
+    corporateActionCount > 0 ? `配股調整 ${corporateActionCount} 筆已計入持股。` : '',
+    '未含除權息還原。',
+  ].filter(Boolean).join('');
 
   return (
     <View style={styles.section}>
@@ -128,7 +139,7 @@ export default function InvestmentDataStatusSection({
       )}
       <Text style={styles.dataNote}>
         {quoteNote ? `${quoteNote}\n` : ''}
-        損益以 FIFO 成本與 FinMind 日收盤計算；未含手續費、稅負與除權息還原。
+        {costNote}
       </Text>
     </View>
   );

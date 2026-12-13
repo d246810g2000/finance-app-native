@@ -24,6 +24,10 @@ export interface StockTrade {
   ownership: StockOwnership;
   lineNumber: number;
   note: string;
+  /** Broker fee / securities tax matched from a separate 理財投資/手續費 record. */
+  fee?: number;
+  /** 公司配股 (stock dividend) grant: adds shares without a cash purchase. */
+  corporateAction?: boolean;
 }
 
 export interface StockDividend {
@@ -54,6 +58,19 @@ export type StockNoteIssueReason =
   | 'amount_mismatch'
   | 'corporate_action';
 
+/** Broker fee ／ securities transaction tax recorded as a separate expense row. */
+export interface StockFee {
+  id: string;
+  sourceId: string;
+  date: string;
+  amount: number;
+  note: string;
+  account: string;
+  ownership: StockOwnership;
+  /** Trades on the same date whose note matches; empty when no trade could be matched. */
+  matchedTradeIds: string[];
+}
+
 export interface StockNoteIssue {
   id: string;
   sourceId: string;
@@ -69,5 +86,7 @@ export interface StockNoteIssue {
 export interface StockDataResult {
   trades: StockTrade[];
   dividends: StockDividend[];
+  /** Broker fees matched to trades (matchedTradeIds empty when unmatched). */
+  fees: StockFee[];
   issues: StockNoteIssue[];
 }

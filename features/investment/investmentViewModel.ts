@@ -26,6 +26,7 @@ import {
 } from '../../services/investment/stockPriceService';
 import { StockInfoCache } from '../../services/investment/stockInfoService';
 import { computeInvestmentAssetTimeline } from '../../services/investment/investmentTimelineService';
+import { computePortfolioPeriodReturn } from '../../services/investment/investmentReturnService';
 import { buildInvestmentPnlViewModel } from './investmentPnlViewModel';
 import { buildInvestmentPerformanceViewModel } from './investmentPerformanceViewModel';
 import { SHARED_ACCOUNTS } from '../../config/constants';
@@ -149,6 +150,14 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
     periodReturnsById,
     dividends: rangeDividends,
   });
+  const periodReturn = computePortfolioPeriodReturn({
+    trades: accountTrades,
+    dividends: accountDividends,
+    priceCache: input.priceCache,
+    startDate: input.startDate,
+    endDate: input.endDate,
+    today: input.today,
+  });
 
   return {
     currentHoldings,
@@ -160,12 +169,18 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
       || filteredIssues.length > 0
       || portfolio.qualityIssues.length > 0,
     insights,
-    assetTimeline: computeInvestmentAssetTimeline(accountTrades, quotes, input.endDate),
+    assetTimeline: computeInvestmentAssetTimeline(
+      accountTrades,
+      quotes,
+      input.endDate,
+      input.priceCache,
+    ),
     moverByPositionId,
     portfolio,
     qualityIssues: portfolio.qualityIssues,
     quoteFreshness,
     stalePositions,
+    periodReturn,
     rangeFilteredTrades,
     rangeRealizedTrades,
     periodRealizedPnl,

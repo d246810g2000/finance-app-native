@@ -241,6 +241,18 @@ async function saveStockPriceCache(cache: StockPriceCache): Promise<void> {
   await writeStoredJson(CACHE_FILE_NAME, cache);
 }
 
+/** Get the last close on or before `ymd` (YYYYMMDD). */
+export function getQuoteOnOrBefore(
+  cache: StockPriceCache,
+  symbol: string,
+  ymd: string,
+): StockPriceQuote | undefined {
+  const dates = datesOnOrBefore(cache, symbol, ymd);
+  const date = dates[dates.length - 1];
+  if (!date) return undefined;
+  return { symbol, date, close: cache.prices[symbol][date] };
+}
+
 export function getLatestQuotes(
   cache: StockPriceCache,
   symbols: string[],

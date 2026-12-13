@@ -15,6 +15,7 @@ const KIND_LABELS: Record<PortfolioQualityIssueKind, string> = {
   cost_price_mismatch: '成本價差異',
   missing_buy_price: '缺買入價',
   missing_sell_price: '缺賣出價',
+  dividend_amount_mismatch: '股息金額差異',
 };
 
 interface QualityIssueCardProps {
@@ -66,6 +67,19 @@ export default function QualityIssueCard({ issue }: QualityIssueCardProps) {
           </Text>
         </View>
       ) : null}
+
+      {issue.kind === 'dividend_amount_mismatch' && issue.expectedCost !== undefined && issue.noteCost !== undefined ? (
+        <View style={styles.metrics}>
+          <Text style={styles.metricLabel}>實際入帳</Text>
+          <Text style={styles.metricValue}>{formatMoney(issue.expectedCost)}</Text>
+          <Text style={styles.metricLabel}>備註預期</Text>
+          <Text style={styles.metricValue}>{formatMoney(issue.noteCost)}</Text>
+          <Text style={styles.metricLabel}>差額</Text>
+          <Text style={[styles.metricValue, { color: colors.red }]}>
+            {formatMoney(issue.difference ?? 0, true)}
+          </Text>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -78,7 +92,7 @@ export function QualityIssuesAllClearCard() {
     <View style={[styles.cleanCard, { backgroundColor: colors.greenLight }]}>
       <Ionicons name="checkmark-circle" size={18} color={colors.green} />
       <Text style={[styles.cleanText, { color: colors.green }]}>
-        目前 FIFO 配對與成本價一致
+        目前 FIFO 配對、股息與成本價一致
       </Text>
     </View>
   );

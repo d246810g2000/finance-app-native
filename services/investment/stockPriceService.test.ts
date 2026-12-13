@@ -7,6 +7,7 @@ import {
   getYearStartQuote,
   getLatestQuotes,
   getPreviousQuotes,
+  getQuoteOnOrBefore,
   loadStockPriceCache,
   mergeStockPriceCache,
   summarizeQuoteFreshness,
@@ -287,6 +288,24 @@ describe('stock price cache', () => {
       lastError: 'offline',
       failureCount: 1,
     });
+  });
+
+  it('returns the last close on or before a requested date', () => {
+    const cache = mergeStockPriceCache(createEmptyStockPriceCache(), [
+      { symbol: '2330', date: '20260130', close: 1000 },
+      { symbol: '2330', date: '20260227', close: 1100 },
+    ], new Date(2026, 1, 28));
+
+    expect(getQuoteOnOrBefore(cache, '2330', '20260131')).toMatchObject({
+      date: '20260130',
+      close: 1000,
+    });
+    expect(getQuoteOnOrBefore(cache, '2330', '20260201')?.date).toBe('20260130');
+    expect(getQuoteOnOrBefore(cache, '2330', '20261231')).toMatchObject({
+      date: '20260227',
+      close: 1100,
+    });
+    expect(getQuoteOnOrBefore(cache, '2317', '20261231')).toBeUndefined();
   });
 
   it('marks only quotes older than the freshness window as stale', () => {

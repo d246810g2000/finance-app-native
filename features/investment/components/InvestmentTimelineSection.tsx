@@ -4,18 +4,22 @@ import { LineChart } from 'react-native-gifted-charts';
 import { AppColors, RADIUS } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
 import type { InvestmentAssetTimelinePoint } from '../../../services/investment/investmentTimelineService';
+import type { PortfolioPeriodReturn } from '../../../services/investment/investmentReturnService';
 import SectionHeader from '../../../components/ui/SectionHeader';
 import { formatCompactAmount, formatYearMonthShort } from '../../../utils/format';
+import { formatMoney, formatPercent, pnlColor } from '../investmentFormat';
 
 const Y_AXIS_LABEL_WIDTH = 36;
 const CHART_SPACING = 32;
 
 interface InvestmentTimelineSectionProps {
   assetTimeline: InvestmentAssetTimelinePoint[];
+  periodReturn?: PortfolioPeriodReturn;
 }
 
 export default function InvestmentTimelineSection({
   assetTimeline,
+  periodReturn,
 }: InvestmentTimelineSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -64,7 +68,19 @@ export default function InvestmentTimelineSection({
             accent={colors.primary}
           />
           <View style={styles.chartWrap} onLayout={handleChartWrapLayout}>
-            <Text style={styles.chartCaption}>當前的證券資產</Text>
+            <Text style={styles.chartCaption}>每月月底持股市值</Text>
+            {periodReturn?.returnPercent !== undefined ? (
+              <Text
+                style={[styles.chartReturn, { color: pnlColor(periodReturn.returnPercent, colors) }]}
+                accessibilityLabel={`期間報酬 ${formatPercent(periodReturn.returnPercent, true)}，淨投入 ${formatMoney(periodReturn.netFlows, true)}`}
+              >
+                期間報酬 {formatPercent(periodReturn.returnPercent, true)}
+                {' · '}淨投入 {formatMoney(periodReturn.netFlows, true)}
+                {periodReturn.unpricedStartCost > 0 || periodReturn.unpricedEndCost > 0
+                  ? ' · 含缺價成本'
+                  : ''}
+              </Text>
+            ) : null}
             {plotWidth > 0 ? (
               <LineChart
                 scrollRef={scrollRef}
@@ -124,5 +140,12 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontWeight: '700',
     color: colors.onSurfaceVariant,
     marginBottom: 10,
+  },
+  chartReturn: {
+    marginTop: -4,
+    marginBottom: 10,
+    fontSize: 12,
+    fontWeight: '800',
+    fontVariant: ['tabular-nums'],
   },
 });

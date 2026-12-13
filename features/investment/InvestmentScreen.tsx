@@ -124,6 +124,7 @@ export default function InvestmentScreen() {
     qualityIssues,
     quoteFreshness,
     stalePositions,
+    periodReturn,
     rangeFilteredTrades,
     rangeRealizedTrades,
     periodRealizedPnl,
@@ -502,6 +503,7 @@ export default function InvestmentScreen() {
               <>
                 <InvestmentTimelineSection
                   assetTimeline={assetTimeline}
+                  periodReturn={periodReturn}
                 />
 
                 <InvestmentPnlSection
@@ -533,6 +535,8 @@ export default function InvestmentScreen() {
               missingPriceCount={pnl.summary.missingPriceCount}
               stalePriceCount={quoteFreshness.stale}
               syncFailureCount={syncFailureCount}
+              feeTotal={portfolio.totalFees}
+              corporateActionCount={portfolio.corporateActions.length}
               lastSyncLabel={lastSyncLabel}
               quoteDateLabel={quoteDateLabel}
               onOpenIssues={openIssuesDetail}

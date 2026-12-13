@@ -8,6 +8,7 @@ import {
 import type {
   StockDataResult,
   StockDividend,
+  StockFee,
   StockNoteIssue,
   StockNoteIssueReason,
   StockOwnership,
@@ -17,7 +18,7 @@ import type {
 import {
   amountTolerance,
   BUY_FORMAT,
-  dividendAmountTolerance,
+  CORPORATE_ACTION_FORMAT,
   dividendExpectedFormat,
   isValidStockName,
   looksLikeDividendLine,
@@ -39,6 +40,7 @@ import {
 export type {
   StockDataResult,
   StockDividend,
+  StockFee,
   StockNoteIssue,
   StockNoteIssueReason,
   StockOwnership,
@@ -108,7 +110,9 @@ function makeIssue(
     ? SELL_FORMAT
     : side === 'dividend'
       ? dividendExpectedFormat(note)
-      : BUY_FORMAT;
+      : side === 'corporate_action'
+        ? CORPORATE_ACTION_FORMAT
+        : BUY_FORMAT;
   return {
     id: getSourceId(record),
     sourceId: getSourceId(record),
@@ -260,10 +264,8 @@ function parseDividendRecord(
     0,
   );
   const sourceAmount = Number(record['金額'] || 0) || 0;
-  if (Math.abs(expectedAmount - sourceAmount) > dividendAmountTolerance(sourceAmount)) {
-    reasons.add('amount_mismatch');
-    return { reasons: Array.from(reasons) };
-  }
+  // Actual credited cash wins: withholding / bank fees can differ from shares × DPS.
+  // Large disagreements are reported by buildPortfolio instead of dropping the dividend.
 
   const dividends = parsed.map(item => ({
     id: `${sourceId}:${item.lineNumber}`,
@@ -292,10 +294,131 @@ function parseDividendRecord(
   return { dividends, reasons: [] };
 }
 
+function parseCorporateActionRecord(
+  record: RawRecord,
+  lines: string[],
+  recordIndex: number,
+): { trades?: StockTrade[]; reasons: StockNoteIssueReason[] } {
+  const parsed: Array<{ name: string; shares: number; lineNumber: number }> = [];
+  const reasons = new Set<StockNoteIssueReason>();
+  const sourceId = getSourceId(record);
+  const account = String(record['收款(轉入)'] || '').trim();
+  const sourceAmount = Number(record['金額'] || 0) || 0;
+
+  lines.forEach((line, index) => {
+    const name = parseName(line.replace(/(配股|股票股利|股利)/g, ' '));
+    const quantity = parseQuantity(line);
+
+    if (!isValidStockName(name)) reasons.add('missing_name');
+    if (!quantity.shares) reasons.add('missing_shares');
+    if (!isValidStockName(name) || !quantity.shares) return;
+
+    parsed.push({ name, shares: quantity.shares, lineNumber: index + 1 });
+  });
+
+  if (parsed.length === 0 || parsed.length !== lines.length) {
+    reasons.add('corporate_action');
+    return { reasons: Array.from(reasons) };
+  }
+
+  return {
+    trades: parsed.map(item => ({
+      id: `${sourceId}:${item.lineNumber}`,
+      sourceId,
+      date: String(record['日期'] || ''),
+      time: String(record['時間'] || '').trim(),
+      recordIndex,
+      side: 'buy',
+      name: item.name,
+      symbol: resolveStockSymbol(item.name),
+      shares: item.shares,
+      purchasePrice: 0,
+      amount: 0,
+      sourceAmount,
+      account,
+      ownership: getOwnership(account),
+      lineNumber: item.lineNumber,
+      note: String(record['備註'] || ''),
+      corporateAction: true,
+    })),
+    reasons: [],
+  };
+}
+
+function isFeeRecord(record: RawRecord): boolean {
+  return String(record['分類'] || '') === '理財投資'
+    && String(record['子分類'] || '') === '手續費';
+}
+
+function noteMatchKey(note: string): string {
+  return normalizeStockNoteLines(note)
+    .map(line => line.replace(/\s+/g, ' ').trim())
+    .join('|');
+}
+
+/** Note fingerprint of name + share count so 2張 and 2000股 match the same purchase. */
+function noteInstrumentKey(note: string): string {
+  return normalizeStockNoteLines(note)
+    .map(line => {
+      const name = parseName(line);
+      const shares = parseQuantity(line).shares;
+      return name && shares ? `${name}:${shares}` : '';
+    })
+    .filter(Boolean)
+    .sort()
+    .join('|');
+}
+
+/**
+ * Attach separate 手續費 rows to same-day trades that share the same note.
+ * Multi-line fees are split by traded principal; unmatched fees stay visible.
+ */
+function attachTradeFees(trades: StockTrade[], fees: StockFee[]): void {
+  const tradesByNote = new Map<string, StockTrade[]>();
+  const tradesByInstrument = new Map<string, StockTrade[]>();
+  trades.forEach(trade => {
+    const noteKey = `${trade.date}¦${noteMatchKey(trade.note)}`;
+    tradesByNote.set(noteKey, [...(tradesByNote.get(noteKey) || []), trade]);
+
+    const instrumentKey = noteInstrumentKey(trade.note);
+    if (instrumentKey) {
+      const key = `${trade.date}¦${instrumentKey}`;
+      tradesByInstrument.set(key, [...(tradesByInstrument.get(key) || []), trade]);
+    }
+  });
+
+  fees.forEach(fee => {
+    const noteKey = noteMatchKey(fee.note);
+    const candidates = (noteKey ? tradesByNote.get(`${fee.date}¦${noteKey}`) : undefined)
+      || (() => {
+        const instrumentKey = noteInstrumentKey(fee.note);
+        return instrumentKey
+          ? tradesByInstrument.get(`${fee.date}¦${instrumentKey}`)
+          : undefined;
+      })();
+    if (!candidates || candidates.length === 0) return;
+
+    const total = candidates.reduce((sum, trade) => sum + Math.abs(trade.amount), 0);
+    let allocated = 0;
+    candidates.forEach((trade, index) => {
+      const isLast = index === candidates.length - 1;
+      const share = isLast
+        ? fee.amount - allocated
+        : total > 0
+          ? Math.round(fee.amount * (Math.abs(trade.amount) / total))
+          : Math.round(fee.amount / candidates.length);
+      allocated += share;
+      trade.fee = (trade.fee || 0) + share;
+      fee.matchedTradeIds.push(trade.id);
+    });
+  });
+}
+
 /** Derive tradable stock activity and an actionable note audit from AndroMoney records. */
 export function deriveStockData(records: RawRecord[]): StockDataResult {
   const trades: StockTrade[] = [];
   const dividends: StockDividend[] = [];
+  const fees: StockFee[] = [];
   const issues: StockNoteIssue[] = [];
 
   records.forEach((record, recordIndex) => {
@@ -303,6 +426,21 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
 
     const note = String(record['備註'] || '');
     const lines = normalizeStockNoteLines(note);
+
+    if (isFeeRecord(record)) {
+      const account = String(record['付款(轉出)'] || '').trim();
+      fees.push({
+        id: getSourceId(record),
+        sourceId: getSourceId(record),
+        date: String(record['日期'] || ''),
+        amount: Math.abs(Number(record['金額'] || 0) || 0),
+        note,
+        account,
+        ownership: getOwnership(account),
+        matchedTradeIds: [],
+      });
+      return;
+    }
 
     if (isDividendIncomeRecord(record)) {
       if (lines.length === 0) {
@@ -325,7 +463,16 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
         && isSecuritiesAccount(String(record['收款(轉入)'] || ''))
         && !NON_TRADE_SECURITIES_ACCOUNTS.has(String(record['收款(轉入)'] || ''));
       if (isCorporateAction) {
-        issues.push(makeIssue(record, 'corporate_action', ['corporate_action'], note));
+        if (lines.length === 0) {
+          issues.push(makeIssue(record, 'corporate_action', ['corporate_action']));
+          return;
+        }
+        const parsed = parseCorporateActionRecord(record, lines, recordIndex);
+        if (parsed.trades) {
+          trades.push(...parsed.trades);
+          return;
+        }
+        issues.push(makeIssue(record, 'corporate_action', parsed.reasons, lines.join('\n')));
       }
       return;
     }
@@ -344,5 +491,7 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
     issues.push(makeIssue(record, side, parsed.reasons, lines.join('\n')));
   });
 
-  return { trades, dividends, issues };
+  attachTradeFees(trades, fees);
+
+  return { trades, dividends, fees, issues };
 }

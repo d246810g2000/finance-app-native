@@ -54,8 +54,12 @@ export interface StockRealizedTrade {
   matchedCost?: number;
   /** Sold shares that had no buy lot to match. */
   unmatchedShares?: number;
-  /** Sale proceeds attributable to matched shares. */
+  /** Sale proceeds attributable to matched shares, net of matched fees. */
   saleProceeds?: number;
+  /** Broker fee / tax charged on this trade (pro-rated to matched shares for sells). */
+  fee?: number;
+  /** Expected cash from the dividend note (shares × DPS) vs the credited `pnl`. */
+  expectedAmount?: number;
   /** 備註 cost price, kept only for reconciliation against the FIFO basis. */
   noteCostPrice?: number;
 }
@@ -64,7 +68,8 @@ export type PortfolioQualityIssueKind =
   | 'unmatched_sell'
   | 'cost_price_mismatch'
   | 'missing_buy_price'
-  | 'missing_sell_price';
+  | 'missing_sell_price'
+  | 'dividend_amount_mismatch';
 
 export interface PortfolioQualityIssue {
   id: string;
@@ -89,6 +94,10 @@ export interface PortfolioResult {
   realizedPnl: number;
   /** Non-fatal data gaps that must be surfaced instead of silently dropped. */
   qualityIssues: PortfolioQualityIssue[];
+  /** 公司配股 grants applied as zero-cost lots. */
+  corporateActions: StockTrade[];
+  /** Broker fees / taxes attached to trades in this portfolio. */
+  totalFees: number;
 }
 
 export interface PositionMover {
@@ -552,6 +561,7 @@ export function buildPortfolio(
   const lotsByGroup = new Map<string, StockLot[]>();
   const realizedTrades: StockRealizedTrade[] = [];
   const qualityIssues: PortfolioQualityIssue[] = [];
+  const corporateActions: StockTrade[] = [];
 
   sortTrades(inputTrades).forEach(trade => {
     const key = groupKey(trade);
@@ -559,7 +569,7 @@ export function buildPortfolio(
     lotsByGroup.set(key, lots);
 
     if (trade.side === 'buy') {
-      if (!trade.purchasePrice) {
+      if (trade.purchasePrice === undefined || (!trade.purchasePrice && !trade.corporateAction)) {
         qualityIssues.push({
           id: `${trade.id}:missing_buy_price`,
           kind: 'missing_buy_price',
@@ -574,6 +584,7 @@ export function buildPortfolio(
         });
         return;
       }
+      const principal = roundStockPrincipal(trade.purchasePrice, trade.shares);
       lots.push({
         id: trade.id,
         name: trade.name,
@@ -582,9 +593,10 @@ export function buildPortfolio(
         ownership: trade.ownership,
         shares: trade.shares,
         purchasePrice: trade.purchasePrice,
-        cost: roundStockPrincipal(trade.purchasePrice, trade.shares),
+        cost: principal + (trade.fee || 0),
         date: trade.date,
       });
+      if (trade.corporateAction) corporateActions.push(trade);
       return;
     }
 
@@ -606,7 +618,10 @@ export function buildPortfolio(
 
     const consumption = consumeLots(lots, trade.shares);
     const unmatchedShares = trade.shares - consumption.matchedShares;
-    const saleProceeds = roundStockPrincipal(trade.salePrice, consumption.matchedShares);
+    const feePortion = trade.fee && trade.shares > 0
+      ? Math.round(trade.fee * (consumption.matchedShares / trade.shares))
+      : 0;
+    const saleProceeds = roundStockPrincipal(trade.salePrice, consumption.matchedShares) - feePortion;
     const pnl = saleProceeds - consumption.matchedCost;
     const matchedCostPrice = consumption.matchedShares > 0
       ? consumption.matchedCost / consumption.matchedShares
@@ -627,6 +642,7 @@ export function buildPortfolio(
       matchedCost: consumption.matchedCost,
       unmatchedShares,
       saleProceeds,
+      fee: feePortion,
       noteCostPrice: trade.costPrice,
     });
 
@@ -683,10 +699,33 @@ export function buildPortfolio(
       salePrice: dividend.dividendPerShare,
       dividendPerShare: dividend.dividendPerShare,
       pnl: dividend.amount,
+      expectedAmount: dividend.expectedAmount,
       matchedCost: 0,
       unmatchedShares: 0,
       saleProceeds: dividend.amount,
     });
+
+    const difference = dividend.amount - dividend.expectedAmount;
+    if (
+      dividend.expectedAmount > 0
+      && Math.abs(difference) > Math.max(100, dividend.expectedAmount * 0.05)
+    ) {
+      qualityIssues.push({
+        id: `${dividend.id}:dividend_amount`,
+        kind: 'dividend_amount_mismatch',
+        tradeId: dividend.id,
+        date: dividend.date,
+        name: dividend.name,
+        symbol: dividend.symbol,
+        account: dividend.account,
+        ownership: dividend.ownership,
+        shares: dividend.shares,
+        expectedCost: dividend.amount,
+        noteCost: dividend.expectedAmount,
+        difference,
+        message: `股息入帳 ${dividend.amount} 與備註預期 ${dividend.expectedAmount} 相差 ${difference}`,
+      });
+    }
   });
 
   const positions = Array.from(lotsByGroup.entries())
@@ -703,5 +742,7 @@ export function buildPortfolio(
     realizedTrades: realizedTrades.sort((a, b) => b.date.localeCompare(a.date)),
     realizedPnl: realizedTrades.reduce((sum, trade) => sum + trade.pnl, 0),
     qualityIssues,
+    corporateActions,
+    totalFees: inputTrades.reduce((sum, trade) => sum + (trade.fee || 0), 0),
   };
 }

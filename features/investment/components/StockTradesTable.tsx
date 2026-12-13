@@ -56,12 +56,21 @@ function TradeTableRow({
   styles: ReturnType<typeof createInvestmentTableStyles>;
   positionMode: boolean;
 }) {
-  const isBuy = trade.side === 'buy';
-  const priceText = isBuy
-    ? (trade.purchasePrice ? `$${trade.purchasePrice.toFixed(2)}` : '—')
-    : (trade.costPrice && trade.salePrice
-      ? `$${trade.costPrice.toFixed(2)}→$${trade.salePrice.toFixed(2)}`
-      : trade.salePrice ? `$${trade.salePrice.toFixed(2)}` : '—');
+  const isCorporateAction = Boolean(trade.corporateAction);
+  const isBuy = trade.side === 'buy' && !isCorporateAction;
+  const priceText = isCorporateAction
+    ? '—'
+    : isBuy
+      ? (trade.purchasePrice ? `$${trade.purchasePrice.toFixed(2)}` : '—')
+      : (trade.costPrice && trade.salePrice
+        ? `$${trade.costPrice.toFixed(2)}→$${trade.salePrice.toFixed(2)}`
+        : trade.salePrice ? `$${trade.salePrice.toFixed(2)}` : '—');
+  const feeSecondary = (trade.fee ?? 0) > 0
+    ? `手續費 ${formatTableMoney(trade.fee || 0)}`
+    : undefined;
+  const amountText = isCorporateAction
+    ? '—'
+    : formatTableMoney(trade.amount, !isBuy);
 
   if (positionMode) {
     return (
@@ -70,7 +79,8 @@ function TradeTableRow({
         <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />
         <TableDataCell
           styles={styles}
-          primary={formatTableMoney(trade.amount, !isBuy)}
+          primary={amountText}
+          secondary={feeSecondary}
           primaryColor={colors.onSurface}
         />
         <TableDataCell
@@ -86,14 +96,11 @@ function TradeTableRow({
   return (
     <View style={styles.tableRow}>
       <TableDataCell styles={styles} primary={formatTableDate(trade.date)} wide />
+      <TableDataCell styles={styles} primary={isCorporateAction ? '配股' : (SIDE_LABELS[trade.side] || trade.side)} primaryColor={isCorporateAction ? colors.yellow : isBuy ? colors.red : colors.green} />
       <TableDataCell
         styles={styles}
-        primary={SIDE_LABELS[trade.side] || trade.side}
-        primaryColor={isBuy ? colors.red : colors.green}
-      />
-      <TableDataCell
-        styles={styles}
-        primary={formatTableMoney(trade.amount, !isBuy)}
+        primary={amountText}
+        secondary={feeSecondary}
         primaryColor={colors.onSurface}
       />
       <TableDataCell styles={styles} primary={formatDecimal(trade.shares)} />

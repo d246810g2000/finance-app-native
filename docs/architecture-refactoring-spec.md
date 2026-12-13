@@ -418,10 +418,11 @@ plugins/
 - 今日損益只採 `movers` 實際使用的報價日期，`dayValuedFrom`／`dayPnlMixedDates` 可判斷是否混用不同交易日。
 - UI 資料狀態顯示「報價過期／同步失敗」，並可查看明細。
 
-### 6.3 Historical Month-End Valuation（待辦）
+### 6.3 Historical Month-End Valuation（✅）
 
-- 歷史資產曲線用「當時持股 × 當時月底收盤」，非最新價回推。
-- 先排除超過 `throughDate` 的交易，再算持倉。
+- 歷史資產曲線用「當時持股 × 當時月底前最後收盤」，非最新價回推。
+- 先排除超過 `throughDate` 的交易，再算持倉；最後一個月以 `throughDate` 為報價上限。
+- 無歷史報價時，舊月份退回該月最後成交價，僅最後一個月可用最新報價。
 
 ### 6.4 Unified Market Value（✅）
 
@@ -429,16 +430,21 @@ plugins/
 - 總市值一律為 `pricedMarketValue + unpricedCost`；缺價持股以成本計並在首頁卡與庫存表標示。
 - 未實現損益與報酬率只使用有報價的股數；首頁、庫存分析、健檢淨資產共用同一口徑。
 
-### 6.5 Portfolio Return（待辦）
+### 6.5 Portfolio Return（✅）
 
-- 以 Modified Dietz 計算期間報酬，現金流（買入／賣出／股息）按時間加權。
-- 與已實現／未實現損益分開呈現。
+- `computePortfolioPeriodReturn()` 以 Modified Dietz 計算區間報酬；期末日超過今天時以今天截斷。
+- 買入視為投入、賣出與股息視為提領；股息因此計入報酬但不膨脹期初分母。
+- 期初／期末皆以當日或之前最後收盤估值；缺價持股以成本計，回報 `unpricedStartCost`／`unpricedEndCost`。
+- UI 於「資產累積」圖下方顯示期間報酬與淨投入，與已實現／未實現損益分開。
 
-### 6.6 Corporate Actions & Fees（待辦）
+### 6.6 Corporate Actions & Fees（✅）
 
-- 股息區分 `expectedAmount` 與實際入帳 `amount`。
-- 公司配股不可只停在待複核；需有明確持股調整口徑。
-- 交易成本（手續費／證交稅）納入成本與報酬。
+- 股息以實際入帳 `amount` 計損益，`expectedAmount` 保留備註預期（股數 × 每股股利）；不再因扣繳／匯費差異丢掉整筆股息。
+- 差異超過 5%（且 >100 元）列入 `dividend_amount_mismatch`，股息仍全額計入。
+- `公司配股` 備註可解析時建立 `corporateAction` 零成本批次並調整持股；無法解析才留在待複核。
+- 獨立 `理財投資/手續費` 紀錄依「同日 + 備註（或名稱/股數指紋）」配對交易；多行按成交金額分攤。
+- 買進手續費計入批次成本；賣出手續費自分攤股數價金扣除；區間報酬把手續費視為現金流出。
+- 未配對費用不丟棄，保留在 `fees`（`matchedTradeIds` 為空）。
 
 ---
 
@@ -469,10 +475,10 @@ plugins/
 | P5.4 | 5 | 文件去重（不合併） | ✅（migrations 歸類；EXCHANGE_RATES invariant） |
 | P6.1 | 6 | Investment Lot & FIFO Accuracy | ✅（symbol-first、時間排序、matchedCost、qualityIssues） |
 | P6.2 | 6 | 報價資料品質 | ✅（per-symbol meta、重試、freshness、過期／失敗 UI） |
-| P6.3 | 6 | 歷史月底估值 | 待辦 |
+| P6.3 | 6 | 歷史月底估值 | ✅（月底前最後收盤、排除 throughDate 後交易） |
 | P6.4 | 6 | 統一市值口徑 | ✅（priced/unpriced 拆分、valuation 共用） |
-| P6.5 | 6 | 投資組合報酬（Modified Dietz） | 待辦 |
-| P6.6 | 6 | 公司行動與交易成本 | 待辦 |
+| P6.5 | 6 | 投資組合報酬（Modified Dietz） | ✅（時間加權現金流、期末截斷、缺價回報） |
+| P6.6 | 6 | 公司行動與交易成本 | ✅（配股零成本批次、股息實際/預期、手續費配對入成本／報酬） |
 
 ---
 
@@ -503,3 +509,6 @@ plugins/
 | 2026-12-06 | 收尾：scripts/migrations；no-direct-exchange-rates invariant |
 | 2026-12-10 | Phase 6 P6.1：symbol-first FIFO lot、時間排序、matchedCost、qualityIssues |
 | 2026-12-10 | Phase 6 P6.2／P6.4：per-symbol 報價重試與 freshness、qualityIssues UI、priced/unpriced 市值口徑 |
+| 2026-12-12 | Phase 6 P6.3：歷史月底估值改用月底前最後收盤、排除 throughDate 後交易 |
+| 2026-12-12 | Phase 6 P6.5：Modified Dietz 區間報酬、時間加權現金流、資產圖顯示期間報酬 |
+| 2026-12-13 | Phase 6 P6.6：股息實際入帳、配股零成本批次、手續費配對入成本與報酬 |
