@@ -63,6 +63,7 @@ export type StockNoteIssueReason =
   | 'missing_dividend_per_share'
   | 'unparsed_line'
   | 'amount_mismatch'
+  | 'unknown_currency'
   | 'corporate_action';
 
 /** Broker fee ／ securities transaction tax recorded as a separate expense row. */
@@ -82,7 +83,7 @@ export interface StockNoteIssue {
   id: string;
   sourceId: string;
   date: string;
-  side: StockTradeSide | 'corporate_action' | 'dividend';
+  side: StockTradeSide | 'corporate_action' | 'dividend' | 'fee' | 'cash';
   amount: number;
   account: string;
   note: string;

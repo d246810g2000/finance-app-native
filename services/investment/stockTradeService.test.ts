@@ -144,6 +144,52 @@ describe('stock note parsing', () => {
     expect(issues[0].reasons).toContain('amount_mismatch');
   });
 
+  it('converts foreign-currency trades and cash rows to TWD', () => {
+    const { trades, dividends, fees, issues } = deriveStockData([
+      buyRecord({ '幣別': 'USD', '金額': '1000', '備註': 'AAPL 100 10股' }),
+      feeRecord({ id: 'fee-usd', '幣別': 'USD', '金額': '1', '備註': 'AAPL 100 10股' }),
+      {
+        id: 'div-usd',
+        '日期': '20260805',
+        '分類': '投資收入',
+        '子分類': '股息',
+        '收款(轉入)': '大戶 DAWHO',
+        '付款(轉出)': '',
+        '金額': '5',
+        '幣別': 'USD',
+        '備註': 'AAPL 股息 0.5 10股',
+      } as RawRecord,
+    ]);
+
+    expect(issues).toHaveLength(0);
+    expect(trades[0]).toMatchObject({
+      purchasePrice: 100 * 32.2755,
+      amount: 32275,
+      sourceAmount: 32276,
+      fee: 32,
+    });
+    expect(fees[0]).toMatchObject({ amount: 32, matchedTradeIds: ['buy-1:1'] });
+    expect(dividends[0]).toMatchObject({
+      dividendPerShare: 0.5 * 32.2755,
+      amount: 161,
+      expectedAmount: 161.38,
+    });
+  });
+
+  it('flags an unknown currency instead of treating it as 1:1 TWD', () => {
+    const { trades, fees, issues } = deriveStockData([
+      buyRecord({ '幣別': 'XYZ', '金額': '1000' }),
+      feeRecord({ id: 'fee-xyz', '幣別': 'XYZ', '金額': '1' }),
+    ]);
+
+    expect(trades).toHaveLength(0);
+    expect(fees).toHaveLength(0);
+    expect(issues.map(issue => issue.reasons)).toEqual([
+      ['unknown_currency'],
+      ['unknown_currency'],
+    ]);
+  });
+
   it('converts Chinese numeral board lots', () => {
     expect(normalizeStockNoteLines('友達 17.95 五張')).toEqual(['友達 17.95 五張']);
     const { trades, issues } = deriveStockData([

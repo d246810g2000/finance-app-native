@@ -18,6 +18,7 @@ const REASON_LABELS: Record<StockNoteIssueReason, string> = {
   missing_dividend_per_share: '缺每股股利',
   unparsed_line: '備註格式無法解析',
   amount_mismatch: '價格×股數與金額不一致',
+  unknown_currency: '幣別無匯率，未計入',
   corporate_action: '公司配股待確認',
 };
 
@@ -26,6 +27,8 @@ const SIDE_LABELS: Record<string, string> = {
   sell: '賣出',
   dividend: '股息',
   corporate_action: '配股',
+  fee: '手續費',
+  cash: '投資入帳',
 };
 
 interface IssueCardProps {

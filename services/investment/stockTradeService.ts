@@ -36,6 +36,7 @@ import {
   type ParsedRecord,
   type ParsedStockLine,
 } from './stockNoteParse';
+import { convertAmountToTwd, resolveExchangeRate } from '../core/financialPolicy';
 
 export type {
   StockDataResult,
@@ -102,7 +103,7 @@ function getStockAccount(record: RawRecord, side: StockTradeSide): string {
 
 function makeIssue(
   record: RawRecord,
-  side: StockTradeSide | 'corporate_action' | 'dividend',
+  side: StockNoteIssue['side'],
   reasons: StockNoteIssueReason[],
   note = '',
 ): StockNoteIssue {
@@ -112,16 +113,20 @@ function makeIssue(
       ? dividendExpectedFormat(note)
       : side === 'corporate_action'
         ? CORPORATE_ACTION_FORMAT
-        : BUY_FORMAT;
+        : side === 'buy'
+          ? BUY_FORMAT
+          : '—';
   return {
     id: getSourceId(record),
     sourceId: getSourceId(record),
     date: String(record['日期'] || ''),
     side,
     amount: Number(record['金額'] || 0) || 0,
-    account: side === 'corporate_action' || side === 'dividend'
+    account: side === 'corporate_action' || side === 'dividend' || side === 'cash'
       ? String(record['收款(轉入)'] || '').trim()
-      : getStockAccount(record, side as StockTradeSide),
+      : side === 'fee'
+        ? String(record['付款(轉出)'] || '').trim()
+        : getStockAccount(record, side as StockTradeSide),
     note,
     reasons: Array.from(new Set(reasons)),
     expectedFormat,
@@ -133,6 +138,7 @@ function parseRecordLines(
   side: StockTradeSide,
   lines: string[],
   recordIndex: number,
+  rate: number,
 ): ParsedRecord {
   const parsed: ParsedStockLine[] = [];
   const reasons = new Set<StockNoteIssueReason>();
@@ -178,29 +184,37 @@ function parseRecordLines(
   }
 
   const account = getStockAccount(record, side);
-  const trades = parsed.map(item => ({
-    id: `${sourceId}:${item.lineNumber}`,
-    sourceId,
-    date: String(record['日期'] || ''),
-    time: String(record['時間'] || '').trim(),
-    recordIndex,
-    side,
-    name: item.name,
-    symbol: resolveStockSymbol(item.name),
-    shares: item.shares,
-    purchasePrice: item.purchasePrice,
-    costPrice: item.costPrice,
-    salePrice: item.salePrice,
-    amount: roundStockPrincipal(
-      side === 'buy' ? item.purchasePrice || 0 : item.salePrice || 0,
-      item.shares,
-    ),
-    sourceAmount,
-    account,
-    ownership: getOwnership(account),
-    lineNumber: item.lineNumber,
-    note: String(record['備註'] || ''),
-  }));
+  const toTwd = (price?: number): number | undefined => (
+    price === undefined ? undefined : price * rate
+  );
+  const trades = parsed.map(item => {
+    const purchasePrice = toTwd(item.purchasePrice);
+    const costPrice = toTwd(item.costPrice);
+    const salePrice = toTwd(item.salePrice);
+    return {
+      id: `${sourceId}:${item.lineNumber}`,
+      sourceId,
+      date: String(record['日期'] || ''),
+      time: String(record['時間'] || '').trim(),
+      recordIndex,
+      side,
+      name: item.name,
+      symbol: resolveStockSymbol(item.name),
+      shares: item.shares,
+      purchasePrice,
+      costPrice,
+      salePrice,
+      amount: roundStockPrincipal(
+        side === 'buy' ? purchasePrice || 0 : salePrice || 0,
+        item.shares,
+      ),
+      sourceAmount: Math.round(convertAmountToTwd(record['金額'], record['幣別'])),
+      account,
+      ownership: getOwnership(account),
+      lineNumber: item.lineNumber,
+      note: String(record['備註'] || ''),
+    };
+  });
 
   return { trades, reasons: [] };
 }
@@ -219,6 +233,7 @@ function isDividendIncomeRecord(record: RawRecord): boolean {
 function parseDividendRecord(
   record: RawRecord,
   lines: string[],
+  rate: number,
 ): { dividends?: StockDividend[]; reasons: StockNoteIssueReason[] } {
   const parsed: Array<{
     name: string;
@@ -263,26 +278,29 @@ function parseDividendRecord(
     (sum, item) => sum + item.dividendPerShare * item.shares,
     0,
   );
-  const sourceAmount = Number(record['金額'] || 0) || 0;
+  const sourceAmount = Math.round(convertAmountToTwd(record['金額'], record['幣別']));
   // Actual credited cash wins: withholding / bank fees can differ from shares × DPS.
   // Large disagreements are reported by buildPortfolio instead of dropping the dividend.
 
-  const dividends = parsed.map(item => ({
-    id: `${sourceId}:${item.lineNumber}`,
-    sourceId,
-    date: String(record['日期'] || ''),
-    name: item.name,
-    symbol: resolveStockSymbol(item.name),
-    shares: item.shares,
-    dividendPerShare: item.dividendPerShare,
-    amount: sourceAmount,
-    expectedAmount: Math.round(item.dividendPerShare * item.shares * 100) / 100,
-    account,
-    ownership: getOwnership(account),
-    lineNumber: item.lineNumber,
-    note: String(record['備註'] || ''),
-    project: String(record['專案'] || ''),
-  }));
+  const dividends = parsed.map(item => {
+    const dividendPerShare = item.dividendPerShare * rate;
+    return {
+      id: `${sourceId}:${item.lineNumber}`,
+      sourceId,
+      date: String(record['日期'] || ''),
+      name: item.name,
+      symbol: resolveStockSymbol(item.name),
+      shares: item.shares,
+      dividendPerShare,
+      amount: sourceAmount,
+      expectedAmount: Math.round(dividendPerShare * item.shares * 100) / 100,
+      account,
+      ownership: getOwnership(account),
+      lineNumber: item.lineNumber,
+      note: String(record['備註'] || ''),
+      project: String(record['專案'] || ''),
+    };
+  });
 
   // When one cash credit covers multiple lines, split amount proportionally.
   if (dividends.length > 1 && expectedAmount > 0) {
@@ -303,7 +321,7 @@ function parseCorporateActionRecord(
   const reasons = new Set<StockNoteIssueReason>();
   const sourceId = getSourceId(record);
   const account = String(record['收款(轉入)'] || '').trim();
-  const sourceAmount = Number(record['金額'] || 0) || 0;
+  const sourceAmount = Math.round(convertAmountToTwd(record['金額'], record['幣別']));
 
   lines.forEach((line, index) => {
     const name = parseName(line.replace(/(配股|股票股利|股利)/g, ' '));
@@ -538,6 +556,16 @@ function reconcileSellCash(
   });
 }
 
+/** Side label for a record that cannot be converted because its currency has no rate. */
+function unknownCurrencySide(record: RawRecord): StockNoteIssue['side'] {
+  if (isFeeRecord(record)) return 'fee';
+  if (String(record['分類'] || '') === '投資收入' && String(record['子分類'] || '') === '股票') {
+    return 'cash';
+  }
+  if (isDividendIncomeRecord(record)) return 'dividend';
+  return getTradeSide(record) || 'corporate_action';
+}
+
 /** Derive tradable stock activity and an actionable note audit from AndroMoney records. */
 export function deriveStockData(records: RawRecord[]): StockDataResult {
   const trades: StockTrade[] = [];
@@ -556,13 +584,23 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
     const subcategory = String(record['子分類'] || '');
     const noteKey = noteMatchKey(note);
     const cashKey = noteKey ? `${String(record['日期'] || '')}¦${noteKey}` : null;
+    const currency = resolveExchangeRate(record['幣別']);
+    const rate = currency.known ? currency.rate : 0;
+    const isBaseRecord = (category === '投資收入'
+      && (subcategory === '股票' || isDividendIncomeRecord(record) || subcategory === '公司配股'))
+      || (category === '理財投資' && (subcategory === '股票' || subcategory === '手續費'));
+    // Unknown currencies must not pass through as if they were TWD.
+    if (!currency.known && (isBaseRecord || Boolean(getTradeSide(record)))) {
+      issues.push(makeIssue(record, unknownCurrencySide(record), ['unknown_currency'], note));
+      return;
+    }
 
     if (category === '投資收入' && subcategory === '股票' && cashKey) {
       const entry = cashByNote.get(cashKey) || emptyCashFlow();
-      entry.income += Number(record['金額'] || 0) || 0;
+      entry.income += Math.round(convertAmountToTwd(record['金額'], record['幣別']));
       cashByNote.set(cashKey, entry);
     } else if (category === '理財投資' && subcategory === '股票') {
-      const amount = Math.abs(Number(record['金額'] || 0) || 0);
+      const amount = Math.abs(Math.round(convertAmountToTwd(record['金額'], record['幣別'])));
       if (amount > 0) {
         if (cashKey) {
           const entry = cashByNote.get(cashKey) || emptyCashFlow();
@@ -576,7 +614,7 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
 
     if (isFeeRecord(record)) {
       const account = String(record['付款(轉出)'] || '').trim();
-      const amount = Math.abs(Number(record['金額'] || 0) || 0);
+      const amount = Math.abs(Math.round(convertAmountToTwd(record['金額'], record['幣別'])));
       if (cashKey) {
         const entry = cashByNote.get(cashKey) || emptyCashFlow();
         entry.manualFee += amount;
@@ -600,7 +638,7 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
         issues.push(makeIssue(record, 'dividend', ['missing_note']));
         return;
       }
-      const parsed = parseDividendRecord(record, lines);
+      const parsed = parseDividendRecord(record, lines, rate);
       if (parsed.dividends) {
         dividends.push(...parsed.dividends);
         return;
@@ -635,7 +673,7 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
       return;
     }
 
-    const parsed = parseRecordLines(record, side, lines, recordIndex);
+    const parsed = parseRecordLines(record, side, lines, recordIndex, rate);
     if (parsed.trades) {
       trades.push(...parsed.trades);
       return;
