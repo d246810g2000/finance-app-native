@@ -62,6 +62,9 @@ export const SECURITIES_ACCOUNTS = ACCOUNT_CATEGORIES['證券戶'] || [];
 /** Company trust contributions/matches have no tradable lot note and remain asset-account records. */
 const NON_TRADE_SECURITIES_ACCOUNTS = new Set(['錼創信託']);
 
+/** Share-changing actions that must not be booked as zero-cost grants without a known ratio. */
+const UNSUPPORTED_CORPORATE_ACTION = /(減資|分割|反分割|增資)/;
+
 const CASH_ACCOUNTS = new Set([
   ...(PERSONAL_ACCOUNT_CATEGORIES['現金'] || []),
   ...(PERSONAL_ACCOUNT_CATEGORIES['銀行'] || []),
@@ -669,9 +672,21 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
     const side = getTradeSide(record);
 
     if (!side) {
+      const securitiesAccount = String(record['收款(轉入)'] || '').trim()
+        || String(record['付款(轉出)'] || '').trim();
       const isCorporateAction = String(record['子分類'] || '') === '公司配股'
         && isSecuritiesAccount(String(record['收款(轉入)'] || ''))
         && !NON_TRADE_SECURITIES_ACCOUNTS.has(String(record['收款(轉入)'] || ''));
+      if (
+        isSecuritiesAccount(securitiesAccount)
+        && !NON_TRADE_SECURITIES_ACCOUNTS.has(securitiesAccount)
+        && UNSUPPORTED_CORPORATE_ACTION.test(`${subcategory} ${note}`)
+      ) {
+        // Splits / capital reductions / rights issues change shares by a ratio we
+        // cannot derive from the note; flag instead of booking a zero-cost lot.
+        issues.push(makeIssue(record, 'corporate_action', ['unsupported_corporate_action']));
+        return;
+      }
       if (isCorporateAction) {
         if (lines.length === 0) {
           issues.push(makeIssue(record, 'corporate_action', ['corporate_action']));

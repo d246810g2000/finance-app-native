@@ -64,6 +64,7 @@ export type StockNoteIssueReason =
   | 'unparsed_line'
   | 'amount_mismatch'
   | 'unknown_currency'
+  | 'unsupported_corporate_action'
   | 'corporate_action';
 
 /** Broker fee ／ securities transaction tax recorded as a separate expense row. */

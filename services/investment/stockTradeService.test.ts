@@ -931,6 +931,34 @@ describe('corporate actions and trade fees (P6.6)', () => {
     ]);
   });
 
+  it('flags 減資／分割 notes instead of booking them as zero-cost grants', () => {
+    const actionRecord = (id: string, note: string): RawRecord => ({
+      id,
+      '日期': '20260701',
+      '時間': '',
+      '分類': '投資收入',
+      '子分類': '公司配股',
+      '收款(轉入)': '股票',
+      '付款(轉出)': '',
+      '金額': '0',
+      '幣別': 'TWD',
+      '商家(公司)': '',
+      '專案': '',
+      '備註': note,
+    } as RawRecord);
+
+    const { trades, issues } = deriveStockData([
+      actionRecord('reduction', '鴻海 減資 100股'),
+      actionRecord('split', '鴻海 分割 100股'),
+    ]);
+
+    expect(trades).toHaveLength(0);
+    expect(issues.map(issue => issue.reasons)).toEqual([
+      ['unsupported_corporate_action'],
+      ['unsupported_corporate_action'],
+    ]);
+  });
+
   it('keeps a 公司配股 without a parseable note in the repair queue', () => {
     const { trades, issues } = deriveStockData([{
       id: 'grant-bad',

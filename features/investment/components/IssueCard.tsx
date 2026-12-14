@@ -19,6 +19,7 @@ const REASON_LABELS: Record<StockNoteIssueReason, string> = {
   unparsed_line: '備註格式無法解析',
   amount_mismatch: '價格×股數與金額不一致',
   unknown_currency: '幣別無匯率，未計入',
+  unsupported_corporate_action: '分割／減資／增資需手動確認',
   corporate_action: '公司配股待確認',
 };
 
