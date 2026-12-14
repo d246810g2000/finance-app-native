@@ -1081,8 +1081,93 @@ describe('corporate actions and trade fees (P6.6)', () => {
     expect(trades.find(trade => trade.symbol === '2317')?.fee).toBeUndefined();
   });
 
-  it('leaves an ambiguous one-line fee note unmatched instead of guessing', () => {
-    const { fees } = deriveStockData([
+  it('matches a fee only to the trade owned by its paying account', () => {
+    const { trades, fees } = deriveStockData([
+      buyRecord({
+        id: 'buy-personal',
+        '收款(轉入)': '股票',
+        '付款(轉出)': '大戶 DAWHO',
+        '金額': '50000',
+        '備註': '台積電 500 100股',
+      }),
+      buyRecord({
+        id: 'buy-shared',
+        '收款(轉入)': '共享股票帳戶',
+        '付款(轉出)': '共享樂天帳戶',
+        '金額': '50000',
+        '備註': '台積電 500 100股',
+      }),
+      feeRecord({
+        id: 'fee-shared',
+        '付款(轉出)': '共享樂天帳戶',
+        '金額': '20',
+        '備註': '台積電 500 100股',
+      }),
+    ]);
+
+    expect(fees[0].matchedTradeIds).toEqual(['buy-shared:1']);
+    expect(trades.find(trade => trade.id === 'buy-shared:1')?.fee).toBe(20);
+    expect(trades.find(trade => trade.id === 'buy-personal:1')?.fee).toBeUndefined();
+  });
+
+  it('leaves a fee unmatched when the same note spans two securities accounts', () => {
+    const { trades, fees } = deriveStockData([
+      buyRecord({
+        id: 'buy-a',
+        '收款(轉入)': '股票',
+        '金額': '50000',
+        '備註': '台積電 500 100股',
+      }),
+      buyRecord({
+        id: 'buy-b',
+        '收款(轉入)': '元大股票',
+        '金額': '50000',
+        '備註': '台積電 500 100股',
+      }),
+      feeRecord({ id: 'fee-ambiguous-account', '金額': '20', '備註': '台積電 500 100股' }),
+    ]);
+
+    expect(fees[0].matchedTradeIds).toEqual([]);
+    expect(trades.every(trade => trade.fee === undefined)).toBe(true);
+  });
+
+  it('keeps same-day cash reconciliation inside each ownership', () => {
+    const { trades, fees } = deriveStockData([
+      buyRecord({ id: 'buy-base', '日期': '20260801', '金額': '25000', '備註': '鴻海 250 100股' }),
+      sellRecord({
+        id: 'sell-personal',
+        '日期': '20260810',
+        '收款(轉入)': '大戶 DAWHO',
+        '付款(轉出)': '股票',
+        '金額': '25000',
+        '備註': '鴻海 250->250 100股',
+      }),
+      sellRecord({
+        id: 'sell-shared',
+        '日期': '20260810',
+        '收款(轉入)': '共享樂天帳戶',
+        '付款(轉出)': '共享股票帳戶',
+        '金額': '25000',
+        '備註': '鴻海 250->250 100股',
+      }),
+      feeRecord({
+        id: 'fee-shared-sell',
+        '日期': '20260810',
+        '付款(轉出)': '共享樂天帳戶',
+        '金額': '30',
+        '備註': '鴻海 250->250 100股',
+      }),
+    ]);
+
+    const personal = trades.find(trade => trade.id === 'sell-personal:1');
+    const shared = trades.find(trade => trade.id === 'sell-shared:1');
+    expect(fees[0].matchedTradeIds).toEqual(['sell-shared:1']);
+    expect(personal?.fee).toBeUndefined();
+    expect(personal?.cashDifference).toBe(0);
+    expect(shared).toMatchObject({ fee: 30, cashDifference: 0 });
+  });
+
+  it('leaves an ambiguous one-line fee note unmatched instead of guessing', () => {    const { fees } = deriveStockData([
       buyRecord({
         id: 'buy-pair-a',
         '金額': '40000',

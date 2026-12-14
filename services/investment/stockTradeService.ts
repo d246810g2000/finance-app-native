@@ -438,15 +438,26 @@ function attachTradeFees(trades: StockTrade[], fees: StockFee[]): void {
       })();
     if (!candidates || candidates.length === 0) return;
 
-    const total = candidates.reduce((sum, trade) => sum + Math.abs(trade.amount), 0);
+    // A fee is paid from one bank account; same-day notes can span personal and
+    // shared brokerages. Narrow by ownership when the paying account is known,
+    // and refuse to split when two securities accounts remain.
+    let scoped = candidates;
+    if (fee.account) {
+      const sameOwnership = candidates.filter(trade => trade.ownership === fee.ownership);
+      if (sameOwnership.length === 0) return;
+      scoped = sameOwnership;
+    }
+    if (new Set(scoped.map(trade => trade.account)).size > 1) return;
+
+    const total = scoped.reduce((sum, trade) => sum + Math.abs(trade.amount), 0);
     let allocated = 0;
-    candidates.forEach((trade, index) => {
-      const isLast = index === candidates.length - 1;
+    scoped.forEach((trade, index) => {
+      const isLast = index === scoped.length - 1;
       const share = isLast
         ? fee.amount - allocated
         : total > 0
           ? Math.round(fee.amount * (Math.abs(trade.amount) / total))
-          : Math.round(fee.amount / candidates.length);
+          : Math.round(fee.amount / scoped.length);
       allocated += share;
       trade.fee = (trade.fee || 0) + share;
       fee.matchedTradeIds.push(trade.id);
@@ -455,6 +466,8 @@ function attachTradeFees(trades: StockTrade[], fees: StockFee[]): void {
 }
 
 interface NoteCashFlow {
+  /** Cash/bank accounts that contributed to this note; >1 means ambiguous. */
+  accounts: Set<string>;
   income: number;
   /** 理財投資/手續費 rows that already match the note. */
   manualFee: number;
@@ -463,7 +476,12 @@ interface NoteCashFlow {
 }
 
 function emptyCashFlow(): NoteCashFlow {
-  return { income: 0, manualFee: 0, expenses: [] };
+  return { accounts: new Set(), income: 0, manualFee: 0, expenses: [] };
+}
+
+/** Cash flows only pair inside one ownership; personal/shared never mix. */
+function noteCashKey(date: string, noteKey: string, account: string): string {
+  return `${date}¦${noteKey}¦${getOwnership(account)}`;
 }
 
 /**
@@ -481,7 +499,9 @@ function convertFeeLikeStockExpenses(
   const groupByNote = new Map<string, StockTrade[]>();
   trades.forEach(trade => {
     if (trade.side !== 'sell' || !(trade.sourceAmount > 0)) return;
-    const key = `${trade.date}¦${noteMatchKey(trade.note)}`;
+    const noteKey = noteMatchKey(trade.note);
+    if (!noteKey) return;
+    const key = noteCashKey(trade.date, noteKey, trade.account);
     const group = groupByNote.get(key);
     if (group) group.push(trade);
     else groupByNote.set(key, [trade]);
@@ -551,7 +571,9 @@ function reconcileSellCash(
     const noteKey = noteMatchKey(first.note);
     if (!noteKey) return;
 
-    const cash = cashByNote.get(`${first.date}¦${noteKey}`);
+    const cash = cashByNote.get(noteCashKey(first.date, noteKey, first.account));
+    // One note across several brokerages cannot be assigned one cash movement.
+    if (cash && cash.accounts.size > 1) return;
     const stockExpense = (cash?.expenses || []).reduce((sum, item) => sum + item.amount, 0);
     const fee = group.reduce((sum, trade) => sum + (trade.fee || 0), 0);
     const actual = first.sourceAmount
@@ -605,7 +627,8 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
     const category = String(record['分類'] || '');
     const subcategory = String(record['子分類'] || '');
     const noteKey = noteMatchKey(note);
-    const cashKey = noteKey ? `${String(record['日期'] || '')}¦${noteKey}` : null;
+    const date = String(record['日期'] || '');
+    const cashKeyFor = (account: string) => (noteKey ? noteCashKey(date, noteKey, account) : null);
     const currency = resolveExchangeRate(record['幣別']);
     const rate = currency.known ? currency.rate : 0;
     const isBaseRecord = (category === '投資收入'
@@ -617,15 +640,23 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
       return;
     }
 
-    if (category === '投資收入' && subcategory === '股票' && cashKey) {
-      const entry = cashByNote.get(cashKey) || emptyCashFlow();
-      entry.income += Math.round(convertAmountToTwd(record['金額'], record['幣別']));
-      cashByNote.set(cashKey, entry);
+    if (category === '投資收入' && subcategory === '股票') {
+      const account = String(record['收款(轉入)'] || '').trim();
+      const cashKey = cashKeyFor(account);
+      if (cashKey) {
+        const entry = cashByNote.get(cashKey) || emptyCashFlow();
+        entry.accounts.add(account);
+        entry.income += Math.round(convertAmountToTwd(record['金額'], record['幣別']));
+        cashByNote.set(cashKey, entry);
+      }
     } else if (category === '理財投資' && subcategory === '股票') {
       const amount = Math.abs(Math.round(convertAmountToTwd(record['金額'], record['幣別'])));
       if (amount > 0) {
+        const account = String(record['付款(轉出)'] || '').trim();
+        const cashKey = cashKeyFor(account);
         if (cashKey) {
           const entry = cashByNote.get(cashKey) || emptyCashFlow();
+          entry.accounts.add(account);
           entry.expenses.push({ amount, record });
           cashByNote.set(cashKey, entry);
         } else {
@@ -637,8 +668,10 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
     if (isFeeRecord(record)) {
       const account = String(record['付款(轉出)'] || '').trim();
       const amount = Math.abs(Math.round(convertAmountToTwd(record['金額'], record['幣別'])));
+      const cashKey = cashKeyFor(account);
       if (cashKey) {
         const entry = cashByNote.get(cashKey) || emptyCashFlow();
+        entry.accounts.add(account);
         entry.manualFee += amount;
         cashByNote.set(cashKey, entry);
       }
