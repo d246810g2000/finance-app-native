@@ -59,16 +59,20 @@ export default function InvestmentTimelineSection({
     return () => cancelAnimationFrame(frame);
   }, [chartData, plotWidth]);
 
+  const showChart = chartData.length > 1;
+
   return (
     <View style={styles.section}>
-      {chartData.length > 1 ? (
+      {showChart || periodReturn?.returnPercent !== undefined ? (
         <>
           <SectionHeader
             title="資產累積"
             accent={colors.primary}
           />
           <View style={styles.chartWrap} onLayout={handleChartWrapLayout}>
-            <Text style={styles.chartCaption}>每月月底持股市值</Text>
+            {showChart ? (
+              <Text style={styles.chartCaption}>每月月底持股市值</Text>
+            ) : null}
             {periodReturn?.returnPercent !== undefined ? (
               <Text
                 style={[styles.chartReturn, { color: pnlColor(periodReturn.returnPercent, colors) }]}
@@ -81,7 +85,7 @@ export default function InvestmentTimelineSection({
                   : ''}
               </Text>
             ) : null}
-            {plotWidth > 0 ? (
+            {showChart && plotWidth > 0 ? (
               <LineChart
                 scrollRef={scrollRef}
                 data={chartData}
