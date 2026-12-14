@@ -1,7 +1,13 @@
 import type { CurrentHolding, PositionMover, StockPosition } from '../../services/investment/portfolioService';
 import {
+  buildCurrentHoldings,
+  buildPortfolio,
+} from '../../services/investment/portfolioService';
+import type { StockTrade } from '../../services/investment/stockTradeService';
+import {
   getTradingPointQuote,
   getFirstTradingYearQuote,
+  getYearStartQuote,
   StockPriceCache,
 } from '../../services/investment/stockPriceService';
 
@@ -24,6 +30,8 @@ export interface InvestmentPerformanceRow {
   name: string;
   symbol?: string;
   shares: number;
+  /** Shares held at the baseline close; drives the period price change. */
+  baselineShares?: number;
   currentPrice?: number;
   currentDate?: string;
   baselinePrice?: number;
@@ -66,23 +74,51 @@ function baselineQuote(
   symbol: string,
   today: Date,
 ) {
-  if (period === 'ytd') return getFirstTradingYearQuote(cache, symbol, today);
+  if (period === 'ytd') {
+    return getYearStartQuote(cache, symbol, today)
+      ?? getFirstTradingYearQuote(cache, symbol, today);
+  }
   const pointsAgo = period === '1d' ? 1 : period === '5d' ? 4 : 19;
   return getTradingPointQuote(cache, symbol, pointsAgo, today);
 }
 
-/** Compare current closes with an earlier trading point for the current share balance. */
+/** Build current holdings from trades up to a baseline close. */
+function sharesAsOf(trades: StockTrade[], date: string): Map<string, number> {
+  const holdings = buildCurrentHoldings(
+    buildPortfolio(trades.filter(trade => trade.date <= date)).positions,
+  );
+  return new Map(holdings.map(holding => [holding.id, holding.shares]));
+}
+
+/** Compare current closes with an earlier trading point, using shares held at that point. */
 export function buildInvestmentPerformanceViewModel(options: {
   holdings: CurrentHolding[];
   priceCache: StockPriceCache | null;
   period: InvestmentPerformancePeriodId;
+  /** Full trade history; enables as-of share counts for periods with buys/sells. */
+  trades?: StockTrade[];
   today?: Date;
   visibleCount?: number;
 }): InvestmentPerformanceViewModel {
-  const { holdings, priceCache, period, today = new Date(), visibleCount = 4 } = options;
+  const {
+    holdings,
+    priceCache,
+    period,
+    trades,
+    today = new Date(),
+    visibleCount = 4,
+  } = options;
   const periodLabel = INVESTMENT_PERFORMANCE_PERIODS.find(item => item.id === period)?.label || '';
+  const asOfCache = new Map<string, Map<string, number>>();
+  const sharesAt = (date: string) => {
+    const cached = asOfCache.get(date);
+    if (cached) return cached;
+    const map = sharesAsOf(trades || [], date);
+    asOfCache.set(date, map);
+    return map;
+  };
 
-  const rows = holdings
+  const rows: InvestmentPerformanceRow[] = holdings
     .filter(holding => holding.shares > 0)
     .map(holding => {
       if (!priceCache || !holding.symbol) {
@@ -105,32 +141,42 @@ export function buildInvestmentPerformanceViewModel(options: {
         };
       }
 
+      const baselineShares = trades ? (sharesAt(baseline.date).get(holding.id) || 0) : holding.shares;
       const currentMarketValue = current.close * holding.shares;
-      const baselineMarketValue = baseline.close * holding.shares;
-      const marketValueChange = currentMarketValue - baselineMarketValue;
-
-      return {
+      const base = {
         id: holding.id,
         name: holding.name,
         symbol: holding.symbol,
         shares: holding.shares,
+        baselineShares,
         currentPrice: current.close,
         currentDate: current.date,
         baselinePrice: baseline.close,
         baselineDate: baseline.date,
-        changePercent: round(signedDividend(marketValueChange, baselineMarketValue)),
-        marketValueChange: Math.round(marketValueChange),
         currentMarketValue: Math.round(currentMarketValue),
+      };
+      if (baselineShares <= 0) return base;
+
+      const marketValueChange = (current.close - baseline.close) * baselineShares;
+
+      return {
+        ...base,
+        changePercent: round(signedDividend(marketValueChange, baseline.close * baselineShares)),
+        marketValueChange: Math.round(marketValueChange),
       };
     });
 
   const available = rows.filter(row => row.changePercent !== undefined);
-  const currentMarketValue = available.reduce((sum, row) => sum + (row.currentMarketValue || 0), 0);
   const baselineMarketValue = available.reduce(
-    (sum, row) => sum + (row.baselinePrice || 0) * row.shares,
+    (sum, row) => sum + (row.baselinePrice || 0) * (row.baselineShares ?? row.shares),
     0,
   );
-  const marketValueChange = currentMarketValue - baselineMarketValue;
+  // Like-for-like: value the baseline shares at today's close, not today's larger balance.
+  const comparableCurrentValue = available.reduce(
+    (sum, row) => sum + (row.currentPrice || 0) * (row.baselineShares ?? row.shares),
+    0,
+  );
+  const marketValueChange = comparableCurrentValue - baselineMarketValue;
 
   const ranked = [...rows].sort((left, right) => {
     const leftValue = left.changePercent === undefined
@@ -148,7 +194,7 @@ export function buildInvestmentPerformanceViewModel(options: {
     rows: ranked,
     topRows: ranked.slice(0, Math.max(visibleCount, 0)),
     summary: {
-      currentMarketValue: Math.round(currentMarketValue),
+      currentMarketValue: Math.round(comparableCurrentValue),
       baselineMarketValue: Math.round(baselineMarketValue),
       marketValueChange: Math.round(marketValueChange),
       changePercent: round(signedDividend(marketValueChange, baselineMarketValue)),

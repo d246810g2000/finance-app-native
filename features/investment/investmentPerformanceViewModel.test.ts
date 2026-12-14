@@ -1,4 +1,5 @@
 import type { CurrentHolding, PositionMover, StockPosition } from '../../services/investment/portfolioService';
+import type { StockTrade } from '../../services/investment/stockTradeService';
 import {
   createEmptyStockPriceCache,
   mergeStockPriceCache,
@@ -33,6 +34,25 @@ function makePosition(partial: Partial<StockPosition> & Pick<StockPosition, 'id'
     averageCost: 100,
     totalCost: 100000,
     ...partial,
+  };
+}
+
+function makeTrade(id: string, date: string): StockTrade {
+  return {
+    id,
+    sourceId: id,
+    date,
+    side: 'buy',
+    name: '台積電',
+    symbol: '2330',
+    shares: 100,
+    purchasePrice: 100,
+    amount: 10000,
+    sourceAmount: 10000,
+    account: '股票',
+    ownership: 'personal',
+    lineNumber: 1,
+    note: '台積電 100 100股',
   };
 }
 
@@ -97,7 +117,7 @@ describe('investment performance view model', () => {
     });
   });
 
-  it('uses the first trading close of the year for year-to-date performance', () => {
+  it('uses the prior year-end close for year-to-date performance', () => {
     const priceCache = mergeStockPriceCache(createEmptyStockPriceCache(), [
       { symbol: '2330', date: '20251231', close: 90 },
       { symbol: '2330', date: '20260104', close: 95 },
@@ -112,12 +132,87 @@ describe('investment performance view model', () => {
     });
 
     expect(result.rows[0]).toMatchObject({
+      baselinePrice: 90,
+      baselineDate: '20251231',
+      currentPrice: 99,
+      changePercent: 10,
+      marketValueChange: 9000,
+    });
+  });
+
+  it('falls back to the first trading close of the year when the prior year has no quote', () => {
+    const priceCache = mergeStockPriceCache(createEmptyStockPriceCache(), [
+      { symbol: '2330', date: '20260104', close: 95 },
+      { symbol: '2330', date: '20260824', close: 99 },
+    ], new Date(2026, 7, 24));
+
+    const result = buildInvestmentPerformanceViewModel({
+      holdings: [makeHolding({ id: '2330', name: '台積電', symbol: '2330' })],
+      priceCache,
+      period: 'ytd',
+      today: new Date(2026, 7, 25),
+    });
+
+    expect(result.rows[0]).toMatchObject({
       baselinePrice: 95,
       baselineDate: '20260104',
-      currentPrice: 99,
       changePercent: 4.21,
-      marketValueChange: 4000,
     });
+  });
+
+  it('uses the shares held at the baseline date instead of today’s balance', () => {
+    const priceCache = mergeStockPriceCache(createEmptyStockPriceCache(), [
+      { symbol: '2330', date: '20260817', close: 99 },
+      { symbol: '2330', date: '20260818', close: 100 },
+      { symbol: '2330', date: '20260819', close: 101 },
+      { symbol: '2330', date: '20260820', close: 102 },
+      { symbol: '2330', date: '20260821', close: 104 },
+      { symbol: '2330', date: '20260824', close: 110 },
+    ], new Date(2026, 7, 24));
+    const trades = [
+      makeTrade('old', '20260801'),
+      makeTrade('today', '20260824'),
+    ];
+
+    const result = buildInvestmentPerformanceViewModel({
+      holdings: [makeHolding({ id: '2330', name: '台積電', symbol: '2330', shares: 200 })],
+      priceCache,
+      period: '5d',
+      trades,
+      today: new Date(2026, 7, 25),
+    });
+
+    // 基準日只持有 100 股；今天加買的 100 股不套用整段漲幅。
+    expect(result.rows[0]).toMatchObject({
+      baselinePrice: 100,
+      baselineShares: 100,
+      changePercent: 10,
+      marketValueChange: 1000,
+      currentMarketValue: 22000,
+    });
+  });
+
+  it('leaves the period return unavailable when the stock was bought after the baseline', () => {
+    const priceCache = mergeStockPriceCache(createEmptyStockPriceCache(), [
+      { symbol: '2330', date: '20260817', close: 99 },
+      { symbol: '2330', date: '20260818', close: 100 },
+      { symbol: '2330', date: '20260819', close: 101 },
+      { symbol: '2330', date: '20260820', close: 102 },
+      { symbol: '2330', date: '20260821', close: 104 },
+      { symbol: '2330', date: '20260824', close: 110 },
+    ], new Date(2026, 7, 24));
+
+    const result = buildInvestmentPerformanceViewModel({
+      holdings: [makeHolding({ id: '2330', name: '台積電', symbol: '2330' })],
+      priceCache,
+      period: '5d',
+      trades: [makeTrade('today', '20260824')],
+      today: new Date(2026, 7, 25),
+    });
+
+    expect(result.rows[0]).toMatchObject({ baselineShares: 0 });
+    expect(result.rows[0].changePercent).toBeUndefined();
+    expect(result.summary.availableCount).toBe(0);
   });
 
   it('keeps unavailable rows but excludes them from the period summary', () => {

@@ -11,6 +11,7 @@ import {
   buildCurrentHoldings,
   buildPortfolio,
   buildPortfolioInsights,
+  stockGroupKey,
   type StockPosition,
 } from '../../services/investment/portfolioService';
 import {
@@ -30,6 +31,7 @@ import { computePortfolioPeriodReturn } from '../../services/investment/investme
 import { buildInvestmentPnlViewModel } from './investmentPnlViewModel';
 import { buildInvestmentPerformanceViewModel } from './investmentPerformanceViewModel';
 import { SHARED_ACCOUNTS } from '../../config/constants';
+import { getYmdKey } from '../../services/core/parsing';
 
 export interface InvestmentViewModelInput {
   records: RawRecord[];
@@ -101,10 +103,27 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
     ? getPreviousQuotes(input.priceCache, symbols, input.today)
     : {};
   const portfolio = buildPortfolio(accountTrades, quotes, accountDividends);
+  const today = input.today || new Date();
+  const todayKey = getYmdKey(today);
+  const todayNetShares = new Map<string, number>();
+  accountTrades.forEach(trade => {
+    if (trade.date !== todayKey) return;
+    const key = stockGroupKey(trade);
+    const delta = trade.side === 'buy' ? trade.shares : -trade.shares;
+    todayNetShares.set(key, (todayNetShares.get(key) || 0) + delta);
+  });
+  const previousSharesById = new Map<string, number>();
+  portfolio.positions.forEach(position => {
+    previousSharesById.set(
+      position.id,
+      Math.max(0, position.shares - (todayNetShares.get(position.id) || 0)),
+    );
+  });
   const insights = buildPortfolioInsights(
     portfolio.positions,
     portfolio.realizedTrades,
     previousQuotes,
+    previousSharesById,
   );
   const heldSymbols = Array.from(new Set(
     portfolio.positions
@@ -120,7 +139,6 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
   const stalePositions: StockPosition[] = portfolio.positions.filter(
     position => Boolean(position.symbol && staleSymbols.has(position.symbol)),
   );
-  const today = input.today || new Date();
   const timelineThroughDate = input.endDate.getTime() > today.getTime()
     ? today
     : input.endDate;
@@ -144,6 +162,8 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
       holdings: currentHoldings,
       priceCache: input.priceCache,
       period,
+      trades: accountTrades,
+      today,
     });
     performance.rows.forEach(row => {
       const current = periodReturnsById.get(row.id) || {};

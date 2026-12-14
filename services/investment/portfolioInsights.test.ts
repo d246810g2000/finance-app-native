@@ -119,4 +119,37 @@ describe('buildPortfolioInsights allocation merge', () => {
     expect(insights.dayValuedAt).toBe('20260822');
     expect(insights.dayPnlMixedDates).toBe(true);
   });
+
+  it('excludes shares bought today from the previous-close day P&L', () => {
+    const position = makePosition({
+      id: 'personal¦股票¦A',
+      name: 'A',
+      symbol: 'A',
+      shares: 100,
+      totalCost: 10000,
+      marketValue: 11000,
+      latestPrice: 110,
+      latestPriceDate: '20260822',
+      unrealizedPnl: 1000,
+    });
+    const previousQuotes = { A: { symbol: 'A', date: '20260821', close: 100 } };
+
+    const noPriorShares = buildPortfolioInsights(
+      [position],
+      [],
+      previousQuotes,
+      new Map([[position.id, 0]]),
+    );
+    expect(noPriorShares.movers).toEqual([]);
+    expect(noPriorShares.dayPnl).toBe(0);
+
+    const heldSinceYesterday = buildPortfolioInsights(
+      [position],
+      [],
+      previousQuotes,
+      new Map([[position.id, 100]]),
+    );
+    expect(heldSinceYesterday.movers[0]).toMatchObject({ shares: 100, change: 1000 });
+    expect(heldSinceYesterday.dayPnl).toBe(1000);
+  });
 });

@@ -170,6 +170,42 @@ describe('investment screen view model', () => {
     ]);
   });
 
+  it('ignores shares bought today for day P&L and period returns', () => {
+    const priceCache: StockPriceCache = {
+      version: 1,
+      syncedAt: null,
+      prices: {
+        '2330': {
+          '20260727': 1000,
+          '20260728': 1000,
+          '20260729': 1000,
+          '20260730': 1000,
+          '20260731': 1000,
+          '20260803': 1100,
+        },
+      },
+    };
+
+    const result = buildInvestmentScreenData({
+      records: [
+        buyRecord('old', '20260102'),
+        buyRecord('today', '20260803'),
+      ],
+      ownership: 'all',
+      infoCache: null,
+      priceCache,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 11, 31),
+      today: new Date(2026, 7, 3),
+    });
+
+    expect(result.currentHoldings[0].shares).toBe(2);
+    expect(result.portfolio.positions[0].shares).toBe(2);
+    // 昨天只持有 1 股，今天買的第 2 股不能吃到昨收→今收的漲幅。
+    expect(result.insights.dayPnl).toBe(100);
+    expect(result.pnl.rows[0].return5d).toBe(10);
+  });
+
   it('computes a Modified Dietz period return for the selected range', () => {
     const priceCache: StockPriceCache = {
       version: 3,

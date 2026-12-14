@@ -216,7 +216,8 @@ function instrumentKey(trade: StockTrade): string {
     : `name:${normalizeInstrumentName(trade.name)}`;
 }
 
-function groupKey(trade: StockTrade): string {
+/** Position bucket: ownership ¦ account ¦ symbol (or normalized name). */
+export function stockGroupKey(trade: StockTrade): string {
   return [trade.ownership, trade.account, instrumentKey(trade)].join('¦');
 }
 
@@ -390,6 +391,7 @@ function buildAllocation(
 function mergeMoversBySymbol(
   positions: StockPosition[],
   previousQuotes: Record<string, StockPriceQuote>,
+  previousSharesById?: Map<string, number>,
 ): PositionMover[] {
   const moverMap = new Map<string, PositionMover>();
 
@@ -397,7 +399,11 @@ function mergeMoversBySymbol(
     const previous = position.symbol ? previousQuotes[position.symbol] : undefined;
     if (!previous || position.latestPrice === undefined) return;
 
-    const change = (position.latestPrice - previous.close) * position.shares;
+    // Shares held before the previous close; today's buys must not collect yesterday's move.
+    const shares = previousSharesById?.get(position.id) ?? position.shares;
+    if (shares <= 0) return;
+
+    const change = (position.latestPrice - previous.close) * shares;
     const changePercent = previous.close > 0
       ? ((position.latestPrice - previous.close) / previous.close) * 100
       : 0;
@@ -405,7 +411,7 @@ function mergeMoversBySymbol(
     const existing = moverMap.get(key);
 
     if (existing) {
-      existing.shares += position.shares;
+      existing.shares += shares;
       existing.change += change;
       return;
     }
@@ -414,7 +420,7 @@ function mergeMoversBySymbol(
       id: key,
       name: position.name,
       symbol: position.symbol,
-      shares: position.shares,
+      shares,
       previousClose: previous.close,
       currentClose: position.latestPrice,
       change,
@@ -432,6 +438,7 @@ export function buildPortfolioInsights(
   positions: StockPosition[],
   realizedTrades: StockRealizedTrade[],
   previousQuotes: Record<string, StockPriceQuote> = {},
+  previousSharesById?: Map<string, number>,
 ): PortfolioInsights {
   const totalMarketValue = positions.reduce((sum, position) => sum + positionValue(position), 0);
   const totalCost = positions.reduce((sum, position) => sum + position.totalCost, 0);
@@ -443,7 +450,7 @@ export function buildPortfolioInsights(
   );
   const totalInvestedCost = totalCost + realizedCost;
 
-  const movers = mergeMoversBySymbol(positions, previousQuotes);
+  const movers = mergeMoversBySymbol(positions, previousQuotes, previousSharesById);
   const dayPnl = movers.reduce((sum, mover) => sum + mover.change, 0);
   const previousValue = movers.reduce(
     (sum, mover) => sum + mover.previousClose * mover.shares,
@@ -578,7 +585,7 @@ export function buildPortfolio(
   const corporateActions: StockTrade[] = [];
 
   sortTrades(inputTrades).forEach(trade => {
-    const key = groupKey(trade);
+    const key = stockGroupKey(trade);
     const lots = lotsByGroup.get(key) || [];
     lotsByGroup.set(key, lots);
 
