@@ -37,7 +37,8 @@ export default function InvestmentPnlSection({
   const [showAllRows, setShowAllRows] = useState(false);
   const visibleRows = showAllRows ? rows : topRows;
   const todayPnl = rows.reduce((total, row) => total + (row.dayChange || 0), 0);
-  const todayBase = summary.marketValue - todayPnl;
+  // Only movers can contribute day P&L; unpriced holdings must not dilute the percent.
+  const todayBase = summary.dayPnlBase;
   const todayPnlPercent = todayBase > 0 ? (todayPnl / todayBase) * 100 : 0;
   const [expandedSummary, setExpandedSummary] = useState<InvestmentPnlSummaryExpansion>(null);
   const allocationRows = useMemo(

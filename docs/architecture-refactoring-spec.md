@@ -416,6 +416,7 @@ plugins/
 - 每檔報價記錄 `lastAttemptAt`／`lastSuccessAt`／`lastQuoteDate`／`lastError`／`failureCount`；只重試缺價、失敗或今天尚未嘗試的股票。
 - `getQuoteFreshness()`／`summarizeQuoteFreshness()` 區分缺價、過期（預設 10 天）與同步失敗；健康頁淨資產同步標示過期檔數。
 - 今日損益只採 `movers` 實際使用的報價日期，`dayValuedFrom`／`dayPnlMixedDates` 可判斷是否混用不同交易日。
+- 今日損益報酬率以「昨收 × 昨收持股」為分母，缺價或不具 mover 的持股不列入。
 - UI 資料狀態顯示「報價過期／同步失敗」，並可查看明細。
 
 ### 6.3 Historical Month-End Valuation（✅）

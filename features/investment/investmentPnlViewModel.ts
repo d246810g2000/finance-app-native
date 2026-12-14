@@ -36,6 +36,8 @@ export interface InvestmentPnlSummary {
   lossMarketValue: number;
   flatCount: number;
   flatMarketValue: number;
+  /** Previous-close value of holdings that have a day mover, used as the day P&L base. */
+  dayPnlBase: number;
   missingPriceCount: number;
 }
 
@@ -137,6 +139,10 @@ export function buildInvestmentPnlViewModel({
   );
   const evaluatedMarketValue = profitMarketValue + lossMarketValue + flatMarketValue;
   const missingPriceCount = rows.length - fullyPricedRows.length;
+  const dayPnlBase = rows.reduce((sum, row) => {
+    const mover = moversById.get(row.id);
+    return mover ? sum + mover.previousClose * mover.shares : sum;
+  }, 0);
   const unpricedCost = rows.reduce((sum, row) => sum + currentHoldingUnpricedCost(row), 0);
   const totalValuation = rows.reduce((sum, row) => sum + currentHoldingValuation(row), 0);
 
@@ -156,6 +162,7 @@ export function buildInvestmentPnlViewModel({
     lossMarketValue: Math.round(lossMarketValue),
     flatCount: flatRows.length,
     flatMarketValue: Math.round(flatMarketValue),
+    dayPnlBase: Math.round(dayPnlBase),
     missingPriceCount,
   };
 

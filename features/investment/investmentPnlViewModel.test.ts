@@ -211,6 +211,49 @@ describe('investment P&L view model', () => {
     });
   });
 
+  it('bases day P&L on priced movers instead of the full market value', () => {
+    const result = buildInvestmentPnlViewModel({
+      moversById: new Map<string, PositionMover>([
+        ['2330', {
+          id: '2330',
+          name: '台積電',
+          symbol: '2330',
+          shares: 1000,
+          previousClose: 100,
+          currentClose: 105,
+          change: 5000,
+          changePercent: 5,
+        }],
+      ]),
+      holdings: [
+        makeHolding({
+          id: '2330',
+          name: '台積電',
+          symbol: '2330',
+          totalCost: 90000,
+          averageCost: 90,
+          latestPrice: 105,
+          marketValue: 105000,
+          unrealizedPnl: 15000,
+          displayValue: 105000,
+        }),
+        makeHolding({
+          id: 'unpriced',
+          name: '缺價股',
+          shares: 1000,
+          totalCost: 200000,
+          averageCost: 200,
+          displayValue: 200000,
+        }),
+      ],
+    });
+
+    // 缺價股以成本計入總市值，但不能稀釋今日損益百分比。
+    expect(result.summary.dayPnlBase).toBe(100000);
+    expect(result.summary.marketValue).toBe(105000);
+    expect(result.summary.totalValuation).toBe(305000);
+  });
+
   it('keeps large-value holdings evaluable for compact mobile rows', () => {
     const result = buildInvestmentPnlViewModel({
       holdings: [makeHolding({
