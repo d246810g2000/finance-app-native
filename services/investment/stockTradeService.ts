@@ -374,17 +374,19 @@ function noteMatchKey(note: string): string {
     .join('|');
 }
 
-/** Note fingerprint of name + share count so 2張 and 2000股 match the same purchase. */
-function noteInstrumentKey(note: string): string {
+/** Note fingerprint pairs of name + share count so 2張 and 2000股 match the same purchase. */
+function noteInstrumentPairs(note: string): string[] {
   return normalizeStockNoteLines(note)
     .map(line => {
       const name = parseName(line);
       const shares = parseQuantity(line).shares;
       return name && shares ? `${name}:${shares}` : '';
     })
-    .filter(Boolean)
-    .sort()
-    .join('|');
+    .filter(Boolean);
+}
+
+function noteInstrumentKey(note: string): string {
+  return noteInstrumentPairs(note).sort().join('|');
 }
 
 /**
@@ -394,6 +396,7 @@ function noteInstrumentKey(note: string): string {
 function attachTradeFees(trades: StockTrade[], fees: StockFee[]): void {
   const tradesByNote = new Map<string, StockTrade[]>();
   const tradesByInstrument = new Map<string, StockTrade[]>();
+  const tradesBySelfPair = new Map<string, StockTrade[]>();
   trades.forEach(trade => {
     const noteKey = `${trade.date}¦${noteMatchKey(trade.note)}`;
     tradesByNote.set(noteKey, [...(tradesByNote.get(noteKey) || []), trade]);
@@ -403,6 +406,9 @@ function attachTradeFees(trades: StockTrade[], fees: StockFee[]): void {
       const key = `${trade.date}¦${instrumentKey}`;
       tradesByInstrument.set(key, [...(tradesByInstrument.get(key) || []), trade]);
     }
+
+    const selfPair = `${trade.date}¦${trade.name}:${trade.shares}`;
+    tradesBySelfPair.set(selfPair, [...(tradesBySelfPair.get(selfPair) || []), trade]);
   });
 
   fees.forEach(fee => {
@@ -413,6 +419,19 @@ function attachTradeFees(trades: StockTrade[], fees: StockFee[]): void {
         return instrumentKey
           ? tradesByInstrument.get(`${fee.date}¦${instrumentKey}`)
           : undefined;
+      })()
+      // A fee note may name only one line of a multi-symbol trade. Match by each
+      // line's own name+shares, but only when every line resolves to one trade.
+      || (() => {
+        const pairs = noteInstrumentPairs(fee.note);
+        if (pairs.length === 0) return undefined;
+        const matched: StockTrade[] = [];
+        for (const pair of pairs) {
+          const lineTrades = tradesBySelfPair.get(`${fee.date}¦${pair}`) || [];
+          if (lineTrades.length !== 1) return undefined;
+          matched.push(lineTrades[0]);
+        }
+        return matched;
       })();
     if (!candidates || candidates.length === 0) return;
 

@@ -1034,6 +1034,48 @@ describe('corporate actions and trade fees (P6.6)', () => {
     expect(trades.find(trade => trade.symbol === '2330')?.fee).toBe(9);
   });
 
+  it('matches a one-line fee note to a unique multi-symbol trade', () => {
+    const { trades, fees } = deriveStockData([
+      buyRecord({
+        id: 'buy-pair',
+        '金額': '40000',
+        '備註': '鴻海 250 100股 n 台積電 1500 10股',
+      }),
+      feeRecord({
+        id: 'fee-single',
+        '金額': '20',
+        '備註': '台積電 1500 10股',
+      }),
+    ]);
+
+    expect(fees[0].matchedTradeIds).toEqual(['buy-pair:2']);
+    expect(trades.find(trade => trade.symbol === '2330')?.fee).toBe(20);
+    expect(trades.find(trade => trade.symbol === '2317')?.fee).toBeUndefined();
+  });
+
+  it('leaves an ambiguous one-line fee note unmatched instead of guessing', () => {
+    const { fees } = deriveStockData([
+      buyRecord({
+        id: 'buy-pair-a',
+        '金額': '40000',
+        '備註': '鴻海 250 100股 n 台積電 1500 10股',
+      }),
+      buyRecord({
+        id: 'buy-pair-b',
+        '時間': '1000',
+        '金額': '40000',
+        '備註': '鴻海 250 100股 n 台積電 1500 10股',
+      }),
+      feeRecord({
+        id: 'fee-ambiguous',
+        '金額': '20',
+        '備註': '台積電 1500 10股',
+      }),
+    ]);
+
+    expect(fees[0].matchedTradeIds).toEqual([]);
+  });
+
   it('keeps an unmatched fee visible instead of dropping it', () => {
     const { fees } = deriveStockData([feeRecord({ '備註': '' })]);
 
