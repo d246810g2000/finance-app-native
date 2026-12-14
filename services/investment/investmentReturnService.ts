@@ -36,6 +36,13 @@ export interface PortfolioPeriodReturn {
   /** Cost carried for holdings without a close at each boundary. */
   unpricedStartCost: number;
   unpricedEndCost: number;
+  /** FIFO issues (unmatched sells, cost mismatches) inside the period. */
+  qualityIssueCount: number;
+  /**
+   * True when a boundary had to fall back to cost or FIFO issues remain.
+   * The UI must label the return as an estimate, never as a complete return.
+   */
+  estimated: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -56,11 +63,21 @@ function roundReturn(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
+function previousYmd(ymd: string): string {
+  const date = new Date(
+    Number(ymd.slice(0, 4)),
+    Number(ymd.slice(4, 6)) - 1,
+    Number(ymd.slice(6, 8)) - 1,
+  );
+  return toYmd(date);
+}
+
 function valueHoldings(
   trades: StockTrade[],
   priceCache: StockPriceCache | null | undefined,
   ymd: string,
   includeDate = true,
+  quoteYmd = ymd,
 ): { value: number; unpricedCost: number } {
   const scoped = trades.filter(trade => (
     trade.shares > 0 && (includeDate ? trade.date <= ymd : trade.date < ymd)
@@ -73,7 +90,7 @@ function valueHoldings(
       .map(trade => trade.symbol)
       .filter((symbol): symbol is string => Boolean(symbol)),
   ).forEach(symbol => {
-    const quote = priceCache ? getQuoteOnOrBefore(priceCache, symbol, ymd) : undefined;
+    const quote = priceCache ? getQuoteOnOrBefore(priceCache, symbol, quoteYmd) : undefined;
     if (quote) quotes[symbol] = quote;
   });
 
@@ -107,7 +124,15 @@ export function computePortfolioPeriodReturn(
   const endTime = startOfDay(effectiveEnd);
   const days = Math.max(0, Math.round((endTime - startTime) / DAY_MS));
 
-  const start = valueHoldings(input.trades, input.priceCache, startYmd, false);
+  // The opening value is the last close *before* the period, so the first
+  // day's move belongs to the period being measured.
+  const start = valueHoldings(
+    input.trades,
+    input.priceCache,
+    startYmd,
+    false,
+    previousYmd(startYmd),
+  );
   const end = valueHoldings(input.trades, input.priceCache, endYmd);
 
   const inPeriod = (date: string) => date >= startYmd && date <= endYmd;
@@ -136,8 +161,11 @@ export function computePortfolioPeriodReturn(
       buyFlows += contribution;
       weightedFlows += contribution * flowWeight(trade.date);
     } else {
-      // Fee and tax are deducted from the sale proceeds before cash lands.
-      const withdrawal = trade.amount - fee;
+      // Prefer the reconciled net cash (轉帳 + 投資收入 − 投資支出 − 手續費);
+      // the note principal minus fee is only a fallback.
+      const withdrawal = trade.cashProceeds !== undefined
+        ? trade.cashProceeds
+        : trade.amount - fee;
       sellFlows += withdrawal;
       weightedFlows -= withdrawal * flowWeight(trade.date);
     }
@@ -152,6 +180,13 @@ export function computePortfolioPeriodReturn(
   const netFlows = buyFlows - sellFlows - dividendFlows;
   const gain = end.value - start.value - netFlows;
   const denominator = start.value + weightedFlows;
+  const periodTrades = input.trades.filter(trade => trade.date <= endYmd);
+  const qualityIssueCount = periodTrades.length > 0
+    ? buildPortfolio(periodTrades).qualityIssues.length
+    : 0;
+  const estimated = start.unpricedCost > 0
+    || end.unpricedCost > 0
+    || qualityIssueCount > 0;
 
   return {
     startValue: round(start.value),
@@ -168,5 +203,7 @@ export function computePortfolioPeriodReturn(
     days,
     unpricedStartCost: round(start.unpricedCost),
     unpricedEndCost: round(end.unpricedCost),
+    qualityIssueCount,
+    estimated,
   };
 }

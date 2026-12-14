@@ -300,3 +300,118 @@ describe('investmentReturnService', () => {
     expect(result.returnPercent).toBe(13.33);
   });
 });
+
+describe('investmentReturnService estimates', () => {
+  const openingBuy = makeTrade({
+    id: 'opening',
+    date: '20251220',
+    side: 'buy',
+    name: '台積電',
+    symbol: '2330',
+    purchasePrice: 100,
+    shares: 10,
+  });
+
+  it('values the opening holding at the close before the start date', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [openingBuy],
+      priceCache: makeCache({
+        '2330': { '20251231': 100, '20260101': 105, '20260131': 120 },
+      }),
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.startValue).toBe(1000);
+    expect(result.gain).toBe(200);
+  });
+
+  it('marks the return as estimated when a holding has no boundary quote', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [openingBuy],
+      priceCache: null,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.estimated).toBe(true);
+    expect(result.qualityIssueCount).toBe(0);
+  });
+
+  it('counts FIFO quality issues and marks the return as estimated', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [
+        openingBuy,
+        makeTrade({
+          id: 'over-sell',
+          date: '20260116',
+          side: 'sell',
+          name: '台積電',
+          symbol: '2330',
+          costPrice: 100,
+          salePrice: 110,
+          shares: 20,
+          amount: 2200,
+          sourceAmount: 2200,
+        }),
+      ],
+      priceCache: makeCache({
+        '2330': { '20251231': 100, '20260131': 110 },
+      }),
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.qualityIssueCount).toBeGreaterThan(0);
+    expect(result.estimated).toBe(true);
+  });
+
+  it('uses the reconciled cash proceeds for a sell when available', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [
+        openingBuy,
+        makeTrade({
+          id: 'sell-reconciled',
+          date: '20260116',
+          side: 'sell',
+          name: '台積電',
+          symbol: '2330',
+          costPrice: 100,
+          salePrice: 110,
+          shares: 10,
+          amount: 1100,
+          sourceAmount: 1080,
+          fee: 30,
+          cashProceeds: 1080,
+          cashDifference: 0,
+        }),
+      ],
+      priceCache: makeCache({
+        '2330': { '20251231': 100, '20260131': 110 },
+      }),
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.sellFlows).toBe(1080);
+  });
+
+  it('does not mark a complete period as estimated', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [openingBuy],
+      priceCache: makeCache({
+        '2330': { '20251231': 100, '20260131': 120 },
+      }),
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.estimated).toBe(false);
+    expect(result.qualityIssueCount).toBe(0);
+  });
+});

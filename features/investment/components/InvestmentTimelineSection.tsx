@@ -76,12 +76,15 @@ export default function InvestmentTimelineSection({
             {periodReturn?.returnPercent !== undefined ? (
               <Text
                 style={[styles.chartReturn, { color: pnlColor(periodReturn.returnPercent, colors) }]}
-                accessibilityLabel={`期間報酬 ${formatPercent(periodReturn.returnPercent, true)}，淨投入 ${formatMoney(periodReturn.netFlows, true)}`}
+                accessibilityLabel={`期間報酬${periodReturn.estimated ? '（估算）' : ''} ${formatPercent(periodReturn.returnPercent, true)}，淨投入 ${formatMoney(periodReturn.netFlows, true)}`}
               >
-                期間報酬 {formatPercent(periodReturn.returnPercent, true)}
+                期間報酬{periodReturn.estimated ? '（估算）' : ''} {formatPercent(periodReturn.returnPercent, true)}
                 {' · '}淨投入 {formatMoney(periodReturn.netFlows, true)}
                 {periodReturn.unpricedStartCost > 0 || periodReturn.unpricedEndCost > 0
                   ? ' · 含缺價成本'
+                  : ''}
+                {periodReturn.qualityIssueCount > 0
+                  ? ` · ${periodReturn.qualityIssueCount} 筆配對問題`
                   : ''}
               </Text>
             ) : null}
