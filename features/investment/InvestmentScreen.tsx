@@ -258,6 +258,13 @@ export default function InvestmentScreen() {
       errors: messages,
     });
   }, [openSheet, quoteFreshness.failures, syncErrors]);
+  const openUnmatchedFeesSheet = useCallback(() => {
+    openSheet({
+      kind: 'unmatchedFees',
+      title: '未配對手續費',
+      fees: unmatchedFees,
+    });
+  }, [openSheet, unmatchedFees]);
   const syncFailureCount = Math.max(syncErrors.length, quoteFreshness.failed);
   const closeDetail = useCallback(() => {
     setSelectedHolding(null);
@@ -554,6 +561,7 @@ export default function InvestmentScreen() {
               onOpenMissingPrices={openMissingPricesSheet}
               onOpenStalePrices={openStalePricesSheet}
               onOpenSyncErrors={openSyncErrorsSheet}
+              onOpenUnmatchedFees={openUnmatchedFeesSheet}
             />
           ) : null}
 

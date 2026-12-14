@@ -23,6 +23,7 @@ interface InvestmentDataStatusSectionProps {
   onOpenMissingPrices: () => void;
   onOpenStalePrices: () => void;
   onOpenSyncErrors: () => void;
+  onOpenUnmatchedFees: () => void;
 }
 
 interface StatusRow {
@@ -51,6 +52,7 @@ export default function InvestmentDataStatusSection({
   onOpenMissingPrices,
   onOpenStalePrices,
   onOpenSyncErrors,
+  onOpenUnmatchedFees,
 }: InvestmentDataStatusSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -71,6 +73,16 @@ export default function InvestmentDataStatusSection({
       count: noteIssueCount,
       color: colors.red,
       onPress: onOpenIssues,
+    },
+    {
+      key: 'fees',
+      title: '未配對手續費',
+      subtitle: unmatchedFeeTotal > 0
+        ? `${formatMoney(unmatchedFeeTotal)} 無同日同備註交易，未計入損益`
+        : '無同日同備註交易，未計入損益',
+      count: unmatchedFeeCount,
+      color: colors.yellow,
+      onPress: onOpenUnmatchedFees,
     },
     {
       key: 'missing',
@@ -104,9 +116,6 @@ export default function InvestmentDataStatusSection({
   const costNote = [
     '損益以 FIFO 成本與 FinMind 日收盤計算。',
     feeTotal > 0 ? `已計入可配對手續費與證交稅 ${formatMoney(feeTotal)}。` : '',
-    unmatchedFeeCount > 0
-      ? `另有 ${unmatchedFeeCount} 筆手續費（${formatMoney(unmatchedFeeTotal)}）無對應交易，未計入。`
-      : '',
     corporateActionCount > 0 ? `配股調整 ${corporateActionCount} 筆已計入持股。` : '',
     '價格未做除權息還原。',
   ].filter(Boolean).join('');

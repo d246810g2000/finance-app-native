@@ -26,13 +26,14 @@ import {
   StockPosition,
   StockRealizedTrade,
 } from '../../../services/investment/portfolioService';
-import { StockTrade } from '../../../services/investment/stockTradeService';
+import { StockFee, StockTrade } from '../../../services/investment/stockTradeService';
 import { InvestmentPnlRow } from '../investmentPnlViewModel';
 
 export type InvestmentSheetContent =
   | { kind: 'movers'; title: string; items: PositionMover[] }
   | { kind: 'missingPrices'; title: string; items: StockPosition[]; statusLabel?: string }
   | { kind: 'syncErrors'; title: string; errors: string[] }
+  | { kind: 'unmatchedFees'; title: string; fees: StockFee[] }
   | { kind: 'monthTrades'; title: string; trades: StockTrade[] }
   | {
     kind: 'position';
@@ -122,6 +123,32 @@ const StringListItem = memo(function StringListItem({
   );
 });
 
+const FeeListItem = memo(function FeeListItem({
+  item,
+  colors,
+  styles,
+}: {
+  item: StockFee;
+  colors: AppColors;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowMain}>
+        <Text style={styles.rowTitle} numberOfLines={1}>
+          {formatDate(item.date)} · {item.account}
+        </Text>
+        <Text style={styles.rowMeta} numberOfLines={2}>
+          {item.note.trim() ? item.note.replace(/\s+/g, ' ').trim() : '無備註，無法配對到同日交易'}
+        </Text>
+      </View>
+      <Text style={[styles.rowValue, { color: colors.yellow }]} selectable>
+        {formatMoney(item.amount)}
+      </Text>
+    </View>
+  );
+});
+
 const TradeListItem = memo(function TradeListItem({
   item,
   colors,
@@ -184,6 +211,9 @@ export default function InvestmentDetailSheet({
     if (content.kind === 'monthTrades') {
       return `${content.trades.length} 筆交易`;
     }
+    if (content.kind === 'unmatchedFees') {
+      return `${content.fees.length} 筆 · ${formatMoney(content.fees.reduce((sum, fee) => sum + fee.amount, 0))}`;
+    }
     if (content.kind === 'syncErrors') {
       return `${content.errors.length} 則訊息`;
     }
@@ -202,16 +232,20 @@ export default function InvestmentDetailSheet({
     if (content.kind === 'movers') return content.items;
     if (content.kind === 'missingPrices') return content.items;
     if (content.kind === 'syncErrors') return content.errors;
+    if (content.kind === 'unmatchedFees') return content.fees;
     if (content.kind === 'monthTrades') return content.trades;
     return [];
   }, [content]);
 
-  const renderItem = useCallback(({ item }: { item: PositionMover | StockPosition | StockTrade | string }) => {
+  const renderItem = useCallback(({ item }: { item: PositionMover | StockPosition | StockTrade | StockFee | string }) => {
     if (typeof item === 'string') {
       return <StringListItem item={item} styles={styles} />;
     }
     if (content?.kind === 'monthTrades') {
       return <TradeListItem item={item as StockTrade} colors={colors} styles={styles} />;
+    }
+    if (content?.kind === 'unmatchedFees') {
+      return <FeeListItem item={item as StockFee} colors={colors} styles={styles} />;
     }
     if (content?.kind === 'movers') {
       return <MoverListItem item={item as PositionMover} colors={colors} styles={styles} />;
@@ -226,7 +260,7 @@ export default function InvestmentDetailSheet({
     );
   }, [colors, content, styles]);
 
-  const keyExtractor = useCallback((item: PositionMover | StockPosition | StockTrade | string, index: number) => {
+  const keyExtractor = useCallback((item: PositionMover | StockPosition | StockTrade | StockFee | string, index: number) => {
     if (typeof item === 'string') return `text-${index}`;
     return item.id ? item.id : `row-${index}`;
   }, []);
