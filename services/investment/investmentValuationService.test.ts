@@ -64,6 +64,43 @@ describe('investment valuation', () => {
     expect(valuation.heldBuyFees).toBe(20);
   });
 
+  it('only adds back buy fees of priced positions to net worth', () => {
+    const records: RawRecord[] = [
+      buyRecord('a', '20240102', '股票', '台積電 1000 1股'),
+      { ...buyRecord('b', '20240102', '股票', '鴻海 100 2股'), '金額': '200' },
+      {
+        id: 'fee-tsmc',
+        '日期': '20240102',
+        '分類': '理財投資',
+        '子分類': '手續費',
+        '付款(轉出)': '現金',
+        '金額': '20',
+        '幣別': 'TWD',
+        '備註': '台積電 1000 1股',
+      },
+      {
+        id: 'fee-honhai',
+        '日期': '20240102',
+        '分類': '理財投資',
+        '子分類': '手續費',
+        '付款(轉出)': '現金',
+        '金額': '30',
+        '幣別': 'TWD',
+        '備註': '鴻海 100 2股',
+      },
+    ];
+
+    const valuation = buildInvestmentValuation(records, cache);
+
+    expect(valuation.cost).toBe(1250);
+    expect(valuation.pricedCount).toBe(1);
+    expect(valuation.unpricedCount).toBe(1);
+    // 全部持股內的買進費仍是 50，供明細使用。
+    expect(valuation.heldBuyFees).toBe(50);
+    // 缺價持倉的成本已用成本計入市值，30 元手續費不需再加回。
+    expect(valuation.pricedHeldBuyFees).toBe(20);
+  });
+
   it('falls back to cost and counts missing quotes instead of reporting zero value', () => {
     const valuation = buildInvestmentValuation([buyRecord('a', '20240102')], null);
 

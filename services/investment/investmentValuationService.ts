@@ -36,8 +36,13 @@ export interface InvestmentValuation {
    *
    * 買進手續費是從現金扣、沒有轉進證券戶，但已算進 FIFO 成本；
    * 所以「帳面淨資產 + 未實現損益」會把它扣兩次，需加回。
+   *
+   * 這裡是全部持股內的買進費，包含缺價持倉；淨資產只可加回
+   * `pricedHeldBuyFees`，因為缺價持倉已用成本計入市值。
    */
   heldBuyFees: number;
+  /** 只計「有報價」持倉的買進手續費，供淨資產加回。 */
+  pricedHeldBuyFees: number;
   pricedCount: number;
   unpricedCount: number;
   /** Held symbols whose newest close is older than the freshness window. */
@@ -62,6 +67,7 @@ const EMPTY: InvestmentValuation = {
   marketValue: 0,
   unrealizedPnl: 0,
   heldBuyFees: 0,
+  pricedHeldBuyFees: 0,
   pricedCount: 0,
   unpricedCount: 0,
   staleCount: 0,
@@ -113,6 +119,7 @@ export function buildInvestmentValuation(
   let pricedCount = 0;
   let unpricedCount = 0;
   let heldBuyFees = 0;
+  let pricedHeldBuyFees = 0;
 
   portfolio.positions.forEach((position: StockPosition) => {
     const positionCost = position.totalCost;
@@ -125,6 +132,7 @@ export function buildInvestmentValuation(
     heldBuyFees += position.heldBuyFees || 0;
     if (priced) {
       pricedCount += 1;
+      pricedHeldBuyFees += position.heldBuyFees || 0;
       unrealizedPnl += pnl;
     } else {
       unpricedCount += 1;
@@ -154,6 +162,7 @@ export function buildInvestmentValuation(
     marketValue: round(marketValue),
     unrealizedPnl: round(unrealizedPnl),
     heldBuyFees: round(heldBuyFees),
+    pricedHeldBuyFees: round(pricedHeldBuyFees),
     pricedCount,
     unpricedCount,
     staleCount: freshness?.stale ?? 0,
