@@ -1,4 +1,4 @@
-import { buildInvestmentScreenData } from './investmentViewModel';
+import { buildInvestmentScreenData, getEarliestInvestmentDate } from './investmentViewModel';
 import { RawRecord } from '../../types';
 import { StockPriceCache } from '../../services/investment/stockPriceService';
 import type { StockInfoCache } from '../../services/investment/stockInfoService';
@@ -264,5 +264,16 @@ describe('investment screen view model', () => {
     });
     expect(result.quoteFreshness.staleSymbols).toEqual(['2330']);
     expect(result.stalePositions).toHaveLength(1);
+  });
+
+  it('finds the earliest investment date for price backfill', () => {
+    const records = [
+      buyRecord('personal', '20240102'),
+      buyRecord('shared', '20230102', '共享股票帳戶'),
+    ];
+
+    expect(getEarliestInvestmentDate({ records, ownership: 'all' })).toBe('20230102');
+    expect(getEarliestInvestmentDate({ records, ownership: 'personal' })).toBe('20240102');
+    expect(getEarliestInvestmentDate({ records, ownership: 'shared' })).toBe('20230102');
   });
 });

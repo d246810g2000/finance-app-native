@@ -63,6 +63,22 @@ export function collectInvestmentSymbols(options: {
   ));
 }
 
+/** Earliest trade/dividend date in scope, used to backfill price history. */
+export function getEarliestInvestmentDate(options: {
+  records: RawRecord[];
+  ownership: 'all' | StockOwnership;
+}): string | null {
+  const parsed = deriveStockData(options.records);
+  const inScope = (ownership: StockOwnership) => (
+    options.ownership === 'all' || ownership === options.ownership
+  );
+  const dates = [
+    ...parsed.trades.filter(trade => inScope(trade.ownership)).map(trade => trade.date),
+    ...parsed.dividends.filter(dividend => inScope(dividend.ownership)).map(dividend => dividend.date),
+  ].filter(date => /^\d{8}$/.test(date)).sort();
+  return dates[0] || null;
+}
+
 export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
   const parsed = deriveStockData(input.records);
   const stockData = {

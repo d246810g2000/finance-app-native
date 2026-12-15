@@ -1,9 +1,18 @@
 import { StockTrade } from './stockTradeService';
 import { getQuoteOnOrBefore, type StockPriceCache, type StockPriceQuote } from './stockPriceService';
 
+export type InvestmentAssetTimelineSource = 'close' | 'estimate' | 'missing';
+
 export type InvestmentAssetTimelinePoint = {
   month: string;
   value: number;
+  /**
+   * How this month was valued:
+   * - `close`: every holding used a real closing price.
+   * - `estimate`: at least one holding used that month's last trade price.
+   * - `missing`: at least one holding had no price and contributed zero.
+   */
+  source: InvestmentAssetTimelineSource;
 };
 
 function ymdToMonth(ymd: string): string | null {
@@ -118,6 +127,8 @@ export function computeInvestmentAssetTimeline(
       ? throughYmd
       : calendarMonthEnd;
 
+    let estimatedCount = 0;
+    let missingCount = 0;
     const value = Array.from(balances.values()).reduce((sum, balance) => {
       if (balance.shares <= 0) return sum;
 
@@ -128,14 +139,20 @@ export function computeInvestmentAssetTimeline(
       const latest = !priceCache && month === lastMonth
         ? quotes[balance.symbolKey]
         : undefined;
-      const price = cached?.close
-        ?? latest?.close
-        ?? lastTradePrice.get(balance.symbolKey)
-        ?? 0;
+      const fallback = lastTradePrice.get(balance.symbolKey);
+      const price = cached?.close ?? latest?.close ?? fallback ?? 0;
+      if (!(cached?.close ?? latest?.close)) {
+        if (fallback) estimatedCount += 1;
+        else missingCount += 1;
+      }
       return sum + balance.shares * price;
     }, 0);
 
-    timeline.push({ month, value: Math.round(value) });
+    timeline.push({
+      month,
+      value: Math.round(value),
+      source: missingCount > 0 ? 'missing' : estimatedCount > 0 ? 'estimate' : 'close',
+    });
   }
 
   return timeline;

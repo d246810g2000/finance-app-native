@@ -43,8 +43,8 @@ describe('investmentTimelineService', () => {
     expect(computeInvestmentAssetTimeline(trades, {
       '2317': { symbol: '2317', date: '20260220', close: 120 },
     })).toEqual([
-      { month: '2026-01', value: 1000 },
-      { month: '2026-02', value: 0 },
+      { month: '2026-01', value: 1000, source: 'estimate' },
+      { month: '2026-02', value: 0, source: 'close' },
     ]);
   });
 
@@ -74,8 +74,8 @@ describe('investmentTimelineService', () => {
     expect(computeInvestmentAssetTimeline(trades, {
       '2317': { symbol: '2317', date: '20260220', close: 120 },
     })).toEqual([
-      { month: '2026-01', value: 0 },
-      { month: '2026-02', value: 600 },
+      { month: '2026-01', value: 0, source: 'close' },
+      { month: '2026-02', value: 600, source: 'close' },
     ]);
   });
 
@@ -97,10 +97,10 @@ describe('investmentTimelineService', () => {
     );
 
     expect(timeline).toEqual([
-      { month: '2026-05', value: 1000 },
-      { month: '2026-06', value: 1000 },
-      { month: '2026-07', value: 1000 },
-      { month: '2026-08', value: 1200 },
+      { month: '2026-05', value: 1000, source: 'estimate' },
+      { month: '2026-06', value: 1000, source: 'estimate' },
+      { month: '2026-07', value: 1000, source: 'estimate' },
+      { month: '2026-08', value: 1200, source: 'close' },
     ]);
   });
 
@@ -143,9 +143,9 @@ describe('investmentTimelineService', () => {
       new Date(2026, 2, 31),
       cache,
     )).toEqual([
-      { month: '2026-01', value: 5500 },
-      { month: '2026-02', value: 13000 },
-      { month: '2026-03', value: 14000 },
+      { month: '2026-01', value: 5500, source: 'close' },
+      { month: '2026-02', value: 13000, source: 'close' },
+      { month: '2026-03', value: 14000, source: 'close' },
     ]);
   });
 
@@ -189,8 +189,48 @@ describe('investmentTimelineService', () => {
       new Date(2026, 1, 15),
       cache,
     )).toEqual([
-      { month: '2026-01', value: 5500 },
-      { month: '2026-02', value: 6000 },
+      { month: '2026-01', value: 5500, source: 'close' },
+      { month: '2026-02', value: 6000, source: 'close' },
+    ]);
+  });
+
+  it('marks months that use trade-price estimates or have no price at all', () => {
+    const trades = [
+      makeTrade({
+        id: 'jan',
+        date: '20260105',
+        side: 'buy',
+        name: '台積電',
+        symbol: '2330',
+        purchasePrice: 500,
+        shares: 10,
+      }),
+      makeTrade({
+        id: 'feb',
+        date: '20260205',
+        side: 'buy',
+        name: '鴻海',
+        symbol: '2317',
+        shares: 10,
+      }),
+    ];
+    const cache: StockPriceCache = {
+      version: 3,
+      syncedAt: null,
+      prices: { '2330': { '20260130': 550 } },
+    };
+
+    const timeline = computeInvestmentAssetTimeline(
+      trades,
+      {},
+      new Date(2026, 1, 28),
+      cache,
+    );
+
+    expect(timeline).toEqual([
+      { month: '2026-01', value: 5500, source: 'close' },
+      // 2317 has no quote and no unit price, so it contributes zero.
+      { month: '2026-02', value: 5500, source: 'missing' },
     ]);
   });
 });

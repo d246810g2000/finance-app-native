@@ -18,6 +18,8 @@ export interface StockPriceMeta {
   lastError?: string;
   /** Consecutive failed attempts. */
   failureCount: number;
+  /** Earliest trade date this symbol's history has been requested for. */
+  backfillFrom?: string;
 }
 
 export interface StockPriceCache {
@@ -214,6 +216,7 @@ export function getSymbolsNeedingSync(
   symbols: string[],
   today = new Date(),
   force = false,
+  earliestYmd?: string,
 ): string[] {
   const uniqueSymbols = Array.from(new Set(symbols.filter(Boolean)));
   if (force || cache.version < 2) return uniqueSymbols;
@@ -223,6 +226,8 @@ export function getSymbolsNeedingSync(
     const hasPrices = Object.keys(cache.prices[symbol] || {}).length > 0;
     if (!hasPrices || !meta?.lastAttemptAt) return true;
     if (meta.failureCount > 0) return true;
+    // Still backfilling old trades even if today's recent prices succeeded.
+    if (earliestYmd && (!meta.backfillFrom || meta.backfillFrom > earliestYmd)) return true;
     return !isSameCacheDate(meta.lastAttemptAt, today);
   });
 }
@@ -302,9 +307,9 @@ export function getPreviousQuotes(
 async function fetchSymbolPrices(
   symbol: string,
   startDate: Date,
-  options: { timeoutMs: number; retries: number },
+  options: { timeoutMs: number; retries: number; endDate?: Date },
 ): Promise<StockPriceQuote[]> {
-  const url = `${API_BASE}?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(symbol)}&start_date=${toApiDate(startDate)}`;
+  const url = `${API_BASE}?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(symbol)}&start_date=${toApiDate(startDate)}${options.endDate ? `&end_date=${toApiDate(options.endDate)}` : ''}`;
   let lastError: unknown;
   for (let attempt = 0; attempt <= options.retries; attempt += 1) {
     const controller = new AbortController();
@@ -388,6 +393,54 @@ export function getFirstTradingYearQuote(
   return { symbol, date, close: cache.prices[symbol][date] };
 }
 
+function startOfLocalDay(date: Date): Date {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function ymdToDate(ymd: string): Date {
+  return new Date(
+    Number(ymd.slice(0, 4)),
+    Number(ymd.slice(4, 6)) - 1,
+    Number(ymd.slice(6, 8)),
+  );
+}
+
+/** Normalize `YYYYMMDD` / `YYYY-MM-DD` / Date into a cache date. */
+function toRequestedYmd(value: Date | string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value instanceof Date) return toCacheDate(value);
+  const digits = value.replace(/-/g, '');
+  return /^\d{8}$/.test(digits) ? digits : undefined;
+}
+
+/**
+ * Fetch a long range in bounded windows so the API never has to return a
+ * decade of rows in one response.
+ */
+async function fetchSymbolHistory(
+  symbol: string,
+  startDate: Date,
+  today: Date,
+  options: { timeoutMs: number; retries: number; chunkDays?: number },
+): Promise<StockPriceQuote[]> {
+  const chunkDays = Math.max(30, options.chunkDays || 365);
+  const last = startOfLocalDay(today);
+  const quotes: StockPriceQuote[] = [];
+  let cursor = startOfLocalDay(startDate);
+
+  while (cursor.getTime() <= last.getTime()) {
+    const chunkEnd = new Date(cursor);
+    chunkEnd.setDate(chunkEnd.getDate() + chunkDays - 1);
+    const end = chunkEnd.getTime() > last.getTime() ? last : chunkEnd;
+    quotes.push(...await fetchSymbolPrices(symbol, cursor, { ...options, endDate: end }));
+    const next = new Date(end);
+    next.setDate(next.getDate() + 1);
+    cursor = next;
+  }
+
+  return quotes;
+}
+
 export async function syncStockPrices(
   symbols: string[],
   options: {
@@ -397,12 +450,23 @@ export async function syncStockPrices(
     concurrency?: number;
     timeoutMs?: number;
     retries?: number;
+    /** Earliest trade date; history is backfilled from here in chunks. */
+    earliestDate?: Date | string;
+    /** Days per API request when backfilling. */
+    chunkDays?: number;
   } = {},
 ): Promise<StockPriceSyncResult> {
   const today = options.today || new Date();
+  const earliestYmd = toRequestedYmd(options.earliestDate);
   const uniqueSymbols = Array.from(new Set(symbols.filter(Boolean)));
   let cache = await loadStockPriceCache();
-  const pendingSymbols = getSymbolsNeedingSync(cache, uniqueSymbols, today, options.force);
+  const pendingSymbols = getSymbolsNeedingSync(
+    cache,
+    uniqueSymbols,
+    today,
+    options.force,
+    earliestYmd,
+  );
 
   if (pendingSymbols.length === 0) {
     return {
@@ -429,11 +493,21 @@ export async function syncStockPrices(
       const symbol = pendingSymbols[cursor];
       cursor += 1;
       const previousMeta = cache.meta?.[symbol];
+      const needsBackfill = Boolean(
+        earliestYmd && (!previousMeta?.backfillFrom || previousMeta.backfillFrom > earliestYmd),
+      );
+      const symbolStart = needsBackfill && earliestYmd ? ymdToDate(earliestYmd) : startDate;
       try {
-        const symbolQuotes = await fetchSymbolPrices(symbol, startDate, {
+        const fetchOptions = {
           timeoutMs: Math.max(1000, options.timeoutMs || 15000),
           retries: Math.max(0, options.retries ?? 1),
-        });
+        };
+        const symbolQuotes = needsBackfill
+          ? await fetchSymbolHistory(symbol, symbolStart, today, {
+            ...fetchOptions,
+            chunkDays: options.chunkDays,
+          })
+          : await fetchSymbolPrices(symbol, symbolStart, fetchOptions);
         quotes.push(...symbolQuotes);
         if (symbolQuotes.length > 0) updatedSymbols.push(symbol);
         const fetchedDates = symbolQuotes.map(quote => quote.date).sort();
@@ -446,6 +520,7 @@ export async function syncStockPrices(
             || cachedDates[cachedDates.length - 1],
           lastError: undefined,
           failureCount: 0,
+          backfillFrom: needsBackfill ? earliestYmd : previousMeta?.backfillFrom,
         };
       } catch (error: any) {
         const message = error?.message || '同步失敗';
@@ -458,6 +533,7 @@ export async function syncStockPrices(
           lastQuoteDate: previousMeta?.lastQuoteDate || cachedDates[cachedDates.length - 1],
           lastError: message,
           failureCount: (previousMeta?.failureCount ?? 0) + 1,
+          backfillFrom: previousMeta?.backfillFrom,
         };
       }
     }

@@ -65,6 +65,7 @@ import {
 import {
   buildInvestmentScreenData,
   collectInvestmentSymbols,
+  getEarliestInvestmentDate,
 } from './investmentViewModel';
 import type { InvestmentPnlRow } from './investmentPnlViewModel';
 type DetailPanel = 'holdings' | 'realized' | 'trades' | 'issues' | 'quality';
@@ -176,7 +177,10 @@ export default function InvestmentScreen() {
         return;
       }
 
-      const result = await syncStockPrices(nextSymbols, { force });
+      const result = await syncStockPrices(nextSymbols, {
+        force,
+        earliestDate: getEarliestInvestmentDate({ records, ownership }) || undefined,
+      });
       setPriceCache(result.cache);
       setSyncErrors([...infoResult.errors, ...result.errors]);
     } catch (error: unknown) {

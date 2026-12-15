@@ -34,7 +34,7 @@ export default function InvestmentTimelineSection({
 
   const chartData = useMemo(() => assetTimeline.map(point => ({
     value: point.value,
-    label: formatYearMonthShort(point.month),
+    label: `${formatYearMonthShort(point.month)}${point.source === 'missing' ? '?' : point.source === 'estimate' ? '*' : ''}`,
     dataPointText: formatCompactAmount(point.value),
     textColor: colors.textMuted,
     textFontSize: 9,
@@ -43,6 +43,8 @@ export default function InvestmentTimelineSection({
     dataPointRadius: 3,
   })), [assetTimeline, colors]);
   const maxValue = Math.max(...assetTimeline.map(point => point.value), 1);
+  const hasEstimatedMonth = assetTimeline.some(point => point.source === 'estimate');
+  const hasMissingMonth = assetTimeline.some(point => point.source === 'missing');
   const chartSpacing = useMemo(() => {
     if (plotWidth <= 0 || chartData.length <= 1) return CHART_SPACING;
     return Math.max(
@@ -71,7 +73,11 @@ export default function InvestmentTimelineSection({
           />
           <View style={styles.chartWrap} onLayout={handleChartWrapLayout}>
             {showChart ? (
-              <Text style={styles.chartCaption}>每月月底持股市值</Text>
+              <Text style={styles.chartCaption}>
+                每月月底持股市值
+                {hasEstimatedMonth ? ' · ＊以成交價估算' : ''}
+                {hasMissingMonth ? ' · ？缺價未計入' : ''}
+              </Text>
             ) : null}
             {periodReturn?.returnPercent !== undefined ? (
               <Text

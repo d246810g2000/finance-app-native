@@ -349,3 +349,116 @@ describe('stock price cache', () => {
     expect(summary.failures).toEqual([{ symbol: '2317', message: 'offline' }]);
   });
 });
+
+describe('stock price backfill', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockedGetInfo.mockResolvedValue({ exists: false });
+    mockedWrite.mockResolvedValue(undefined);
+  });
+
+  it('fetches history from the earliest trade date in bounded chunks', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: 200, msg: 'success', data: [] }),
+    });
+    global.fetch = fetchMock as any;
+
+    await syncStockPrices(['2330'], {
+      today: new Date(2026, 7, 21),
+      earliestDate: '20240115',
+      chunkDays: 365,
+      force: true,
+    });
+
+    const urls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(urls).toHaveLength(3);
+    expect(urls[0]).toContain('start_date=2024-01-15');
+    expect(urls[0]).toContain('end_date=2025-01-13');
+    expect(urls[1]).toContain('start_date=2025-01-14');
+    expect(urls[2]).toContain('end_date=2026-08-21');
+  });
+
+  it('records the backfilled from date so later syncs can skip old history', async () => {
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        status: 200,
+        msg: 'success',
+        data: [{ stock_id: '2330', date: '2024-01-16', close: 600 }],
+      }),
+    });
+    global.fetch = fetchMock as any;
+
+    const result = await syncStockPrices(['2330'], {
+      today: new Date(2026, 7, 21),
+      earliestDate: '20240115',
+      force: true,
+    });
+
+    expect(result.cache.meta?.['2330']?.backfillFrom).toBe('20240115');
+    expect(result.cache.prices['2330']['20240116']).toBe(600);
+  });
+
+  it('re-runs a same-day sync when the cache does not cover the earliest trade', async () => {
+    const syncedAt = new Date(2026, 7, 21, 9);
+    const cache = mergeStockPriceCache(
+      createEmptyStockPriceCache(),
+      [{ symbol: '2330', date: '20260821', close: 1010 }],
+      syncedAt,
+      {
+        '2330': {
+          lastAttemptAt: syncedAt.toISOString(),
+          lastSuccessAt: syncedAt.toISOString(),
+          lastQuoteDate: '20260821',
+          failureCount: 0,
+          backfillFrom: '20250101',
+        },
+      },
+    );
+    mockedGetInfo.mockResolvedValue({ exists: true });
+    mockedRead.mockResolvedValue(JSON.stringify(cache));
+    const fetchMock = jest.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ status: 200, msg: 'success', data: [] }),
+    });
+    global.fetch = fetchMock as any;
+
+    await syncStockPrices(['2330'], {
+      today: new Date(2026, 7, 21, 18),
+      earliestDate: '20240115',
+    });
+
+    expect(fetchMock).toHaveBeenCalled();
+  });
+
+  it('does not re-fetch history that already starts before the earliest trade', async () => {
+    const syncedAt = new Date(2026, 7, 21, 9);
+    const cache = mergeStockPriceCache(
+      createEmptyStockPriceCache(),
+      [{ symbol: '2330', date: '20260821', close: 1010 }],
+      syncedAt,
+      {
+        '2330': {
+          lastAttemptAt: syncedAt.toISOString(),
+          lastSuccessAt: syncedAt.toISOString(),
+          lastQuoteDate: '20260821',
+          failureCount: 0,
+          backfillFrom: '20240101',
+        },
+      },
+    );
+    mockedGetInfo.mockResolvedValue({ exists: true });
+    mockedRead.mockResolvedValue(JSON.stringify(cache));
+    const fetchMock = jest.fn();
+    global.fetch = fetchMock as any;
+
+    const result = await syncStockPrices(['2330'], {
+      today: new Date(2026, 7, 21, 18),
+      earliestDate: '20240115',
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.skippedSymbols).toEqual(['2330']);
+  });
+});
