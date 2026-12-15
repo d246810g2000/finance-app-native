@@ -17,3 +17,5 @@ jobs:
       - run: npm ci
       - run: npm run smoke
         # smoke = verify + Feature Map／feature 共置檢查（不含裝置 Maestro）
+      - run: npm run test:csv
+        # 真實 CSV fixture；檔案不存在時自動 skip，CI 提供 data/AndroMoney.csv 即實際驗證
