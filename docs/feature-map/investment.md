@@ -31,6 +31,7 @@
 - [x] 賣出以 FIFO 實際消耗成本計算已實現損益；備註成本價僅作核對並列差異
 - [x] 超額賣出／缺買進批次產生資料品質問題，不靜默忽略
 - [x] 配對問題可在「資料狀態 → 配對異常」查看，賣出明細顯示未配對股數
+- [x] 資料完整性中心統整未配對交易／手續費／證交稅、資本損失、缺價／過期、未知幣別與不支援公司行動，每項可追溯原始帳務 record id
 
 ## 模組契約
 - `buildPortfolio()` 回傳 `qualityIssues`：
@@ -42,8 +43,10 @@
 - `StockRealizedTrade`：`matchedCost`、`unmatchedShares`、`saleProceeds` 與 `pnl` 同口徑。
   - 賣出 `saleProceeds` 已扣除分攤手續費；`fee` 為計入的費用
   - 股息 `expectedAmount` 為備註預期（股數 × 每股股利），`pnl` 為實際入帳
+- `StockDataResult.capitalLosses`：`理財投資/股票` 經備註價金確認為資本損失的列（非費用，保留來源與對應交易）
 - `StockDataResult.fees`：手續費紀錄與交易配對結果
   - 先以「同日 + 正規化備註」配對，再以「同日 + 名稱/股數指紋」配對（`2張` = `2000股`）
+  - 有備註但找不到對應賣出的 `理財投資/股票` 列也保留為未配對費用，不靜默消失
   - 有付款帳戶時只配對同歸屬（個人／共享）交易；剩餘交易跨多個證券帳戶則不配對
   - 多行費用依成交金額比例分攤；`matchedTradeIds` 為空表示未配對
   - `理財投資/股票` 費用列：備註價金 ≈ 轉帳＋投資收入時視為稅費並轉成 fee；≈ 兩者扣掉該列時視為資本損失，不列費用
@@ -73,6 +76,10 @@
   - 買入為投入（含手續費）、賣出為提領（已對帳時用 `cashProceeds`，否則備註價金扣手續費）、股息為提領；期末日超過今天以今天計
   - 期初為 `startDate` 前持股，以起始日前最後收盤估值；期末為 `endDate` 當日（含）持股；缺價以成本計
   - `qualityIssueCount` 來自期間內 FIFO 檢查；`estimated` 在缺價或品質問題時為 true，UI 顯示「估算」
+- `buildInvestmentIntegrity({ trades, fees, capitalLosses, issues, qualityIssues, positions, staleSymbols })`：
+  - 回傳 `items`（`kind`／`severity`／`title`／`detail`／`date`／`account`／`symbol`／`amount`／`note`／`sourceIds`）與錯誤／警告／提示計數
+  - 每項 `sourceIds` 指向原始帳務 record，完整性中心 sheet 可查看日期、帳戶、備註與來源
+  - 資本損失為 `info`，缺價、過期、未配對費用為 `warning`，無法解析／未知幣別／不支援公司行動為 `error`
 - `buildInvestmentPerformanceViewModel({ trades })`：
   - 以基準日收盤回推當時持股；期間內新買的股數只計入現值，不計入漲跌
   - YTD 用上一年最後收盤，缺資料才退回今年首個交易日

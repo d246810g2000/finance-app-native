@@ -28,6 +28,7 @@ import {
 import { StockInfoCache } from '../../services/investment/stockInfoService';
 import { computeInvestmentAssetTimeline } from '../../services/investment/investmentTimelineService';
 import { computePortfolioPeriodReturn } from '../../services/investment/investmentReturnService';
+import { buildInvestmentIntegrity } from '../../services/investment/investmentDataIntegrityService';
 import { buildInvestmentPnlViewModel } from './investmentPnlViewModel';
 import { buildInvestmentPerformanceViewModel } from './investmentPerformanceViewModel';
 import { SHARED_ACCOUNTS } from '../../config/constants';
@@ -167,6 +168,18 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
   const unmatchedFees = ownedFees.filter(
     fee => !fee.matchedTradeIds.some(id => includedTradeIds.has(id)),
   );
+  const ownedCapitalLosses = input.ownership === 'all'
+    ? stockData.capitalLosses
+    : stockData.capitalLosses.filter(loss => loss.ownership === input.ownership);
+  const integrity = buildInvestmentIntegrity({
+    trades: accountTrades,
+    fees: ownedFees,
+    capitalLosses: ownedCapitalLosses,
+    issues: filteredIssues,
+    qualityIssues: portfolio.qualityIssues,
+    positions: portfolio.positions,
+    staleSymbols: quoteFreshness.staleSymbols,
+  });
   const periodRealizedPnl = sumRealizedPnl(rangeRealizedTrades);
   const rangeFilteredTrades = filterByDateRange(accountTrades, input.startDate, input.endDate)
     .sort((a, b) => b.date.localeCompare(a.date) || b.lineNumber - a.lineNumber);
@@ -216,6 +229,7 @@ export function buildInvestmentScreenData(input: InvestmentViewModelInput) {
       || filteredIssues.length > 0
       || portfolio.qualityIssues.length > 0,
     insights,
+    integrity,
     assetTimeline: computeInvestmentAssetTimeline(
       accountTrades,
       quotes,

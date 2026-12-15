@@ -28,12 +28,14 @@ import {
 } from '../../../services/investment/portfolioService';
 import { StockFee, StockTrade } from '../../../services/investment/stockTradeService';
 import { InvestmentPnlRow } from '../investmentPnlViewModel';
+import type { InvestmentIntegrityItem } from '../../../services/investment/investmentDataIntegrityService';
 
 export type InvestmentSheetContent =
   | { kind: 'movers'; title: string; items: PositionMover[] }
   | { kind: 'missingPrices'; title: string; items: StockPosition[]; statusLabel?: string }
   | { kind: 'syncErrors'; title: string; errors: string[] }
   | { kind: 'unmatchedFees'; title: string; fees: StockFee[] }
+  | { kind: 'integrity'; title: string; items: InvestmentIntegrityItem[] }
   | { kind: 'monthTrades'; title: string; trades: StockTrade[] }
   | {
     kind: 'position';
@@ -149,6 +151,50 @@ const FeeListItem = memo(function FeeListItem({
   );
 });
 
+const IntegrityListItem = memo(function IntegrityListItem({
+  item,
+  colors,
+  styles,
+}: {
+  item: InvestmentIntegrityItem;
+  colors: AppColors;
+  styles: ReturnType<typeof createStyles>;
+}) {
+  const badgeColor = item.severity === 'error'
+    ? colors.red
+    : item.severity === 'warning'
+      ? colors.yellow
+      : colors.textMuted;
+  const meta = [
+    item.date ? formatDate(item.date) : '',
+    item.account,
+    item.symbol,
+    item.amount !== undefined ? formatMoney(item.amount) : '',
+  ].filter(Boolean).join(' · ');
+
+  return (
+    <View style={styles.row}>
+      <View style={styles.rowMain}>
+        <Text style={[styles.rowTitle, { color: badgeColor }]} numberOfLines={1}>
+          {item.title}
+        </Text>
+        {meta ? <Text style={styles.rowMeta}>{meta}</Text> : null}
+        <Text style={styles.rowMeta} numberOfLines={2}>{item.detail}</Text>
+        {item.note ? (
+          <Text style={styles.rowMeta} numberOfLines={2}>
+            備註：{item.note.replace(/\s+/g, ' ').trim()}
+          </Text>
+        ) : null}
+        {item.sourceIds.length > 0 ? (
+          <Text style={styles.rowMeta} selectable numberOfLines={1}>
+            來源：{item.sourceIds.join(', ')}
+          </Text>
+        ) : null}
+      </View>
+    </View>
+  );
+});
+
 const TradeListItem = memo(function TradeListItem({
   item,
   colors,
@@ -217,6 +263,11 @@ export default function InvestmentDetailSheet({
     if (content.kind === 'syncErrors') {
       return `${content.errors.length} 則訊息`;
     }
+    if (content.kind === 'integrity') {
+      const errors = content.items.filter(item => item.severity === 'error').length;
+      const warnings = content.items.filter(item => item.severity === 'warning').length;
+      return `${content.items.length} 項 · ${errors} 錯誤 · ${warnings} 警告`;
+    }
     return `${content.items.length} 項`;
   }, [content]);
 
@@ -234,12 +285,16 @@ export default function InvestmentDetailSheet({
     if (content.kind === 'syncErrors') return content.errors;
     if (content.kind === 'unmatchedFees') return content.fees;
     if (content.kind === 'monthTrades') return content.trades;
+    if (content.kind === 'integrity') return content.items;
     return [];
   }, [content]);
 
-  const renderItem = useCallback(({ item }: { item: PositionMover | StockPosition | StockTrade | StockFee | string }) => {
+  const renderItem = useCallback(({ item }: { item: PositionMover | StockPosition | StockTrade | StockFee | InvestmentIntegrityItem | string }) => {
     if (typeof item === 'string') {
       return <StringListItem item={item} styles={styles} />;
+    }
+    if (content?.kind === 'integrity') {
+      return <IntegrityListItem item={item as InvestmentIntegrityItem} colors={colors} styles={styles} />;
     }
     if (content?.kind === 'monthTrades') {
       return <TradeListItem item={item as StockTrade} colors={colors} styles={styles} />;
@@ -260,7 +315,7 @@ export default function InvestmentDetailSheet({
     );
   }, [colors, content, styles]);
 
-  const keyExtractor = useCallback((item: PositionMover | StockPosition | StockTrade | StockFee | string, index: number) => {
+  const keyExtractor = useCallback((item: PositionMover | StockPosition | StockTrade | StockFee | InvestmentIntegrityItem | string, index: number) => {
     if (typeof item === 'string') return `text-${index}`;
     return item.id ? item.id : `row-${index}`;
   }, []);

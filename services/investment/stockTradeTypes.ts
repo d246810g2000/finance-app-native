@@ -80,6 +80,19 @@ export interface StockFee {
   matchedTradeIds: string[];
 }
 
+/** `理財投資/股票` expense that reconciles to a sale loss, not a fee or tax. */
+export interface StockCapitalLoss {
+  id: string;
+  sourceId: string;
+  date: string;
+  amount: number;
+  note: string;
+  account: string;
+  ownership: StockOwnership;
+  /** Sell trades whose note proceeds match this loss. */
+  matchedTradeIds: string[];
+}
+
 export interface StockNoteIssue {
   id: string;
   sourceId: string;
@@ -97,5 +110,7 @@ export interface StockDataResult {
   dividends: StockDividend[];
   /** Broker fees matched to trades (matchedTradeIds empty when unmatched). */
   fees: StockFee[];
+  /** Matched capital-loss rows; informational, never counted as fees. */
+  capitalLosses: StockCapitalLoss[];
   issues: StockNoteIssue[];
 }

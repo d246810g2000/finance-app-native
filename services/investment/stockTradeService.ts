@@ -6,6 +6,7 @@ import {
   SHARED_ACCOUNTS,
 } from '../../config/constants';
 import type {
+  StockCapitalLoss,
   StockDataResult,
   StockDividend,
   StockFee,
@@ -39,6 +40,7 @@ import {
 import { convertAmountToTwd, resolveExchangeRate } from '../core/financialPolicy';
 
 export type {
+  StockCapitalLoss,
   StockDataResult,
   StockDividend,
   StockFee,
@@ -495,6 +497,7 @@ function convertFeeLikeStockExpenses(
   cashByNote: Map<string, NoteCashFlow>,
   noNoteExpenses: Array<{ amount: number; record: RawRecord }>,
   fees: StockFee[],
+  capitalLosses: StockCapitalLoss[],
 ): void {
   const groupByNote = new Map<string, StockTrade[]>();
   trades.forEach(trade => {
@@ -521,12 +524,31 @@ function convertFeeLikeStockExpenses(
     });
   };
 
+  const addLoss = (record: RawRecord, amount: number, matchedTradeIds: string[]) => {
+    const account = String(record['付款(轉出)'] || '').trim();
+    capitalLosses.push({
+      id: `${getSourceId(record)}:loss`,
+      sourceId: `${getSourceId(record)}:loss`,
+      date: String(record['日期'] || ''),
+      amount,
+      note: String(record['備註'] || ''),
+      account,
+      ownership: getOwnership(account),
+      matchedTradeIds,
+    });
+  };
+
   noNoteExpenses.forEach(item => addFee(item.record, item.amount));
 
   cashByNote.forEach((flow, key) => {
     if (flow.expenses.length === 0) return;
     const group = groupByNote.get(key);
-    if (!group) return;
+    if (!group) {
+      // A 理財投資/股票 expense whose note matches no sell is still an
+      // investment cash-out; keep it visible as an unmatched fee.
+      flow.expenses.forEach(item => addFee(item.record, item.amount));
+      return;
+    }
 
     const total = flow.expenses.reduce((sum, item) => sum + item.amount, 0);
     if (!(total > 0)) return;
@@ -546,6 +568,9 @@ function convertFeeLikeStockExpenses(
     const feeRate = total / noteProceeds;
     if (!matchesLoss && (matchesFee || feeRate <= 0.005)) {
       flow.expenses.forEach(item => addFee(item.record, item.amount));
+    } else if (matchesLoss) {
+      const matchedTradeIds = group.map(trade => trade.id);
+      flow.expenses.forEach(item => addLoss(item.record, item.amount, matchedTradeIds));
     }
   });
 }
@@ -615,6 +640,7 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
   const trades: StockTrade[] = [];
   const dividends: StockDividend[] = [];
   const fees: StockFee[] = [];
+  const capitalLosses: StockCapitalLoss[] = [];
   const issues: StockNoteIssue[] = [];
   const cashByNote = new Map<string, NoteCashFlow>();
   const noNoteExpenses: Array<{ amount: number; record: RawRecord }> = [];
@@ -749,9 +775,9 @@ export function deriveStockData(records: RawRecord[]): StockDataResult {
     issues.push(makeIssue(record, side, parsed.reasons, lines.join('\n')));
   });
 
-  convertFeeLikeStockExpenses(trades, cashByNote, noNoteExpenses, fees);
+  convertFeeLikeStockExpenses(trades, cashByNote, noNoteExpenses, fees, capitalLosses);
   attachTradeFees(trades, fees);
   reconcileSellCash(trades, cashByNote);
 
-  return { trades, dividends, fees, issues };
+  return { trades, dividends, fees, capitalLosses, issues };
 }

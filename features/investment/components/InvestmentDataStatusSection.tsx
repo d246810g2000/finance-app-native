@@ -7,6 +7,11 @@ import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { formatMoney } from '../investmentFormat';
 
 interface InvestmentDataStatusSectionProps {
+  integrityItemCount?: number;
+  integrityErrorCount?: number;
+  integrityWarningCount?: number;
+  integrityInfoCount?: number;
+  onOpenIntegrity?: () => void;
   noteIssueCount: number;
   qualityIssueCount: number;
   missingPriceCount: number;
@@ -36,6 +41,11 @@ interface StatusRow {
 }
 
 export default function InvestmentDataStatusSection({
+  integrityItemCount = 0,
+  integrityErrorCount = 0,
+  integrityWarningCount = 0,
+  integrityInfoCount = 0,
+  onOpenIntegrity,
   noteIssueCount,
   qualityIssueCount,
   missingPriceCount,
@@ -58,6 +68,14 @@ export default function InvestmentDataStatusSection({
   const styles = useMemo(() => createStyles(colors), [colors]);
 
   const rows: StatusRow[] = [
+    {
+      key: 'integrity',
+      title: '完整性中心',
+      subtitle: `${integrityErrorCount} 錯誤 · ${integrityWarningCount} 警告 · ${integrityInfoCount} 提示，可追溯原始帳務紀錄`,
+      count: integrityItemCount,
+      color: integrityErrorCount > 0 ? colors.red : colors.yellow,
+      onPress: onOpenIntegrity || (() => {}),
+    },
     {
       key: 'quality',
       title: '配對異常',

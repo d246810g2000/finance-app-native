@@ -1332,7 +1332,7 @@ describe('sell cash reconciliation', () => {
   });
 
   it('does not flag a loss booked as 理財投資/股票', () => {
-    const { trades } = deriveStockData([
+    const { trades, fees, capitalLosses } = deriveStockData([
       buy,
       sellRecord({ id: 'loss-sell', '金額': '25000', '備註': '鴻海 250->240 100股' }),
       stockExpenseRecord(),
@@ -1341,6 +1341,24 @@ describe('sell cash reconciliation', () => {
 
     expect(sellTrade).toMatchObject({ cashProceeds: 24000, cashDifference: 0 });
     expect(buildPortfolio(trades).qualityIssues).toEqual([]);
+    expect(fees).toEqual([]);
+    expect(capitalLosses).toEqual([
+      expect.objectContaining({ amount: 1000, matchedTradeIds: ['loss-sell:1'] }),
+    ]);
+  });
+
+  it('keeps a note-only investment expense visible when no sell matches it', () => {
+    const { fees } = deriveStockData([
+      stockExpenseRecord({
+        id: 'orphan-expense',
+        '金額': '250',
+        '備註': '鴻海 250->240 100股',
+      }),
+    ]);
+
+    expect(fees).toEqual([
+      expect.objectContaining({ amount: 250, matchedTradeIds: [] }),
+    ]);
   });
 
   it('treats a 理財投資/股票 row that matches note proceeds as a fee/tax', () => {

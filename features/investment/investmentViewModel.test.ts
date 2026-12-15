@@ -276,4 +276,23 @@ describe('investment screen view model', () => {
     expect(getEarliestInvestmentDate({ records, ownership: 'personal' })).toBe('20240102');
     expect(getEarliestInvestmentDate({ records, ownership: 'shared' })).toBe('20230102');
   });
+
+  it('builds the integrity center items for the selected scope', () => {
+    const result = buildInvestmentScreenData({
+      records: [buyRecord('buy', '20260102')],
+      ownership: 'all',
+      infoCache: null,
+      priceCache: null,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 11, 31),
+    });
+
+    expect(result.integrity.items).toEqual([
+      expect.objectContaining({
+        kind: 'missing_price',
+        sourceIds: ['buy'],
+      }),
+    ]);
+    expect(result.integrity.warningCount).toBe(1);
+  });
 });

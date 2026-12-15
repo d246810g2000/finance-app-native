@@ -121,6 +121,7 @@ export default function InvestmentScreen() {
     filteredTrades,
     hasStockData: computedHasStockData,
     insights,
+    integrity,
     portfolio,
     qualityIssues,
     quoteFreshness,
@@ -269,6 +270,13 @@ export default function InvestmentScreen() {
       fees: unmatchedFees,
     });
   }, [openSheet, unmatchedFees]);
+  const openIntegritySheet = useCallback(() => {
+    openSheet({
+      kind: 'integrity',
+      title: '資料完整性中心',
+      items: integrity.items,
+    });
+  }, [integrity.items, openSheet]);
   const syncFailureCount = Math.max(syncErrors.length, quoteFreshness.failed);
   const closeDetail = useCallback(() => {
     setSelectedHolding(null);
@@ -549,6 +557,11 @@ export default function InvestmentScreen() {
 
           {hasStockData ? (
             <InvestmentDataStatusSection
+              integrityItemCount={integrity.items.length}
+              integrityErrorCount={integrity.errorCount}
+              integrityWarningCount={integrity.warningCount}
+              integrityInfoCount={integrity.infoCount}
+              onOpenIntegrity={openIntegritySheet}
               noteIssueCount={filteredIssues.length}
               qualityIssueCount={qualityIssues.length}
               missingPriceCount={pnl.summary.missingPriceCount}
