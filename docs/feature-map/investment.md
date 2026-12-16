@@ -17,7 +17,7 @@
 - [x] 今年報酬以上一年最後收盤為基準；沒有上一年報價時才退回今年首個交易日
 - [x] 今日損益排除當天新買進的股數，不把昨收→今收套在今天的加碼上；報酬率分母只用有昨收的持股，不被缺價股稀釋
 - [x] 區間報酬以 Modified Dietz 計算，買入／賣出／股息按時間加權，與已實現／未實現分開；資料只夠畫一個月底點時仍顯示報酬
-- [x] 區間報酬期初用起始日前最後收盤、期末用結束日收盤；已對帳賣出採實際淨入帳，FIFO 問題或缺價時標示「估算」
+- [x] 區間報酬期初用起始日前最後收盤、期末用結束日收盤；已對帳賣出採實際淨入帳，僅在期間內 FIFO 問題或邊界缺價時標示「估算」與原因（期間前的舊問題不影響本期）；「未做除權息還原」警語直接標在資產累積與期間報酬旁
 - [x] 股息以實際入帳計損益；`expectedAmount` 保留備註預期，差額過大列為資料品質問題
 - [x] 公司配股解析成零成本批次並調整持股；無法解析或屬分割／減資／增資時留在待複核，不臆造股數
 - [x] 獨立的手續費／證交稅紀錄依同日同備註配對到交易，多標的備註按各行名稱＋股數指紋配對，買進計入成本、賣出自價金扣除
@@ -75,7 +75,9 @@
   - Modified Dietz：`(期末 − 期初 − 淨現金流) ÷ (期初 + 時間加權現金流)`
   - 買入為投入（含手續費）、賣出為提領（已對帳時用 `cashProceeds`，否則備註價金扣手續費）、股息為提領；期末日超過今天以今天計
   - 期初為 `startDate` 前持股，以起始日前最後收盤估值；期末為 `endDate` 當日（含）持股；缺價以成本計
-  - `qualityIssueCount` 來自期間內 FIFO 檢查；`estimated` 在缺價或品質問題時為 true，UI 顯示「估算」
+  - `qualityIssueCount` 只計 `date` 在期間內的 FIFO 問題；`unpricedStartCount`／`unpricedEndCount` 為邊界缺價檔數
+  - `estimateReasons`：`missing_start_price`／`missing_end_price`／`quality_issues`；`estimated` = `estimateReasons.length > 0`，UI 以 `describePeriodReturnEstimate()` 顯示原因
+  - 「未做除權息還原」的警示常駐於 `InvestmentTimelineSection`，不在資料狀態的備註段
 - `buildInvestmentIntegrity({ trades, fees, capitalLosses, issues, qualityIssues, positions, staleSymbols })`：
   - 回傳 `items`（`kind`／`severity`／`title`／`detail`／`date`／`account`／`symbol`／`amount`／`note`／`sourceIds`）與錯誤／警告／提示計數
   - 每項 `sourceIds` 指向原始帳務 record，完整性中心 sheet 可查看日期、帳戶、備註與來源

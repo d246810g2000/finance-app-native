@@ -135,7 +135,6 @@ export default function InvestmentDataStatusSection({
     '損益以 FIFO 成本與 FinMind 日收盤計算。',
     feeTotal > 0 ? `已計入可配對手續費與證交稅 ${formatMoney(feeTotal)}。` : '',
     corporateActionCount > 0 ? `配股調整 ${corporateActionCount} 筆已計入持股。` : '',
-    '價格未做除權息還原。',
   ].filter(Boolean).join('');
 
   return (

@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LayoutChangeEvent, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { LineChart } from 'react-native-gifted-charts';
 import { AppColors, RADIUS } from '../../../theme';
 import { useAppTheme } from '../../../context/ThemeContext';
@@ -7,7 +8,7 @@ import type { InvestmentAssetTimelinePoint } from '../../../services/investment/
 import type { PortfolioPeriodReturn } from '../../../services/investment/investmentReturnService';
 import SectionHeader from '../../../components/ui/SectionHeader';
 import { formatCompactAmount, formatYearMonthShort } from '../../../utils/format';
-import { formatMoney, formatPercent, pnlColor } from '../investmentFormat';
+import { describePeriodReturnEstimate, formatMoney, formatPercent, pnlColor } from '../investmentFormat';
 
 const Y_AXIS_LABEL_WIDTH = 36;
 const CHART_SPACING = 32;
@@ -62,10 +63,13 @@ export default function InvestmentTimelineSection({
   }, [chartData, plotWidth]);
 
   const showChart = chartData.length > 1;
+  const estimateDetail = periodReturn ? describePeriodReturnEstimate(periodReturn) : null;
+  const hasPeriodReturn = periodReturn?.returnPercent !== undefined;
+  const estimateLabel = periodReturn?.estimated ? '（估算）' : '';
 
   return (
     <View style={styles.section}>
-      {showChart || periodReturn?.returnPercent !== undefined ? (
+      {showChart || hasPeriodReturn ? (
         <>
           <SectionHeader
             title="資產累積"
@@ -79,20 +83,22 @@ export default function InvestmentTimelineSection({
                 {hasMissingMonth ? ' · ？缺價未計入' : ''}
               </Text>
             ) : null}
-            {periodReturn?.returnPercent !== undefined ? (
+            {hasPeriodReturn && periodReturn?.returnPercent !== undefined ? (
               <Text
                 style={[styles.chartReturn, { color: pnlColor(periodReturn.returnPercent, colors) }]}
-                accessibilityLabel={`期間報酬${periodReturn.estimated ? '（估算）' : ''} ${formatPercent(periodReturn.returnPercent, true)}，淨投入 ${formatMoney(periodReturn.netFlows, true)}`}
+                accessibilityLabel={`期間報酬${estimateLabel} ${formatPercent(periodReturn.returnPercent, true)}，淨投入 ${formatMoney(periodReturn.netFlows, true)}`}
               >
-                期間報酬{periodReturn.estimated ? '（估算）' : ''} {formatPercent(periodReturn.returnPercent, true)}
+                期間報酬{estimateLabel} {formatPercent(periodReturn.returnPercent, true)}
                 {' · '}淨投入 {formatMoney(periodReturn.netFlows, true)}
-                {periodReturn.unpricedStartCost > 0 || periodReturn.unpricedEndCost > 0
-                  ? ' · 含缺價成本'
-                  : ''}
-                {periodReturn.qualityIssueCount > 0
-                  ? ` · ${periodReturn.qualityIssueCount} 筆配對問題`
-                  : ''}
               </Text>
+            ) : null}
+            {estimateDetail ? (
+              <View style={styles.caveatRow}>
+                <Ionicons name="alert-circle-outline" size={13} color={colors.yellow} />
+                <Text style={[styles.chartNote, { color: colors.yellow }]}>
+                  估算原因：{estimateDetail}
+                </Text>
+              </View>
             ) : null}
             {showChart && plotWidth > 0 ? (
               <LineChart
@@ -130,6 +136,12 @@ export default function InvestmentTimelineSection({
                 formatYLabel={value => formatCompactAmount(Number(value))}
               />
             ) : null}
+            <View style={styles.caveatRow}>
+              <Ionicons name="warning-outline" size={13} color={colors.textMuted} />
+              <Text style={styles.chartNote}>
+                價格未做除權息還原，長期報酬可能偏低
+              </Text>
+            </View>
           </View>
         </>
       ) : null}
@@ -156,9 +168,22 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   },
   chartReturn: {
     marginTop: -4,
-    marginBottom: 10,
+    marginBottom: 6,
     fontSize: 12,
     fontWeight: '800',
     fontVariant: ['tabular-nums'],
+  },
+  caveatRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 5,
+    marginTop: 4,
+  },
+  chartNote: {
+    flex: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: colors.textMuted,
   },
 });

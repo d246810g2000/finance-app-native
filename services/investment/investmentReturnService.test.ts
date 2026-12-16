@@ -338,6 +338,8 @@ describe('investmentReturnService estimates', () => {
 
     expect(result.estimated).toBe(true);
     expect(result.qualityIssueCount).toBe(0);
+    expect(result.unpricedEndCount).toBe(1);
+    expect(result.estimateReasons).toEqual(['missing_start_price', 'missing_end_price']);
   });
 
   it('counts FIFO quality issues and marks the return as estimated', () => {
@@ -367,6 +369,37 @@ describe('investmentReturnService estimates', () => {
 
     expect(result.qualityIssueCount).toBeGreaterThan(0);
     expect(result.estimated).toBe(true);
+    expect(result.estimateReasons).toContain('quality_issues');
+  });
+
+  it('ignores FIFO issues that predate the period', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [
+        openingBuy,
+        makeTrade({
+          id: 'old-oversell',
+          date: '20251201',
+          side: 'sell',
+          name: '鴻海',
+          symbol: '2317',
+          costPrice: 100,
+          salePrice: 110,
+          shares: 10,
+          amount: 1100,
+          sourceAmount: 1100,
+        }),
+      ],
+      priceCache: makeCache({
+        '2330': { '20251231': 100, '20260131': 120 },
+      }),
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.qualityIssueCount).toBe(0);
+    expect(result.estimated).toBe(false);
+    expect(result.estimateReasons).toEqual([]);
   });
 
   it('uses the reconciled cash proceeds for a sell when available', () => {
@@ -413,5 +446,6 @@ describe('investmentReturnService estimates', () => {
 
     expect(result.estimated).toBe(false);
     expect(result.qualityIssueCount).toBe(0);
+    expect(result.estimateReasons).toEqual([]);
   });
 });

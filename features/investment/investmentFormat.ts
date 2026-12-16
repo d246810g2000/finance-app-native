@@ -4,6 +4,7 @@ import {
     formatSignedMoney,
 } from '../../utils/format';
 import type { AppColors } from '../../theme';
+import type { PortfolioPeriodReturn } from '../../services/investment/investmentReturnService';
 
 /**
  * 投資相關畫面（投資分頁、持股表、明細面板）共用的格式化與損益配色。
@@ -59,4 +60,22 @@ export function formatShortDateRange(start: Date, end: Date): string {
         day: '2-digit',
     });
     return `${fmt(start)} – ${fmt(end)}`;
+}
+
+/**
+ * Explains why a period return is an estimate, e.g. `缺 2 檔收盤價、1 筆配對未完成`.
+ * Returns null when the period had complete quotes and no in-period FIFO issues.
+ */
+export function describePeriodReturnEstimate(
+    value: Pick<
+        PortfolioPeriodReturn,
+        'estimateReasons' | 'unpricedStartCount' | 'unpricedEndCount' | 'qualityIssueCount'
+    >,
+): string | null {
+    if (value.estimateReasons.length === 0) return null;
+    const parts: string[] = [];
+    const unpriced = Math.max(value.unpricedStartCount, value.unpricedEndCount);
+    if (unpriced > 0) parts.push(`缺 ${unpriced} 檔收盤價`);
+    if (value.qualityIssueCount > 0) parts.push(`${value.qualityIssueCount} 筆配對未完成`);
+    return parts.join('、') || null;
 }

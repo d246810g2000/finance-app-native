@@ -3,6 +3,7 @@ import {
   formatYearMonthShort,
 } from '../../utils/format';
 import {
+  describePeriodReturnEstimate,
   formatDate,
   formatMoney,
   formatPercent,
@@ -57,5 +58,44 @@ describe('investment format helpers', () => {
     expect(pnlColor(10, colors)).toBe('#FF0000');
     expect(pnlColor(0, colors)).toBe('#FF0000');
     expect(pnlColor(-10, colors)).toBe('#00FF00');
+  });
+});
+
+describe('describePeriodReturnEstimate', () => {
+  const base = {
+    estimateReasons: [] as ('missing_start_price' | 'missing_end_price' | 'quality_issues')[],
+    unpricedStartCount: 0,
+    unpricedEndCount: 0,
+    qualityIssueCount: 0,
+  };
+
+  it('returns null for a complete period', () => {
+    expect(describePeriodReturnEstimate(base)).toBeNull();
+  });
+
+  it('names the missing boundary quotes', () => {
+    expect(describePeriodReturnEstimate({
+      ...base,
+      estimateReasons: ['missing_end_price'],
+      unpricedEndCount: 2,
+    })).toBe('缺 2 檔收盤價');
+  });
+
+  it('uses the larger boundary count instead of double counting', () => {
+    expect(describePeriodReturnEstimate({
+      ...base,
+      estimateReasons: ['missing_start_price', 'missing_end_price'],
+      unpricedStartCount: 1,
+      unpricedEndCount: 3,
+    })).toBe('缺 3 檔收盤價');
+  });
+
+  it('combines missing quotes with in-period pairing issues', () => {
+    expect(describePeriodReturnEstimate({
+      ...base,
+      estimateReasons: ['missing_end_price', 'quality_issues'],
+      unpricedEndCount: 1,
+      qualityIssueCount: 2,
+    })).toBe('缺 1 檔收盤價、2 筆配對未完成');
   });
 });

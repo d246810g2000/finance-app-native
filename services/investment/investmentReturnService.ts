@@ -14,6 +14,11 @@ export interface PortfolioPeriodReturnInput {
   today?: Date;
 }
 
+export type PortfolioEstimateReason =
+  | 'missing_start_price'
+  | 'missing_end_price'
+  | 'quality_issues';
+
 export interface PortfolioPeriodReturn {
   /** Holdings at the start of the period, valued at the last close on or before startDate. */
   startValue: number;
@@ -36,10 +41,15 @@ export interface PortfolioPeriodReturn {
   /** Cost carried for holdings without a close at each boundary. */
   unpricedStartCost: number;
   unpricedEndCost: number;
+  /** Holdings valued at cost because they lacked a boundary close. */
+  unpricedStartCount: number;
+  unpricedEndCount: number;
   /** FIFO issues (unmatched sells, cost mismatches) inside the period. */
   qualityIssueCount: number;
+  /** Specific causes that make the return an estimate; issues predating the period do not count. */
+  estimateReasons: PortfolioEstimateReason[];
   /**
-   * True when a boundary had to fall back to cost or FIFO issues remain.
+   * True when a boundary had to fall back to cost or an in-period FIFO issue remains.
    * The UI must label the return as an estimate, never as a complete return.
    */
   estimated: boolean;
@@ -78,11 +88,11 @@ function valueHoldings(
   ymd: string,
   includeDate = true,
   quoteYmd = ymd,
-): { value: number; unpricedCost: number } {
+): { value: number; unpricedCost: number; unpricedCount: number } {
   const scoped = trades.filter(trade => (
     trade.shares > 0 && (includeDate ? trade.date <= ymd : trade.date < ymd)
   ));
-  if (scoped.length === 0) return { value: 0, unpricedCost: 0 };
+  if (scoped.length === 0) return { value: 0, unpricedCost: 0, unpricedCount: 0 };
 
   const quotes: Record<string, StockPriceQuote> = {};
   new Set(
@@ -99,10 +109,11 @@ function valueHoldings(
     if (position.shares <= 0) return totals;
     if (position.marketValue === undefined) {
       totals.unpricedCost += position.totalCost;
+      totals.unpricedCount += 1;
     }
     totals.value += position.marketValue ?? position.totalCost;
     return totals;
-  }, { value: 0, unpricedCost: 0 });
+  }, { value: 0, unpricedCost: 0, unpricedCount: 0 });
 }
 
 /**
@@ -182,11 +193,15 @@ export function computePortfolioPeriodReturn(
   const denominator = start.value + weightedFlows;
   const periodTrades = input.trades.filter(trade => trade.date <= endYmd);
   const qualityIssueCount = periodTrades.length > 0
-    ? buildPortfolio(periodTrades).qualityIssues.length
+    ? buildPortfolio(periodTrades).qualityIssues
+      .filter(issue => issue.date >= startYmd && issue.date <= endYmd)
+      .length
     : 0;
-  const estimated = start.unpricedCost > 0
-    || end.unpricedCost > 0
-    || qualityIssueCount > 0;
+  const estimateReasons: PortfolioEstimateReason[] = [];
+  if (start.unpricedCount > 0) estimateReasons.push('missing_start_price');
+  if (end.unpricedCount > 0) estimateReasons.push('missing_end_price');
+  if (qualityIssueCount > 0) estimateReasons.push('quality_issues');
+  const estimated = estimateReasons.length > 0;
 
   return {
     startValue: round(start.value),
@@ -203,7 +218,10 @@ export function computePortfolioPeriodReturn(
     days,
     unpricedStartCost: round(start.unpricedCost),
     unpricedEndCost: round(end.unpricedCost),
+    unpricedStartCount: start.unpricedCount,
+    unpricedEndCount: end.unpricedCount,
     qualityIssueCount,
+    estimateReasons,
     estimated,
   };
 }
