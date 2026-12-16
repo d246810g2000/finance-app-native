@@ -546,7 +546,7 @@ const createStyles = (
   rowTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
   rowMeta: {
     marginTop: 2,
-    fontSize: 11,
+    fontSize: 12,
     color: colors.onSurfaceVariant,
     fontVariant: ['tabular-nums'],
   },
@@ -576,7 +576,7 @@ const createStyles = (
     alignSelf: 'flex-start',
     minHeight: 28,
   },
-  techToggleText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
+  techToggleText: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
   integrityIntro: { paddingTop: 4, paddingBottom: 10, gap: 8 },
   integrityIntroText: {
     fontSize: 12,

@@ -43,22 +43,27 @@ export default function AdvanceNetWorthRow({
     // Net worth is a level, not a market move: keep it neutral so it never
     // contradicts the investment page's red-up/green-down convention.
     const netWorthValueColor = colors.textPrimary;
-    const netWorthHint = netWorth
+    const netWorthHintLines = netWorth
         ? [
-            netWorth.rate === null
-                ? '帳面成長 —'
-                : `${netWorth.rate >= 0 ? '+' : ''}${netWorth.rate.toFixed(1)}% 帳面成長`,
-            valuation.hasHoldings && valuation.pricedCount > 0
-                ? `未實現 ${formatMoney(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
-                : null,
-            valuation.hasHoldings && valuation.pricedCount > 0 && valuation.pricedHeldBuyFees > 0
-                ? `買進費 ${formatMoney(valuation.pricedHeldBuyFees)} 加回`
-                : null,
-            valuation.unpricedCount > 0 ? `${valuation.unpricedCount} 檔缺價以成本計` : null,
-            valuation.staleCount > 0 ? `${valuation.staleCount} 檔報價過期` : null,
-            netWorth.isPartial ? '本月至今' : null,
-        ].filter(Boolean).join(' · ')
-        : '';
+            [
+                netWorth.rate === null
+                    ? '帳面成長 —'
+                    : `${netWorth.rate >= 0 ? '+' : ''}${netWorth.rate.toFixed(1)}% 帳面成長`,
+                valuation.hasHoldings && valuation.pricedCount > 0
+                    ? `未實現 ${formatMoney(valuation.unrealizedPnl)}${formatValuationDate(valuation.asOfDate) ? `（${formatValuationDate(valuation.asOfDate)} 收盤）` : ''}`
+                    : null,
+            ].filter(Boolean).join(' · '),
+            [
+                valuation.hasHoldings && valuation.pricedCount > 0 && valuation.pricedHeldBuyFees > 0
+                    ? `買進費 ${formatMoney(valuation.pricedHeldBuyFees)} 加回`
+                    : null,
+                valuation.unpricedCount > 0 ? `${valuation.unpricedCount} 檔缺價以成本計` : null,
+                valuation.staleCount > 0 ? `${valuation.staleCount} 檔報價過期` : null,
+                netWorth.isPartial ? '本月至今' : null,
+            ].filter(Boolean).join(' · '),
+        ].filter(Boolean)
+        : [];
+    const netWorthHint = netWorthHintLines.join('\n');
 
     return (
         <View style={styles.qualityGrid}>

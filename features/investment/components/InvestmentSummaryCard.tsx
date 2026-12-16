@@ -299,7 +299,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   segLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   segLegendDot: { width: 8, height: 8, borderRadius: 4 },
   segLegendText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
-  segLegendNote: { fontSize: 10, fontWeight: '600', color: colors.textMuted },
+  segLegendNote: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
   metricsGrid: {
     gap: 12,
     borderTopWidth: 1,
@@ -315,7 +315,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   metricItemTrade: { flex: 0.68 },
   metricHit: { alignItems: 'center', justifyContent: 'center', width: '100%', minHeight: 44 },
   metricItemPressed: { opacity: 0.75 },
-  metricLabel: { fontSize: 10, fontWeight: '700', color: colors.textMuted, letterSpacing: -0.2 },
+  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.textMuted, letterSpacing: -0.2 },
   metricLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginBottom: 4 },
   metricValue: { fontSize: 15, fontWeight: '800', letterSpacing: -0.5, fontVariant: ['tabular-nums'] },
   metricSubValue: {

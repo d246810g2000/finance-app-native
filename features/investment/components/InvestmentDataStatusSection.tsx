@@ -82,14 +82,13 @@ export default function InvestmentDataStatusSection({
 
   const summaryText = `${integrityErrorCount} 錯誤 · ${integrityWarningCount} 警告 · ${integrityInfoCount} 提示`;
 
-  const quoteNote = quoteDateLabel
-    ? `今日損益以 ${quoteDateLabel} 收盤計算。`
-    : '';
-  const costNote = [
-    '損益以 FIFO 成本與 FinMind 日收盤計算。',
-    feeTotal > 0 ? `已計入可配對手續費與證交稅 ${formatMoney(feeTotal)}。` : '',
-    corporateActionCount > 0 ? `配股調整 ${corporateActionCount} 筆已計入持股。` : '',
-  ].filter(Boolean).join('');
+  const noteLines = [
+    quoteDateLabel ? `今日損益以 ${quoteDateLabel} 收盤計算` : '',
+    '損益以 FIFO 成本與 FinMind 日收盤計算',
+    feeTotal > 0 ? `已計入可配對手續費與證交稅 ${formatMoney(feeTotal)}` : '',
+    corporateActionCount > 0 ? `配股調整 ${corporateActionCount} 筆已計入持股` : '',
+  ].filter(Boolean);
+  const noteText = noteLines.map(line => `• ${line}`).join('\n');
 
   return (
     <View style={styles.section}>
@@ -141,10 +140,7 @@ export default function InvestmentDataStatusSection({
           ) : null}
         </View>
       )}
-      <Text style={styles.dataNote}>
-        {quoteNote ? `${quoteNote}\n` : ''}
-        {costNote}
-      </Text>
+      <Text style={styles.dataNote}>{noteText}</Text>
     </View>
   );
 }

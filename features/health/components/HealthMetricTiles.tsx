@@ -187,5 +187,5 @@ const createQualityStyles = (colors: AppColors) => StyleSheet.create({
     qualityHeader: { flexDirection: 'row', alignItems: 'center', gap: 5, minHeight: 18 },
     qualityLabel: { flex: 1, fontSize: 11, fontWeight: '600', color: colors.textMuted },
     qualityValue: { fontSize: 18, fontWeight: '800', color: colors.textPrimary, fontVariant: ['tabular-nums'] },
-    qualityHint: { fontSize: 10, lineHeight: 14, color: colors.textMuted },
+    qualityHint: { fontSize: 11, lineHeight: 15, color: colors.textMuted },
 });

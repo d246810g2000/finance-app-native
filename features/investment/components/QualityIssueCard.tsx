@@ -128,7 +128,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   title: { fontSize: 14, fontWeight: '800', color: colors.onSurface },
-  account: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
+  account: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
   message: { fontSize: 12, lineHeight: 18, color: colors.onSurfaceVariant },
   metrics: {
     flexDirection: 'row',
@@ -139,7 +139,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.divider,
   },
-  metricLabel: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
+  metricLabel: { fontSize: 12, fontWeight: '600', color: colors.textMuted },
   metricValue: {
     fontSize: 12,
     fontWeight: '800',

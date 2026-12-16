@@ -210,7 +210,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     borderTopColor: colors.divider,
   },
   metricCell: { flex: 1, alignItems: 'center', gap: 2 },
-  metricLabel: { fontSize: 10, fontWeight: '700', color: colors.textMuted },
+  metricLabel: { fontSize: 11, fontWeight: '700', color: colors.textMuted },
   metricValue: {
     fontSize: 13,
     fontWeight: '800',
@@ -218,7 +218,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   metricHint: {
-    fontSize: 9,
+    fontSize: 11,
     fontWeight: '600',
     color: colors.textMuted,
   },

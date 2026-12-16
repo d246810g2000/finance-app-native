@@ -36,19 +36,42 @@ export default function InvestmentTimelineSection({
     setPlotWidth(prev => prev === nextPlotWidth ? prev : nextPlotWidth);
   }, []);
 
-  const chartData = useMemo(() => assetTimeline.map(point => ({
-    value: point.value,
-    label: `${formatYearMonthShort(point.month)}${point.source === 'missing' ? '?' : point.source === 'estimate' ? '*' : ''}`,
-    dataPointText: formatCompactAmount(point.value),
-    textColor: colors.textMuted,
-    textFontSize: 9,
-    textShiftY: -10,
-    dataPointColor: colors.primary,
-    dataPointRadius: 3,
-  })), [assetTimeline, colors]);
+  const chartData = useMemo(() => {
+    const total = assetTimeline.length;
+    const labelEvery = total > 8 ? Math.ceil(total / 6) : 1;
+    return assetTimeline.map((point, index) => {
+      const showLabel = labelEvery === 1 || index % labelEvery === 0 || index === total - 1;
+      const pointColor = point.source === 'estimate'
+        ? colors.yellow
+        : point.source === 'missing'
+          ? colors.textMuted
+          : colors.primary;
+      return {
+        value: point.value,
+        label: formatYearMonthShort(point.month),
+        dataPointText: showLabel ? formatCompactAmount(point.value) : undefined,
+        textColor: colors.textMuted,
+        textFontSize: 11,
+        textShiftY: -10,
+        dataPointColor: pointColor,
+        dataPointRadius: point.source === 'close' ? 3 : 4.5,
+      };
+    });
+  }, [assetTimeline, colors]);
   const maxValue = Math.max(...assetTimeline.map(point => point.value), 1);
-  const hasEstimatedMonth = assetTimeline.some(point => point.source === 'estimate');
-  const hasMissingMonth = assetTimeline.some(point => point.source === 'missing');
+  const estimatedMonthCount = assetTimeline.filter(point => point.source === 'estimate').length;
+  const missingMonthCount = assetTimeline.filter(point => point.source === 'missing').length;
+  const hasEstimatedMonth = estimatedMonthCount > 0;
+  const hasMissingMonth = missingMonthCount > 0;
+  const sourceLegend = useMemo(() => [
+    { key: 'close', color: colors.primary, label: '實際收盤' },
+    ...(hasEstimatedMonth
+      ? [{ key: 'estimate', color: colors.yellow, label: '以成交價估算' }]
+      : []),
+    ...(hasMissingMonth
+      ? [{ key: 'missing', color: colors.textMuted, label: '缺價未計入' }]
+      : []),
+  ], [colors.primary, colors.textMuted, colors.yellow, hasEstimatedMonth, hasMissingMonth]);
   const chartSpacing = useMemo(() => {
     if (plotWidth <= 0 || chartData.length <= 1) return CHART_SPACING;
     return Math.max(
@@ -81,11 +104,21 @@ export default function InvestmentTimelineSection({
           />
           <View style={styles.chartWrap} onLayout={handleChartWrapLayout}>
             {showChart ? (
-              <Text style={styles.chartCaption}>
-                每月月底持股市值
-                {hasEstimatedMonth ? ' · ＊以成交價估算' : ''}
-                {hasMissingMonth ? ' · ？缺價未計入' : ''}
-              </Text>
+              <>
+                <Text style={styles.chartCaption}>
+                  每月月底持股市值
+                  {hasEstimatedMonth ? ` · ${estimatedMonthCount} 個月以成交價估算` : ''}
+                  {hasMissingMonth ? ` · ${missingMonthCount} 個月缺價未計入` : ''}
+                </Text>
+                <View style={styles.legendRow}>
+                  {sourceLegend.map(item => (
+                    <View key={item.key} style={styles.legendItem}>
+                      <View style={[styles.legendDot, { backgroundColor: item.color }]} />
+                      <Text style={styles.legendText}>{item.label}</Text>
+                    </View>
+                  ))}
+                </View>
+              </>
             ) : null}
             {hasPeriodReturn && periodReturn?.returnPercent !== undefined ? (
               <Text
@@ -133,8 +166,8 @@ export default function InvestmentTimelineSection({
                 xAxisThickness={0}
                 yAxisLabelWidth={Y_AXIS_LABEL_WIDTH}
                 parentWidth={plotWidth + Y_AXIS_LABEL_WIDTH}
-                yAxisTextStyle={{ color: colors.textMuted, fontSize: 10 }}
-                xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 9 }}
+                yAxisTextStyle={{ color: colors.textMuted, fontSize: 11 }}
+                xAxisLabelTextStyle={{ color: colors.textMuted, fontSize: 10 }}
                 width={plotWidth}
                 height={148}
                 formatYLabel={value => formatCompactAmount(Number(value))}
@@ -168,8 +201,17 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: colors.onSurfaceVariant,
+    marginBottom: 6,
+  },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
     marginBottom: 10,
   },
+  legendItem: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
+  legendText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
   chartReturn: {
     marginTop: -4,
     marginBottom: 6,
