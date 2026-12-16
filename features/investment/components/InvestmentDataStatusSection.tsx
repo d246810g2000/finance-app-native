@@ -79,7 +79,7 @@ export default function InvestmentDataStatusSection({
     {
       key: 'quality',
       title: '配對異常',
-      subtitle: '超額賣出、成本或股息金額與備註不一致',
+      subtitle: '賣出股數超過持有，或金額與備註對不上',
       count: qualityIssueCount,
       color: colors.red,
       onPress: onOpenQualityIssues,
@@ -87,7 +87,7 @@ export default function InvestmentDataStatusSection({
     {
       key: 'notes',
       title: '待補備註',
-      subtitle: '備註無法解析或金額不符',
+      subtitle: '備註看不懂，或金額與備註不一致',
       count: noteIssueCount,
       color: colors.red,
       onPress: onOpenIssues,
@@ -96,8 +96,8 @@ export default function InvestmentDataStatusSection({
       key: 'fees',
       title: '未配對手續費',
       subtitle: unmatchedFeeTotal > 0
-        ? `${formatMoney(unmatchedFeeTotal)} 無同日同備註交易，未計入損益`
-        : '無同日同備註交易，未計入損益',
+        ? `${formatMoney(unmatchedFeeTotal)} 找不到同一天、同備註的交易，未計入損益`
+        : '找不到同一天、同備註的交易，未計入損益',
       count: unmatchedFeeCount,
       color: colors.yellow,
       onPress: onOpenUnmatchedFees,
@@ -105,7 +105,7 @@ export default function InvestmentDataStatusSection({
     {
       key: 'missing',
       title: '缺收盤價',
-      subtitle: '以成本計入市值，未計入損益',
+      subtitle: '沒有收盤價，暫以成本計入市值',
       count: missingPriceCount,
       color: colors.yellow,
       onPress: onOpenMissingPrices,

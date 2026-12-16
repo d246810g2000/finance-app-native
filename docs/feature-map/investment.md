@@ -31,7 +31,7 @@
 - [x] 賣出以 FIFO 實際消耗成本計算已實現損益；備註成本價僅作核對並列差異
 - [x] 超額賣出／缺買進批次產生資料品質問題，不靜默忽略
 - [x] 配對問題可在「資料狀態 → 配對異常」查看，賣出明細顯示未配對股數
-- [x] 資料完整性中心統整未配對交易／手續費／證交稅、資本損失、缺價／過期、未知幣別與不支援公司行動，每項可追溯原始帳務 record id
+- [x] 資料完整性中心統整未配對交易／手續費／證交稅、資本損失、缺價／過期、未知幣別與不支援公司行動；每項顯示白話標題、下一步與可展開的技術資訊（原始 record id），依錯誤／警告／提示分組，提示預設收合
 
 ## 模組契約
 - `buildPortfolio()` 回傳 `qualityIssues`：
@@ -79,7 +79,8 @@
   - `estimateReasons`：`missing_start_price`／`missing_end_price`／`quality_issues`；`estimated` = `estimateReasons.length > 0`，UI 以 `describePeriodReturnEstimate()` 顯示原因
   - 「未做除權息還原」的警示常駐於 `InvestmentTimelineSection`，不在資料狀態的備註段
 - `buildInvestmentIntegrity({ trades, fees, capitalLosses, issues, qualityIssues, positions, staleSymbols })`：
-  - 回傳 `items`（`kind`／`severity`／`title`／`detail`／`date`／`account`／`symbol`／`amount`／`note`／`sourceIds`）與錯誤／警告／提示計數
+  - 回傳 `items`（`kind`／`severity`／`title`／`detail`／`nextStep`／`date`／`account`／`symbol`／`amount`／`note`／`sourceIds`）與錯誤／警告／提示計數
+  - `groupIntegrityItemsBySeverity()`：依錯誤 → 警告 → 提示分組；sheet 預設只展開錯誤與警告，提示可切換顯示
   - 每項 `sourceIds` 指向原始帳務 record，完整性中心 sheet 可查看日期、帳戶、備註與來源
   - 資本損失為 `info`，缺價、過期、未配對費用為 `warning`，無法解析／未知幣別／不支援公司行動為 `error`
 - `buildInvestmentPerformanceViewModel({ trades })`：

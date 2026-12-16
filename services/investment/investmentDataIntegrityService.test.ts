@@ -1,4 +1,7 @@
-import { buildInvestmentIntegrity } from './investmentDataIntegrityService';
+import {
+  buildInvestmentIntegrity,
+  groupIntegrityItemsBySeverity,
+} from './investmentDataIntegrityService';
 import type { StockFee, StockNoteIssue, StockTrade } from './stockTradeService';
 import type { PortfolioQualityIssue, StockPosition } from './portfolioService';
 
@@ -217,5 +220,107 @@ describe('investmentDataIntegrityService', () => {
       note: '台積電 100->120 10股',
       title: '超額賣出／缺買進批次',
     });
+  });
+});
+
+describe('investment integrity presentation', () => {
+  const trade = makeTrade({
+    id: 'buy:1',
+    sourceId: 'buy',
+    date: '20260105',
+    side: 'buy',
+    name: '台積電',
+    symbol: '2330',
+    note: '台積電 100 10股',
+  });
+
+  it('gives plain-language titles and a next step for each item', () => {
+    const issues: StockNoteIssue[] = [
+      {
+        id: 'pair',
+        sourceId: 'pair',
+        date: '20260106',
+        side: 'sell',
+        amount: 1000,
+        account: '股票',
+        note: '台積電 100 80 10股',
+        reasons: ['missing_sell_prices'],
+        expectedFormat: '台積電 100->80 10股',
+      },
+    ];
+    const result = buildInvestmentIntegrity({
+      trades: [trade],
+      fees: [],
+      capitalLosses: [{
+        id: 'loss-1:loss',
+        sourceId: 'loss-1:loss',
+        date: '20260105',
+        amount: 200,
+        note: '台積電 100->80 10股',
+        account: '大戶 DAWHO',
+        ownership: 'personal',
+        matchedTradeIds: [],
+      }],
+      issues,
+      qualityIssues: [],
+    });
+
+    const noteItem = result.items.find(item => item.kind === 'missing_sell_prices');
+    expect(noteItem).toMatchObject({ title: '缺成本價／賣出價' });
+    expect(noteItem?.title).not.toContain('->');
+    expect(noteItem?.nextStep).toContain('AndroMoney');
+
+    const lossItem = result.items.find(item => item.kind === 'capital_loss');
+    expect(lossItem?.title).toBe('投資虧損（已計入損益）');
+    expect(lossItem?.detail).not.toContain('非費用');
+    expect(lossItem?.nextStep).toBeTruthy();
+  });
+
+  it('groups items by severity order with labels and counts', () => {
+    const result = buildInvestmentIntegrity({
+      trades: [trade],
+      fees: [],
+      capitalLosses: [{
+        id: 'loss-1:loss',
+        sourceId: 'loss-1:loss',
+        date: '20260105',
+        amount: 200,
+        note: '台積電 100->80 10股',
+        account: '大戶 DAWHO',
+        ownership: 'personal',
+        matchedTradeIds: [],
+      }],
+      issues: [{
+        id: 'fx',
+        sourceId: 'fx',
+        date: '20260105',
+        side: 'fee',
+        amount: 10,
+        account: '大戶 DAWHO',
+        note: 'AAPL 100 10股',
+        reasons: ['unknown_currency'],
+        expectedFormat: '—',
+      }],
+      positions: [
+        makePosition({ id: '股票¦2330', name: '台積電', symbol: '2330', account: '股票' }),
+      ],
+      qualityIssues: [{
+        id: 'unmatched',
+        kind: 'unmatched_sell',
+        tradeId: 'sell:1',
+        date: '20260110',
+        name: '台積電',
+        account: '股票',
+        ownership: 'personal',
+        shares: 10,
+        unmatchedShares: 10,
+        message: '賣出 10 股缺少買進批次',
+      }],
+    });
+
+    const groups = groupIntegrityItemsBySeverity(result.items);
+    expect(groups.map(group => group.severity)).toEqual(['error', 'warning', 'info']);
+    expect(groups.map(group => group.label)).toEqual(['錯誤', '警告', '提示']);
+    expect(groups.map(group => group.items.length)).toEqual([2, 1, 1]);
   });
 });
