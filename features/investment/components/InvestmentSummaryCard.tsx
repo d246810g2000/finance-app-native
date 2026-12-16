@@ -128,6 +128,7 @@ export default function InvestmentSummaryCard({
               </Text>
             </View>
           ))}
+          <Text style={styles.segLegendNote}>紅漲綠跌</Text>
         </View>
       </View>
 
@@ -194,7 +195,7 @@ export default function InvestmentSummaryCard({
               onPress={onOpenRealized}
               style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
               accessibilityRole="button"
-              accessibilityLabel={`區間已實現 ${formatMoney(periodRealizedPnl, true)}，報酬率 ${periodRealizedPercent === undefined ? '無法評價' : formatPercent(periodRealizedPercent, true)}，${rangeRealizedTradeCount} 筆`}
+              accessibilityLabel={`期間已實現 ${formatMoney(periodRealizedPnl, true)}，報酬率 ${periodRealizedPercent === undefined ? '無法評價' : formatPercent(periodRealizedPercent, true)}，${rangeRealizedTradeCount} 筆`}
               accessibilityHint="開啟已實現損益紀錄"
             >
               <View style={styles.metricLabelRow}>
@@ -228,7 +229,7 @@ export default function InvestmentSummaryCard({
               onPress={onOpenTrades}
               style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
               accessibilityRole="button"
-              accessibilityLabel={`區間交易 ${rangeTradeCount} 筆`}
+              accessibilityLabel={`期間交易 ${rangeTradeCount} 筆`}
               accessibilityHint="開啟交易紀錄"
             >
               <View style={styles.metricLabelRow}>
@@ -298,6 +299,7 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   segLegendItem: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   segLegendDot: { width: 8, height: 8, borderRadius: 4 },
   segLegendText: { fontSize: 11, fontWeight: '600', color: colors.textMuted },
+  segLegendNote: { fontSize: 10, fontWeight: '600', color: colors.textMuted },
   metricsGrid: {
     gap: 12,
     borderTopWidth: 1,

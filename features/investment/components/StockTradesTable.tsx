@@ -119,7 +119,7 @@ interface StockTradesTableProps {
 export default function StockTradesTable({
   trades,
   variant = 'portfolio',
-  emptyMessage = '此區間沒有有效交易紀錄。',
+  emptyMessage = '此期間沒有有效交易紀錄。',
 }: StockTradesTableProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createInvestmentTableStyles(colors), [colors]);

@@ -40,11 +40,9 @@ export default function AdvanceNetWorthRow({
                 : netWorth.end.netWorth,
         )
         : '';
-    const netWorthValueColor = netWorth
-        ? (netWorth.rate === null
-            ? colors.textPrimary
-            : netWorth.rate >= 0 ? colors.green : colors.red)
-        : colors.textPrimary;
+    // Net worth is a level, not a market move: keep it neutral so it never
+    // contradicts the investment page's red-up/green-down convention.
+    const netWorthValueColor = colors.textPrimary;
     const netWorthHint = netWorth
         ? [
             netWorth.rate === null

@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import {
@@ -98,20 +97,6 @@ export default function QualityIssueCard({ issue }: QualityIssueCardProps) {
   );
 }
 
-export function QualityIssuesAllClearCard() {
-  const { colors } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
-  return (
-    <View style={[styles.cleanCard, { backgroundColor: colors.greenLight }]}>
-      <Ionicons name="checkmark-circle" size={18} color={colors.green} />
-      <Text style={[styles.cleanText, { color: colors.green }]}>
-        目前 FIFO 配對、股息與入帳價金一致
-      </Text>
-    </View>
-  );
-}
-
 const createStyles = (colors: AppColors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surfaceContainer,
@@ -162,14 +147,4 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     fontVariant: ['tabular-nums'],
     marginRight: 6,
   },
-  cleanCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    padding: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.outlineVariant,
-    ...withContinuousRadius(RADIUS.sm),
-  },
-  cleanText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.onSurfaceVariant },
 });

@@ -16,11 +16,14 @@ const CHART_SPACING = 32;
 interface InvestmentTimelineSectionProps {
   assetTimeline: InvestmentAssetTimelinePoint[];
   periodReturn?: PortfolioPeriodReturn;
+  /** Selected date range shown next to the period return so it is not a memory bridge. */
+  rangeLabel?: string;
 }
 
 export default function InvestmentTimelineSection({
   assetTimeline,
   periodReturn,
+  rangeLabel,
 }: InvestmentTimelineSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
@@ -66,6 +69,7 @@ export default function InvestmentTimelineSection({
   const estimateDetail = periodReturn ? describePeriodReturnEstimate(periodReturn) : null;
   const hasPeriodReturn = periodReturn?.returnPercent !== undefined;
   const estimateLabel = periodReturn?.estimated ? '（估算）' : '';
+  const returnScope = rangeLabel ? ` ${rangeLabel}` : '';
 
   return (
     <View style={styles.section}>
@@ -86,9 +90,9 @@ export default function InvestmentTimelineSection({
             {hasPeriodReturn && periodReturn?.returnPercent !== undefined ? (
               <Text
                 style={[styles.chartReturn, { color: pnlColor(periodReturn.returnPercent, colors) }]}
-                accessibilityLabel={`期間報酬${estimateLabel} ${formatPercent(periodReturn.returnPercent, true)}，淨投入 ${formatMoney(periodReturn.netFlows, true)}`}
+                accessibilityLabel={`期間報酬${returnScope}${estimateLabel} ${formatPercent(periodReturn.returnPercent, true)}，淨投入 ${formatMoney(periodReturn.netFlows, true)}`}
               >
-                期間報酬{estimateLabel} {formatPercent(periodReturn.returnPercent, true)}
+                期間報酬{returnScope}{estimateLabel} {formatPercent(periodReturn.returnPercent, true)}
                 {' · '}淨投入 {formatMoney(periodReturn.netFlows, true)}
               </Text>
             ) : null}

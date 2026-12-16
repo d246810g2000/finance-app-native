@@ -1,6 +1,5 @@
 import React, { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
 import { useAppTheme } from '../../../context/ThemeContext';
 import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import {
@@ -13,7 +12,7 @@ const REASON_LABELS: Record<StockNoteIssueReason, string> = {
   missing_note: '缺整段備註',
   missing_name: '缺股票名稱',
   missing_buy_price: '缺買入價',
-  missing_sell_prices: '缺 成本->賣出價',
+  missing_sell_prices: '缺成本價／賣出價',
   missing_shares: '缺股數',
   missing_dividend_per_share: '缺每股股利',
   unparsed_line: '備註格式無法解析',
@@ -79,18 +78,6 @@ export default function IssueCard({ issue }: IssueCardProps) {
   );
 }
 
-export function IssuesAllClearCard() {
-  const { colors } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
-
-  return (
-    <View style={[styles.cleanCard, { backgroundColor: colors.greenLight }]}>
-      <Ionicons name="checkmark-circle" size={18} color={colors.green} />
-      <Text style={[styles.cleanText, { color: colors.green }]}>目前買賣備註都可解析</Text>
-    </View>
-  );
-}
-
 const createStyles = (colors: AppColors) => StyleSheet.create({
   issueCard: {
     backgroundColor: colors.surfaceContainer,
@@ -134,14 +121,4 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
   },
   exampleBox: { borderWidth: StyleSheet.hairlineWidth, padding: 8, ...withContinuousRadius(RADIUS.xs) },
   exampleText: { fontSize: 12, fontWeight: '600', color: colors.onSurfaceVariant },
-  cleanCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    padding: 12,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.outlineVariant,
-    ...withContinuousRadius(RADIUS.sm),
-  },
-  cleanText: { flex: 1, fontSize: 13, fontWeight: '600', color: colors.onSurfaceVariant },
 });

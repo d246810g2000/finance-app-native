@@ -141,7 +141,7 @@ interface RealizedTradesTableProps {
 export default function RealizedTradesTable({
   trades,
   variant = 'portfolio',
-  emptyMessage = '此區間沒有賣出了結紀錄。',
+  emptyMessage = '此期間沒有賣出了結紀錄。',
 }: RealizedTradesTableProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createInvestmentTableStyles(colors), [colors]);

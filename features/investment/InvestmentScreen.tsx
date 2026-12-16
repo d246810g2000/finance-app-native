@@ -29,9 +29,6 @@ import { type AccountScope } from '../../components/ui/AccountScopeSegmented';
 import InvestmentOwnershipFilter from './components/InvestmentOwnershipFilter';
 import InvestmentSummaryCard from './components/InvestmentSummaryCard';
 import InvestmentDataStatusSection from './components/InvestmentDataStatusSection';
-import InvestmentSyncErrorBanner from './components/InvestmentSyncErrorBanner';
-import IssueCard, { IssuesAllClearCard } from './components/IssueCard';
-import QualityIssueCard, { QualityIssuesAllClearCard } from './components/QualityIssueCard';
 import EmptyState from '../../components/ui/EmptyState';
 import CompactSummaryBar from '../../components/ui/CompactSummaryBar';
 import InvestmentDetailSheet, {
@@ -68,14 +65,12 @@ import {
   getEarliestInvestmentDate,
 } from './investmentViewModel';
 import type { InvestmentPnlRow } from './investmentPnlViewModel';
-type DetailPanel = 'holdings' | 'realized' | 'trades' | 'issues' | 'quality';
+type DetailPanel = 'holdings' | 'realized' | 'trades';
 
 const DETAIL_TITLES: Record<DetailPanel, string> = {
   holdings: '未實現持股',
   realized: '已實現損益',
   trades: '交易紀錄',
-  issues: '資料問題',
-  quality: '配對問題',
 };
 
 export default function InvestmentScreen() {
@@ -230,8 +225,12 @@ export default function InvestmentScreen() {
   const openHoldingsDetail = useCallback(() => openDetail('holdings'), [openDetail]);
   const openRealizedDetail = useCallback(() => openDetail('realized'), [openDetail]);
   const openTradesDetail = useCallback(() => openDetail('trades'), [openDetail]);
-  const openIssuesDetail = useCallback(() => openDetail('issues'), [openDetail]);
-  const openQualityIssuesDetail = useCallback(() => openDetail('quality'), [openDetail]);
+  const openIssuesDetail = useCallback(() => {
+    openSheet({ kind: 'noteIssues', title: '待補備註', items: filteredIssues });
+  }, [filteredIssues, openSheet]);
+  const openQualityIssuesDetail = useCallback(() => {
+    openSheet({ kind: 'qualityIssues', title: '配對異常', items: qualityIssues });
+  }, [openSheet, qualityIssues]);
   const clearAccountFilter = useCallback(() => setAccountFilter(null), []);
   const handleForcePriceSync = useCallback(() => {
     void loadPrices(true);
@@ -344,11 +343,7 @@ export default function InvestmentScreen() {
       ? `${rangeRealizedTrades.length} 筆`
       : detailPanel === 'trades'
         ? `${rangeFilteredTrades.length} 筆`
-        : detailPanel === 'issues'
-          ? `${filteredIssues.length} 筆`
-          : detailPanel === 'quality'
-            ? `${qualityIssues.length} 筆`
-            : undefined;
+        : undefined;
 
   return (
     <View style={styles.container}>
@@ -429,7 +424,7 @@ export default function InvestmentScreen() {
                   style={styles.inlineSummary}
                   items={[
                     {
-                      label: '區間合計',
+                      label: '期間合計',
                       value: formatMoney(periodRealizedPnl, true),
                       valueColor: pnlColor(periodRealizedPnl, colors),
                     },
@@ -466,29 +461,6 @@ export default function InvestmentScreen() {
               </View>
             ) : null}
 
-            {detailPanel === 'issues' ? (
-              <View style={styles.drillSection}>
-                {filteredIssues.length === 0 ? (
-                  <IssuesAllClearCard />
-                ) : (
-                  filteredIssues.map(issue => (
-                    <IssueCard key={issue.id} issue={issue} />
-                  ))
-                )}
-              </View>
-            ) : null}
-
-            {detailPanel === 'quality' ? (
-              <View style={styles.drillSection}>
-                {qualityIssues.length === 0 ? (
-                  <QualityIssuesAllClearCard />
-                ) : (
-                  qualityIssues.map(issue => (
-                    <QualityIssueCard key={issue.id} issue={issue} />
-                  ))
-                )}
-              </View>
-            ) : null}
           </ScrollView>
         </View>
       ) : (
@@ -517,6 +489,7 @@ export default function InvestmentScreen() {
                 <InvestmentTimelineSection
                   assetTimeline={assetTimeline}
                   periodReturn={periodReturn}
+                  rangeLabel={formatShortDateRange(startDate, endDate)}
                 />
 
                 <InvestmentPnlSection
@@ -538,8 +511,6 @@ export default function InvestmentScreen() {
               <HuiQianSection records={records} />
             </View>
           ) : null}
-
-          <InvestmentSyncErrorBanner errors={syncErrors} />
 
           {hasStockData ? (
             <InvestmentDataStatusSection

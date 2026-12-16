@@ -80,9 +80,7 @@ export default function InvestmentDataStatusSection({
     || (chip.key === 'sync' && syncFailureCount > 0)
   ));
 
-  const summaryText = integrityItemCount === 0
-    ? '沒有待處理項目'
-    : `${integrityErrorCount} 錯誤 · ${integrityWarningCount} 警告 · ${integrityInfoCount} 提示`;
+  const summaryText = `${integrityErrorCount} 錯誤 · ${integrityWarningCount} 警告 · ${integrityInfoCount} 提示`;
 
   const quoteNote = quoteDateLabel
     ? `今日損益以 ${quoteDateLabel} 收盤計算。`
@@ -106,19 +104,21 @@ export default function InvestmentDataStatusSection({
         </View>
       ) : (
         <View style={styles.statusStack}>
-          <Pressable
-            style={({ pressed }) => [styles.integrityCard, pressed && styles.pressed]}
-            onPress={onOpenIntegrity}
-            accessibilityRole="button"
-            accessibilityLabel={`資料完整性中心 ${summaryText}，查看每項原因與下一步`}
-          >
-            <View style={styles.integrityCardMain}>
-              <Text style={styles.integrityCardTitle}>資料完整性中心</Text>
-              <Text style={styles.integrityCardSub}>{summaryText}</Text>
-            </View>
-            <Text style={styles.integrityCardCount}>{integrityItemCount} 項</Text>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-          </Pressable>
+          {integrityItemCount > 0 ? (
+            <Pressable
+              style={({ pressed }) => [styles.integrityCard, pressed && styles.pressed]}
+              onPress={onOpenIntegrity}
+              accessibilityRole="button"
+              accessibilityLabel={`資料完整性中心 ${summaryText}，查看每項原因與下一步`}
+            >
+              <View style={styles.integrityCardMain}>
+                <Text style={styles.integrityCardTitle}>資料完整性中心</Text>
+                <Text style={styles.integrityCardSub}>{summaryText}</Text>
+              </View>
+              <Text style={styles.integrityCardCount}>{integrityItemCount} 項</Text>
+              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            </Pressable>
+          ) : null}
           {chips.length > 0 ? (
             <View style={styles.chipsRow}>
               {chips.map(chip => (

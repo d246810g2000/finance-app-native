@@ -21,6 +21,8 @@ import SheetHandle from '../../../components/ui/SheetHandle';
 import BottomSheetGestureWrapper from '../../../components/ui/BottomSheetGestureWrapper';
 import { useBottomSheetSwipe } from '../../../hooks/useBottomSheetSwipe';
 import PositionDetailPanel from './PositionDetailPanel';
+import IssueCard from './IssueCard';
+import QualityIssueCard from './QualityIssueCard';
 import { formatQuotePrice } from './investmentTablePrimitives';
 import {
   PositionMover,
@@ -28,6 +30,8 @@ import {
   StockRealizedTrade,
 } from '../../../services/investment/portfolioService';
 import { StockTrade } from '../../../services/investment/stockTradeService';
+import type { PortfolioQualityIssue } from '../../../services/investment/portfolioService';
+import type { StockNoteIssue } from '../../../services/investment/stockTradeService';
 import { InvestmentPnlRow } from '../investmentPnlViewModel';
 import {
   groupIntegrityItemsBySeverity,
@@ -43,6 +47,8 @@ type SheetRow =
   | PositionMover
   | StockPosition
   | StockTrade
+  | StockNoteIssue
+  | PortfolioQualityIssue
   | InvestmentIntegrityItem
   | IntegrityRow
   | string;
@@ -78,6 +84,8 @@ export type InvestmentSheetContent =
   | { kind: 'missingPrices'; title: string; items: StockPosition[]; statusLabel?: string }
   | { kind: 'syncErrors'; title: string; errors: string[] }
   | { kind: 'integrity'; title: string; items: InvestmentIntegrityItem[] }
+  | { kind: 'noteIssues'; title: string; items: StockNoteIssue[] }
+  | { kind: 'qualityIssues'; title: string; items: PortfolioQualityIssue[] }
   | { kind: 'monthTrades'; title: string; trades: StockTrade[] }
   | {
     kind: 'position';
@@ -365,6 +373,8 @@ export default function InvestmentDetailSheet({
     if (content.kind === 'syncErrors') return content.errors;
     if (content.kind === 'monthTrades') return content.trades;
     if (content.kind === 'integrity') return buildIntegrityRows(content.items, showInfo);
+    if (content.kind === 'noteIssues') return content.items;
+    if (content.kind === 'qualityIssues') return content.items;
     return [];
   }, [content, showInfo]);
 
@@ -393,6 +403,12 @@ export default function InvestmentDetailSheet({
         );
       }
       return <IntegrityListItem item={item.item} colors={colors} styles={styles} />;
+    }
+    if (content?.kind === 'noteIssues') {
+      return <IssueCard issue={item as StockNoteIssue} />;
+    }
+    if (content?.kind === 'qualityIssues') {
+      return <QualityIssueCard issue={item as PortfolioQualityIssue} />;
     }
     if (content?.kind === 'monthTrades') {
       return <TradeListItem item={item as StockTrade} colors={colors} styles={styles} />;

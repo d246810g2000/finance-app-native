@@ -25,8 +25,8 @@ const PeriodCard = memo(function PeriodCard({ data, showRate, styles }: PeriodCa
             <View style={styles.periodCardHeader}>
                 <Text style={{ ...typography.body, fontWeight: '700', color: colors.textPrimary }}>{data.monthLabel}</Text>
                 {showRate ? (
-                    <View style={[styles.rateBadge, { backgroundColor: data.rate >= 0 ? colors.greenLight : colors.redLight }]}>
-                        <Text style={[styles.rateText, { color: data.rate >= 0 ? colors.green : colors.red }]}>
+                    <View style={[styles.rateBadge, { backgroundColor: colors.surfaceContainerHigh }]}>
+                        <Text style={[styles.rateText, { color: colors.textPrimary }]}>
                             {data.rate.toFixed(1)}%
                         </Text>
                     </View>
