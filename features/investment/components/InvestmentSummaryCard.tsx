@@ -23,6 +23,9 @@ interface InvestmentSummaryCardProps {
   periodRealizedPercent: number | undefined;
   rangeRealizedTradeCount: number;
   rangeTradeCount: number;
+  integrityErrorCount: number;
+  integrityWarningCount: number;
+  onOpenIntegrity: () => void;
   onOpenHoldings: () => void;
   onOpenRealized: () => void;
   onOpenTrades: () => void;
@@ -36,6 +39,9 @@ export default function InvestmentSummaryCard({
   periodRealizedPercent,
   rangeRealizedTradeCount,
   rangeTradeCount,
+  integrityErrorCount,
+  integrityWarningCount,
+  onOpenIntegrity,
   onOpenHoldings,
   onOpenRealized,
   onOpenTrades,
@@ -61,10 +67,33 @@ export default function InvestmentSummaryCard({
       >
         {formatMoney(pnlSummary.totalValuation)}
       </Text>
-      {pnlSummary.missingPriceCount > 0 ? (
-        <Text style={styles.summaryHeadlineHint}>
-          含 {pnlSummary.missingPriceCount} 檔缺收盤價，以成本計
-        </Text>
+      {integrityErrorCount > 0 || integrityWarningCount > 0 ? (
+        <Pressable
+          onPress={onOpenIntegrity}
+          style={({ pressed }) => [styles.statusCapsuleRow, pressed && styles.metricItemPressed]}
+          accessibilityRole="button"
+          accessibilityLabel={`資料狀態：${integrityErrorCount} 錯誤，${integrityWarningCount} 警告，查看完整性中心`}
+          accessibilityHint="開啟資料完整性中心"
+        >
+          {integrityErrorCount > 0 ? (
+            <View style={[styles.statusCapsule, { backgroundColor: colors.redLight }]}>
+              <Ionicons name="alert-circle-outline" size={12} color={colors.red} />
+              <Text style={[styles.statusCapsuleText, { color: colors.red }]}>
+                {integrityErrorCount} 錯誤
+              </Text>
+            </View>
+          ) : null}
+          {integrityWarningCount > 0 ? (
+            <View style={[styles.statusCapsule, { backgroundColor: colors.yellowLight }]}>
+              <Ionicons name="warning-outline" size={12} color={colors.yellow} />
+              <Text style={[styles.statusCapsuleText, { color: colors.yellow }]}>
+                {integrityWarningCount} 警告
+              </Text>
+            </View>
+          ) : null}
+          <Text style={styles.statusCapsuleLink}>查看</Text>
+          <Ionicons name="chevron-forward" size={12} color={colors.primary} />
+        </Pressable>
       ) : null}
       <View style={styles.segBarContainer}>
         <View style={styles.segBarTrack}>
@@ -136,10 +165,12 @@ export default function InvestmentSummaryCard({
               style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
               accessibilityRole="button"
               accessibilityLabel={`未實現損益 ${formatMoney(pnlSummary.unrealizedPnl, true)}，報酬率 ${formatPercent(pnlSummary.unrealizedPnlPercent, true)}，${pnlSummary.profitCount} 獲利 ${pnlSummary.lossCount} 虧損，查看持股`}
+              accessibilityHint="開啟未實現持股"
             >
               <View style={styles.metricLabelRow}>
                 <Ionicons name="trending-up-outline" size={12} color={colors.primary} />
                 <Text style={styles.metricLabel}>未實現</Text>
+                <Ionicons name="chevron-forward" size={11} color={colors.textMuted} />
               </View>
               <Text
                 style={[styles.metricValue, { color: pnlColor(pnlSummary.unrealizedPnl, colors) }]}
@@ -164,10 +195,12 @@ export default function InvestmentSummaryCard({
               style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
               accessibilityRole="button"
               accessibilityLabel={`區間已實現 ${formatMoney(periodRealizedPnl, true)}，報酬率 ${periodRealizedPercent === undefined ? '無法評價' : formatPercent(periodRealizedPercent, true)}，${rangeRealizedTradeCount} 筆`}
+              accessibilityHint="開啟已實現損益紀錄"
             >
               <View style={styles.metricLabelRow}>
                 <Ionicons name="checkmark-done-outline" size={12} color={colors.primary} />
                 <Text style={styles.metricLabel}>已實現</Text>
+                <Ionicons name="chevron-forward" size={11} color={colors.textMuted} />
               </View>
               <Text
                 style={[styles.metricValue, { color: pnlColor(periodRealizedPnl, colors) }]}
@@ -196,10 +229,12 @@ export default function InvestmentSummaryCard({
               style={({ pressed }) => [styles.metricHit, pressed && styles.metricItemPressed]}
               accessibilityRole="button"
               accessibilityLabel={`區間交易 ${rangeTradeCount} 筆`}
+              accessibilityHint="開啟交易紀錄"
             >
               <View style={styles.metricLabelRow}>
                 <Ionicons name="swap-horizontal-outline" size={12} color={colors.textSecondary} />
                 <Text style={styles.metricLabel}>交易</Text>
+                <Ionicons name="chevron-forward" size={11} color={colors.textMuted} />
               </View>
               <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.72}>
                 {rangeTradeCount}
@@ -232,12 +267,24 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     color: colors.onSurface,
     fontVariant: ['tabular-nums'],
   },
-  summaryHeadlineHint: {
-    marginTop: 2,
-    fontSize: 10,
-    fontWeight: '600',
-    color: colors.textMuted,
+  statusCapsuleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 6,
+    minHeight: 32,
+    alignSelf: 'flex-start',
   },
+  statusCapsule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: RADIUS.sm,
+  },
+  statusCapsuleText: { fontSize: 11, fontWeight: '800' },
+  statusCapsuleLink: { fontSize: 11, fontWeight: '700', color: colors.primary },
   segBarContainer: { marginTop: 14, marginBottom: 14 },
   segBarTrack: {
     flexDirection: 'row',

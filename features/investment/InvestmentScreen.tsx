@@ -125,9 +125,7 @@ export default function InvestmentScreen() {
     portfolio,
     qualityIssues,
     quoteFreshness,
-    stalePositions,
     periodReturn,
-    unmatchedFees,
     rangeFilteredTrades,
     rangeRealizedTrades,
     periodRealizedPnl,
@@ -245,14 +243,6 @@ export default function InvestmentScreen() {
       items: insights.missingPrices,
     });
   }, [insights.missingPrices, openSheet]);
-  const openStalePricesSheet = useCallback(() => {
-    openSheet({
-      kind: 'missingPrices',
-      title: '報價過期持股',
-      items: stalePositions,
-      statusLabel: '報價過期',
-    });
-  }, [openSheet, stalePositions]);
   const openSyncErrorsSheet = useCallback(() => {
     const messages = syncErrors.length > 0
       ? syncErrors
@@ -263,13 +253,6 @@ export default function InvestmentScreen() {
       errors: messages,
     });
   }, [openSheet, quoteFreshness.failures, syncErrors]);
-  const openUnmatchedFeesSheet = useCallback(() => {
-    openSheet({
-      kind: 'unmatchedFees',
-      title: '未配對手續費',
-      fees: unmatchedFees,
-    });
-  }, [openSheet, unmatchedFees]);
   const openIntegritySheet = useCallback(() => {
     openSheet({
       kind: 'integrity',
@@ -519,6 +502,9 @@ export default function InvestmentScreen() {
               periodRealizedPercent={periodRealizedPercent}
               rangeRealizedTradeCount={rangeRealizedTrades.length}
               rangeTradeCount={rangeFilteredTrades.length}
+              integrityErrorCount={integrity.errorCount}
+              integrityWarningCount={integrity.warningCount}
+              onOpenIntegrity={openIntegritySheet}
               onOpenHoldings={openHoldingsDetail}
               onOpenRealized={openRealizedDetail}
               onOpenTrades={openTradesDetail}
@@ -564,21 +550,14 @@ export default function InvestmentScreen() {
               onOpenIntegrity={openIntegritySheet}
               noteIssueCount={filteredIssues.length}
               qualityIssueCount={qualityIssues.length}
-              missingPriceCount={pnl.summary.missingPriceCount}
-              stalePriceCount={quoteFreshness.stale}
               syncFailureCount={syncFailureCount}
               feeTotal={portfolio.totalFees}
               corporateActionCount={portfolio.corporateActions.length}
-              unmatchedFeeCount={unmatchedFees.length}
-              unmatchedFeeTotal={unmatchedFees.reduce((sum, fee) => sum + fee.amount, 0)}
               lastSyncLabel={lastSyncLabel}
               quoteDateLabel={quoteDateLabel}
               onOpenIssues={openIssuesDetail}
               onOpenQualityIssues={openQualityIssuesDetail}
-              onOpenMissingPrices={openMissingPricesSheet}
-              onOpenStalePrices={openStalePricesSheet}
               onOpenSyncErrors={openSyncErrorsSheet}
-              onOpenUnmatchedFees={openUnmatchedFeesSheet}
             />
           ) : null}
 

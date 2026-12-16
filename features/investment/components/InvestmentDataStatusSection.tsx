@@ -7,126 +7,82 @@ import { AppColors, RADIUS, withContinuousRadius } from '../../../theme';
 import { formatMoney } from '../investmentFormat';
 
 interface InvestmentDataStatusSectionProps {
-  integrityItemCount?: number;
-  integrityErrorCount?: number;
-  integrityWarningCount?: number;
-  integrityInfoCount?: number;
-  onOpenIntegrity?: () => void;
+  integrityItemCount: number;
+  integrityErrorCount: number;
+  integrityWarningCount: number;
+  integrityInfoCount: number;
+  onOpenIntegrity: () => void;
   noteIssueCount: number;
   qualityIssueCount: number;
-  missingPriceCount: number;
-  stalePriceCount: number;
   syncFailureCount: number;
-  feeTotal?: number;
-  corporateActionCount?: number;
-  unmatchedFeeCount?: number;
-  unmatchedFeeTotal?: number;
+  feeTotal: number;
+  corporateActionCount: number;
   lastSyncLabel: string;
   quoteDateLabel?: string;
   onOpenIssues: () => void;
   onOpenQualityIssues: () => void;
-  onOpenMissingPrices: () => void;
-  onOpenStalePrices: () => void;
   onOpenSyncErrors: () => void;
-  onOpenUnmatchedFees: () => void;
 }
 
-interface StatusRow {
+interface StatusChip {
   key: string;
-  title: string;
-  subtitle: string;
-  count: number;
+  label: string;
   color: string;
+  background: string;
   onPress: () => void;
 }
 
 export default function InvestmentDataStatusSection({
-  integrityItemCount = 0,
-  integrityErrorCount = 0,
-  integrityWarningCount = 0,
-  integrityInfoCount = 0,
+  integrityItemCount,
+  integrityErrorCount,
+  integrityWarningCount,
+  integrityInfoCount,
   onOpenIntegrity,
   noteIssueCount,
   qualityIssueCount,
-  missingPriceCount,
-  stalePriceCount,
   syncFailureCount,
-  feeTotal = 0,
-  corporateActionCount = 0,
-  unmatchedFeeCount = 0,
-  unmatchedFeeTotal = 0,
+  feeTotal,
+  corporateActionCount,
   lastSyncLabel,
   quoteDateLabel,
   onOpenIssues,
   onOpenQualityIssues,
-  onOpenMissingPrices,
-  onOpenStalePrices,
   onOpenSyncErrors,
-  onOpenUnmatchedFees,
 }: InvestmentDataStatusSectionProps) {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
 
-  const rows: StatusRow[] = [
-    {
-      key: 'integrity',
-      title: '完整性中心',
-      subtitle: `${integrityErrorCount} 錯誤 · ${integrityWarningCount} 警告 · ${integrityInfoCount} 提示，可追溯原始帳務紀錄`,
-      count: integrityItemCount,
-      color: integrityErrorCount > 0 ? colors.red : colors.yellow,
-      onPress: onOpenIntegrity || (() => {}),
-    },
+  const chips: StatusChip[] = [
     {
       key: 'quality',
-      title: '配對異常',
-      subtitle: '賣出股數超過持有，或金額與備註對不上',
-      count: qualityIssueCount,
+      label: `配對異常 ${qualityIssueCount}`,
       color: colors.red,
+      background: colors.redLight,
       onPress: onOpenQualityIssues,
     },
     {
       key: 'notes',
-      title: '待補備註',
-      subtitle: '備註看不懂，或金額與備註不一致',
-      count: noteIssueCount,
+      label: `待補備註 ${noteIssueCount}`,
       color: colors.red,
+      background: colors.redLight,
       onPress: onOpenIssues,
     },
     {
-      key: 'fees',
-      title: '未配對手續費',
-      subtitle: unmatchedFeeTotal > 0
-        ? `${formatMoney(unmatchedFeeTotal)} 找不到同一天、同備註的交易，未計入損益`
-        : '找不到同一天、同備註的交易，未計入損益',
-      count: unmatchedFeeCount,
-      color: colors.yellow,
-      onPress: onOpenUnmatchedFees,
-    },
-    {
-      key: 'missing',
-      title: '缺收盤價',
-      subtitle: '沒有收盤價，暫以成本計入市值',
-      count: missingPriceCount,
-      color: colors.yellow,
-      onPress: onOpenMissingPrices,
-    },
-    {
-      key: 'stale',
-      title: '報價過期',
-      subtitle: '仍以最近收盤估算市值與損益',
-      count: stalePriceCount,
-      color: colors.yellow,
-      onPress: onOpenStalePrices,
-    },
-    {
       key: 'sync',
-      title: '同步失敗',
-      subtitle: '最近同步未取得報價，返回頁面或下拉可重試',
-      count: syncFailureCount,
+      label: `同步失敗 ${syncFailureCount}`,
       color: colors.yellow,
+      background: colors.yellowLight,
       onPress: onOpenSyncErrors,
     },
-  ].filter(row => row.count > 0);
+  ].filter(chip => (
+    (chip.key === 'quality' && qualityIssueCount > 0)
+    || (chip.key === 'notes' && noteIssueCount > 0)
+    || (chip.key === 'sync' && syncFailureCount > 0)
+  ));
+
+  const summaryText = integrityItemCount === 0
+    ? '沒有待處理項目'
+    : `${integrityErrorCount} 錯誤 · ${integrityWarningCount} 警告 · ${integrityInfoCount} 提示`;
 
   const quoteNote = quoteDateLabel
     ? `今日損益以 ${quoteDateLabel} 收盤計算。`
@@ -140,7 +96,7 @@ export default function InvestmentDataStatusSection({
   return (
     <View style={styles.section}>
       <SectionHeader title="資料狀態" accent={colors.yellow} />
-      {rows.length === 0 ? (
+      {integrityItemCount === 0 && syncFailureCount === 0 ? (
         <View style={[styles.statusOk, { backgroundColor: colors.greenLight }]}>
           <Ionicons name="checkmark-circle" size={16} color={colors.green} />
           <Text style={[styles.statusOkText, { color: colors.green }]}>
@@ -149,25 +105,40 @@ export default function InvestmentDataStatusSection({
           </Text>
         </View>
       ) : (
-        <View style={styles.statusRows}>
-          {rows.map(row => (
-            <Pressable
-              key={row.key}
-              style={({ pressed }) => [styles.statusRow, pressed && styles.summaryTilePressed]}
-              onPress={row.onPress}
-              accessibilityRole="button"
-              accessibilityLabel={`${row.title} ${row.count}，${row.subtitle}`}
-            >
-              <View style={styles.statusRowMain}>
-                <Text style={styles.statusRowTitle}>{row.title}</Text>
-                <Text style={styles.statusRowSub}>{row.subtitle}</Text>
-              </View>
-              <Text style={[styles.statusRowValue, { color: row.color }]}>
-                {row.count}
-              </Text>
-              <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
-            </Pressable>
-          ))}
+        <View style={styles.statusStack}>
+          <Pressable
+            style={({ pressed }) => [styles.integrityCard, pressed && styles.pressed]}
+            onPress={onOpenIntegrity}
+            accessibilityRole="button"
+            accessibilityLabel={`資料完整性中心 ${summaryText}，查看每項原因與下一步`}
+          >
+            <View style={styles.integrityCardMain}>
+              <Text style={styles.integrityCardTitle}>資料完整性中心</Text>
+              <Text style={styles.integrityCardSub}>{summaryText}</Text>
+            </View>
+            <Text style={styles.integrityCardCount}>{integrityItemCount} 項</Text>
+            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+          </Pressable>
+          {chips.length > 0 ? (
+            <View style={styles.chipsRow}>
+              {chips.map(chip => (
+                <Pressable
+                  key={chip.key}
+                  onPress={chip.onPress}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    { backgroundColor: chip.background },
+                    pressed && styles.pressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${chip.label}，查看明細`}
+                >
+                  <Text style={[styles.chipText, { color: chip.color }]}>{chip.label}</Text>
+                  <Ionicons name="chevron-forward" size={12} color={chip.color} />
+                </Pressable>
+              ))}
+            </View>
+          ) : null}
         </View>
       )}
       <Text style={styles.dataNote}>
@@ -189,8 +160,8 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     ...withContinuousRadius(RADIUS.sm),
   },
   statusOkText: { flex: 1, fontSize: 13, fontWeight: '700' },
-  statusRows: { gap: 8 },
-  statusRow: {
+  statusStack: { gap: 8 },
+  integrityCard: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -199,17 +170,42 @@ const createStyles = (colors: AppColors) => StyleSheet.create({
     borderColor: colors.outlineVariant,
     paddingHorizontal: 12,
     paddingVertical: 12,
+    minHeight: 52,
     ...withContinuousRadius(RADIUS.sm),
   },
-  statusRowMain: { flex: 1, minWidth: 0 },
-  statusRowTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
-  statusRowSub: { marginTop: 2, fontSize: 11, color: colors.textMuted },
-  statusRowValue: { fontSize: 20, fontWeight: '800', fontVariant: ['tabular-nums'] },
-  summaryTilePressed: { opacity: 0.88 },
+  integrityCardMain: { flex: 1, minWidth: 0 },
+  integrityCardTitle: { fontSize: 14, fontWeight: '700', color: colors.onSurface },
+  integrityCardSub: {
+    marginTop: 2,
+    fontSize: 12,
+    fontWeight: '600',
+    color: colors.onSurfaceVariant,
+  },
+  integrityCardCount: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: colors.onSurfaceVariant,
+    fontVariant: ['tabular-nums'],
+  },
+  chipsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: RADIUS.sm,
+  },
+  chipText: { fontSize: 12, fontWeight: '700' },
+  pressed: { opacity: 0.85 },
   dataNote: {
     marginTop: 8,
-    fontSize: 11,
-    lineHeight: 16,
+    fontSize: 12,
+    lineHeight: 17,
     color: colors.textMuted,
   },
 });
