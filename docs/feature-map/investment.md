@@ -10,15 +10,15 @@
 - [x] 股價回補依最早投資交易日期分批抓取歷史，不再只抓最近 400 天；已回補過的區間以 `backfillFrom` 跳過
 - [x] 回到投資頁或帳本變更時自動重試缺價／失敗股票，當日已成功者不重打 API
 - [x] 總市值統一為「有報價市值 + 缺價成本」，首頁卡、庫存表、持股明細與健檢淨資產同口徑
-- [x] 資產累積曲線以「當時持股 × 當月底前最後收盤」計算，不把最新價套用到歷史月份；時間軸以資料點顏色／半徑區分實際收盤／成交價估算／缺價，並附固定圖例與說明（不再於軸標加 `＊`／`？`）；資料點標籤過密時只標部分月份
+- [x] 資產累積曲線以「當時持股 × 當月底前最後收盤」計算，不把最新價套用到歷史月份；現金股利以 FinMind 除息日與前收盤計算還原因子，讓歷史月底市值反映除息前後的總報酬而不出現假跌幅；圖說標示「現金股利還原」；時間軸以資料點顏色／半徑區分實際收盤／成交價估算／缺價，並附固定圖例與說明（不再於軸標加 `＊`／`？`）；資料點標籤過密時只標部分月份
 - [x] 資產曲線只補到今天；所選區間終點在未來時不產生沒有資料的月份
 - [x] 健檢淨資產用「帳面 + 未實現 + 有報價持股的買進手續費」計算；缺價持倉已以成本計入市值，不再加回其費用
 - [x] 健檢淨資產提示分兩行顯示（成長率／未實現；買進費加回／缺價／過期／本月至今），字級不低於 11pt
-- [x] 5 日／20 日／今年報酬以「基準日持股」計算，期間內加買的股數不套用整段漲幅
+- [x] 5 日／20 日／今年報酬以「基準日持股」計算，期間內加買的股數不套用整段漲幅；基準日收盤以期間內除息事件還原為總報酬基準
 - [x] 今年報酬以上一年最後收盤為基準；沒有上一年報價時才退回今年首個交易日
 - [x] 今日損益排除當天新買進的股數，不把昨收→今收套在今天的加碼上；報酬率分母只用有昨收的持股，不被缺價股稀釋
 - [x] 區間報酬以 Modified Dietz 計算，買入／賣出／股息按時間加權，與已實現／未實現分開；資料只夠畫一個月底點時仍顯示報酬
-- [x] 區間報酬期初用起始日前最後收盤、期末用結束日收盤；已對帳賣出採實際淨入帳，僅在期間內 FIFO 問題或邊界缺價時標示「估算」與原因（期間前的舊問題不影響本期）；「未做除權息還原」警語直接標在資產累積與期間報酬旁
+- [x] 區間報酬期初用起始日前最後收盤、期末用結束日收盤；有除權息資料的標的以現金股利還原期初與期間現金流（期內買進亦同），股息已含在還原價中不重複計入，無資料則退回原始收盤＋股息提領；已對帳賣出採實際淨入帳，僅在期間內 FIFO 問題或邊界缺價時標示「估算」與原因（期間前的舊問題不影響本期）
 - [x] 股息以實際入帳計損益；`expectedAmount` 保留備註預期，差額過大列為資料品質問題
 - [x] 公司配股解析成零成本批次並調整持股；無法解析或屬分割／減資／增資時留在待複核，不臆造股數
 - [x] 獨立的手續費／證交稅紀錄依同日同備註配對到交易，多標的備註按各行名稱＋股數指紋配對，買進計入成本、賣出自價金扣除
@@ -67,23 +67,28 @@
   - `pricedMarketValue` + `unpricedCost` = `valuation`（UI 總市值）
   - `pricedCost` 是未實現報酬率分母；`fullyPriced` 標示是否所有股數都有報價
 - `stockPriceService`：
-  - `StockPriceMeta`：`lastAttemptAt`／`lastSuccessAt`／`lastQuoteDate`／`lastError`／`failureCount`
-  - `getSymbolsNeedingSync()` 只重試缺價、失敗或今天尚未嘗試的股票；投資頁每次取得焦點會自動再檢查一次
+  - `StockPriceMeta`：`lastAttemptAt`／`lastSuccessAt`／`lastQuoteDate`／`lastError`／`failureCount`，以及除權息覆蓋 `adjustmentFrom`／`adjustmentLastAttemptAt`／`adjustmentLastSuccessAt`／`adjustmentError`
+  - `StockDividendAdjustment`：`date`（除息日）、`cashPerShare`、`factor =（前收盤 − 現金股利）÷ 前收盤`；配股不調整股價（已由零成本批次增加股數）
+  - `prices` 永遠保存原始收盤；`adjustments` 每個 symbol 的陣列（可為空）代表已取得除權息資料，缺 key 或 `adjustmentError` 時全部退回原始收盤
+  - `syncStockPrices()` 除 `TaiwanStockPrice` 外同步抓 `TaiwanStockDividend`（免費資料集，取現金除息日與現金股利）；`TaiwanStockPriceAdj` 需付費等級故不以它為必要來源；除權息失敗不丟棄股價，列入同步錯誤並於同日重試
+  - `getSymbolsNeedingSync()` 只重試缺價、失敗、除權息失敗、歷史或除權息未覆蓋到最早交易、或今天尚未嘗試的股票；投資頁每次取得焦點會自動再檢查一次
   - `summarizeQuoteFreshness()` 回傳缺價、過期、失敗與失敗訊息
-  - `getQuoteOnOrBefore()` 取指定日期前最後收盤，供歷史月底估值使用
+  - `getQuoteOnOrBefore()` 取指定日期前最後原始收盤；`getAdjustedQuoteOnOrBefore(cache, symbol, ymd, throughYmd)` 依除息事件還原到 `throughYmd` 基準；`adjustQuoteForReturn()` 供績效基準價使用
+  - `getDividendAdjustmentFactor()`／`isDividendEmbeddedInAdjustedPrices()` 供區間報酬換算現金流與排除重複股息
   - `syncStockPrices(..., { earliestDate })` 從最早交易日起以 `chunkDays` 分批回補；`StockPriceMeta.backfillFrom` 記錄已請求的最早日期
 - `computeInvestmentAssetTimeline(trades, latestQuotes, throughDate, priceCache)`：
   - 先排除 `throughDate` 之後的交易，再逐月累積持股
-  - 每月以月底前最後收盤估值；最後一個月以 `throughDate` 為上限
+  - 每月以月底前最後收盤估值；最後一個月以 `throughDate` 為上限；有除權息覆蓋的標的還原到期末基準
   - 無歷史報價的舊月份退回該月最後成交價，不用最新價回推
   - `source`：`close`（實際收盤）／`estimate`（成交價估算）／`missing`（缺價未計入）
 - `computePortfolioPeriodReturn()`：
   - Modified Dietz：`(期末 − 期初 − 淨現金流) ÷ (期初 + 時間加權現金流)`
   - 買入為投入（含手續費）、賣出為提領（已對帳時用 `cashProceeds`，否則備註價金扣手續費）、股息為提領；期末日超過今天以今天計
   - 期初為 `startDate` 前持股，以起始日前最後收盤估值；期末為 `endDate` 當日（含）持股；缺價以成本計
+  - 有除權息覆蓋且期末有報價的標的：期初收盤與期間買賣現金流以除息因子還原至期末基準，已內含於還原價的股息不再計入提領；無覆蓋、除權息失敗或期末缺價則維持原始收盤與股息提領
   - `qualityIssueCount` 只計 `date` 在期間內的 FIFO 問題；`unpricedStartCount`／`unpricedEndCount` 為邊界缺價檔數
   - `estimateReasons`：`missing_start_price`／`missing_end_price`／`quality_issues`；`estimated` = `estimateReasons.length > 0`，UI 以 `describePeriodReturnEstimate()` 顯示原因
-  - 「未做除權息還原」的警示常駐於 `InvestmentTimelineSection`，不在資料狀態的備註段
+  - `InvestmentTimelineSection` 圖說註明「現金股利還原」，不再顯示未還原警語
 - `buildInvestmentIntegrity({ trades, fees, capitalLosses, issues, qualityIssues, positions, staleSymbols })`：
   - 回傳 `items`（`kind`／`severity`／`title`／`detail`／`nextStep`／`date`／`account`／`symbol`／`amount`／`note`／`sourceIds`）與錯誤／警告／提示計數
   - `groupIntegrityItemsBySeverity()`：依錯誤 → 警告 → 提示分組；sheet 預設只展開錯誤與警告，提示可切換顯示
@@ -91,6 +96,7 @@
   - 資本損失為 `info`，缺價、過期、未配對費用為 `warning`，無法解析／未知幣別／不支援公司行動為 `error`
 - `buildInvestmentPerformanceViewModel({ trades })`：
   - 以基準日收盤回推當時持股；期間內新買的股數只計入現值，不計入漲跌
+  - 基準日收盤以基準日之後至現價日的除息事件還原，讓 5 日／20 日／今年報酬不因除息出現假跌幅
   - YTD 用上一年最後收盤，缺資料才退回今年首個交易日
 - `buildPortfolioInsights(..., previousSharesById)`：今日損益用昨收時持股，排除當天新買股數
 

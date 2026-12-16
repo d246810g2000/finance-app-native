@@ -140,6 +140,39 @@ describe('investment performance view model', () => {
     });
   });
 
+  it('uses dividend-restored baseline prices for year-to-date performance', () => {
+    const priceCache: StockPriceCache = {
+      version: 4,
+      syncedAt: null,
+      prices: {
+        '2330': {
+          '20251231': 100,
+          '20260115': 95,
+          '20260824': 95,
+        },
+      },
+      adjustments: {
+        '2330': [{ date: '20260115', cashPerShare: 5, factor: 0.95 }],
+      },
+      meta: {},
+    };
+
+    const result = buildInvestmentPerformanceViewModel({
+      holdings: [makeHolding({ id: '2330', name: '台積電', symbol: '2330' })],
+      priceCache,
+      period: 'ytd',
+      today: new Date(2026, 7, 25),
+    });
+
+    expect(result.rows[0]).toMatchObject({
+      baselinePrice: 95,
+      baselineDate: '20251231',
+      currentPrice: 95,
+      changePercent: 0,
+      marketValueChange: 0,
+    });
+  });
+
   it('falls back to the first trading close of the year when the prior year has no quote', () => {
     const priceCache = mergeStockPriceCache(createEmptyStockPriceCache(), [
       { symbol: '2330', date: '20260104', close: 95 },

@@ -106,7 +106,7 @@ export default function InvestmentTimelineSection({
             {showChart ? (
               <>
                 <Text style={styles.chartCaption}>
-                  每月月底持股市值
+                  每月月底持股市值（現金股利還原）
                   {hasEstimatedMonth ? ` · ${estimatedMonthCount} 個月以成交價估算` : ''}
                   {hasMissingMonth ? ` · ${missingMonthCount} 個月缺價未計入` : ''}
                 </Text>
@@ -173,12 +173,6 @@ export default function InvestmentTimelineSection({
                 formatYLabel={value => formatCompactAmount(Number(value))}
               />
             ) : null}
-            <View style={styles.caveatRow}>
-              <Ionicons name="warning-outline" size={13} color={colors.textMuted} />
-              <Text style={styles.chartNote}>
-                價格未做除權息還原，長期報酬可能偏低
-              </Text>
-            </View>
           </View>
         </>
       ) : null}

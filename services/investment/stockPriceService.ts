@@ -6,6 +6,16 @@ export interface StockPriceQuote {
   close: number;
 }
 
+/** A cash dividend event used to put historical closes on a total-return basis. */
+export interface StockDividendAdjustment {
+  /** Ex-dividend date (YYYYMMDD); closes strictly before it are adjusted. */
+  date: string;
+  /** Cash dividend per share in TWD. */
+  cashPerShare: number;
+  /** `(previous close − cash dividend) / previous close`, between 0 and 1. */
+  factor: number;
+}
+
 /** Per-symbol sync bookkeeping: lets the app retry only what actually failed. */
 export interface StockPriceMeta {
   /** Last network attempt (success or failure). */
@@ -20,12 +30,24 @@ export interface StockPriceMeta {
   failureCount: number;
   /** Earliest trade date this symbol's history has been requested for. */
   backfillFrom?: string;
+  /** Earliest date covered by stored dividend adjustments. */
+  adjustmentFrom?: string;
+  adjustmentLastAttemptAt?: string;
+  adjustmentLastSuccessAt?: string;
+  /** Set when dividend history failed; the stock falls back to raw closes until retried. */
+  adjustmentError?: string;
 }
 
 export interface StockPriceCache {
-  version: 1 | 2 | 3;
+  version: 1 | 2 | 3 | 4;
   syncedAt: string | null;
+  /** Raw closes; FIFO costs, realized P&L and current valuation always use these. */
   prices: Record<string, Record<string, number>>;
+  /**
+   * Cash dividend adjustment events per symbol. A present array (even empty)
+   * means dividend history is covered for that symbol; absent keys stay raw.
+   */
+  adjustments?: Record<string, StockDividendAdjustment[]>;
   /** Absent on legacy caches until the next sync upgrades the file. */
   meta?: Record<string, StockPriceMeta>;
 }
@@ -70,7 +92,7 @@ const API_BASE = 'https://api.finmindtrade.com/api/v4/data';
 const dateIndexCache = new WeakMap<StockPriceCache, Map<string, string[]>>();
 
 export function createEmptyStockPriceCache(): StockPriceCache {
-  return { version: 3, syncedAt: null, prices: {}, meta: {} };
+  return { version: 4, syncedAt: null, prices: {}, adjustments: {}, meta: {} };
 }
 
 export function toCacheDate(value: Date): string {
@@ -84,7 +106,7 @@ function toApiDate(value: Date): string {
 function isCache(value: unknown): value is StockPriceCache {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<StockPriceCache>;
-  return (candidate.version === 1 || candidate.version === 2 || candidate.version === 3)
+  return (candidate.version === 1 || candidate.version === 2 || candidate.version === 3 || candidate.version === 4)
     && typeof candidate.prices === 'object'
     && candidate.prices !== null;
 }
@@ -94,6 +116,7 @@ export function mergeStockPriceCache(
   quotes: StockPriceQuote[],
   syncedAt = new Date(),
   meta: Record<string, StockPriceMeta> = {},
+  adjustments: Record<string, StockDividendAdjustment[]> = {},
 ): StockPriceCache {
   const prices = { ...cache.prices };
 
@@ -105,10 +128,23 @@ export function mergeStockPriceCache(
     };
   });
 
+  const mergedAdjustments = { ...(cache.adjustments || {}) };
+  Object.entries(adjustments).forEach(([symbol, events]) => {
+    mergedAdjustments[symbol] = [...events]
+      .filter(event => (
+        /^\d{8}$/.test(event.date)
+        && Number.isFinite(event.factor)
+        && event.factor > 0
+        && event.factor <= 1
+      ))
+      .sort((left, right) => left.date.localeCompare(right.date));
+  });
+
   return {
-    version: 3,
+    version: 4,
     syncedAt: syncedAt.toISOString(),
     prices,
+    adjustments: mergedAdjustments,
     meta: { ...(cache.meta || {}), ...meta },
   };
 }
@@ -219,15 +255,17 @@ export function getSymbolsNeedingSync(
   earliestYmd?: string,
 ): string[] {
   const uniqueSymbols = Array.from(new Set(symbols.filter(Boolean)));
-  if (force || cache.version < 2) return uniqueSymbols;
+  if (force || cache.version < 4) return uniqueSymbols;
 
   return uniqueSymbols.filter(symbol => {
     const meta = cache.meta?.[symbol];
     const hasPrices = Object.keys(cache.prices[symbol] || {}).length > 0;
     if (!hasPrices || !meta?.lastAttemptAt) return true;
     if (meta.failureCount > 0) return true;
+    if (meta.adjustmentError) return true;
     // Still backfilling old trades even if today's recent prices succeeded.
     if (earliestYmd && (!meta.backfillFrom || meta.backfillFrom > earliestYmd)) return true;
+    if (earliestYmd && (!meta.adjustmentFrom || meta.adjustmentFrom > earliestYmd)) return true;
     return !isSameCacheDate(meta.lastAttemptAt, today);
   });
 }
@@ -256,6 +294,73 @@ export function getQuoteOnOrBefore(
   const date = dates[dates.length - 1];
   if (!date) return undefined;
   return { symbol, date, close: cache.prices[symbol][date] };
+}
+
+/** True when dividend history for this symbol was fetched and is usable. */
+export function hasDividendAdjustmentCoverage(
+  cache: StockPriceCache | null | undefined,
+  symbol: string | undefined,
+): boolean {
+  if (!cache || !symbol || !cache.adjustments) return false;
+  if (cache.meta?.[symbol]?.adjustmentError) return false;
+  return Array.isArray(cache.adjustments[symbol]);
+}
+
+/**
+ * Cumulative factor for ex-dates strictly after `fromExclusiveYmd` and on or
+ * before `throughYmd`. Returns 1 for symbols without adjustment coverage.
+ */
+export function getDividendAdjustmentFactor(
+  cache: StockPriceCache | null | undefined,
+  symbol: string | undefined,
+  fromExclusiveYmd: string,
+  throughYmd: string,
+): number {
+  if (!hasDividendAdjustmentCoverage(cache, symbol)) return 1;
+  const events = cache!.adjustments![symbol!] || [];
+  return events.reduce((factor, event) => (
+    event.date > fromExclusiveYmd
+    && event.date <= throughYmd
+    && Number.isFinite(event.factor)
+    && event.factor > 0
+    && event.factor <= 1
+      ? factor * event.factor
+      : factor
+  ), 1);
+}
+
+/** Put a raw historical quote on the total-return basis of `throughYmd`. */
+export function adjustQuoteForReturn(
+  cache: StockPriceCache | null | undefined,
+  symbol: string | undefined,
+  quote: StockPriceQuote,
+  throughYmd: string,
+): StockPriceQuote {
+  const factor = getDividendAdjustmentFactor(cache, symbol, quote.date, throughYmd);
+  return factor === 1 ? quote : { ...quote, close: quote.close * factor };
+}
+
+/** True when a cash dividend paid on `paymentDate` is already in adjusted prices. */
+export function isDividendEmbeddedInAdjustedPrices(
+  cache: StockPriceCache | null | undefined,
+  symbol: string | undefined,
+  paymentDate: string,
+): boolean {
+  if (!hasDividendAdjustmentCoverage(cache, symbol)) return false;
+  const events = cache!.adjustments![symbol!] || [];
+  return events.some(event => event.date <= paymentDate);
+}
+
+/** Get the last raw close on or before `ymd`, optionally adjusted to `throughYmd`. */
+export function getAdjustedQuoteOnOrBefore(
+  cache: StockPriceCache,
+  symbol: string,
+  ymd: string,
+  throughYmd = ymd,
+): StockPriceQuote | undefined {
+  const quote = getQuoteOnOrBefore(cache, symbol, ymd);
+  if (!quote) return undefined;
+  return adjustQuoteForReturn(cache, symbol, quote, throughYmd);
 }
 
 export function getLatestQuotes(
@@ -304,12 +409,10 @@ export function getPreviousQuotes(
   return result;
 }
 
-async function fetchSymbolPrices(
-  symbol: string,
-  startDate: Date,
-  options: { timeoutMs: number; retries: number; endDate?: Date },
-): Promise<StockPriceQuote[]> {
-  const url = `${API_BASE}?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(symbol)}&start_date=${toApiDate(startDate)}${options.endDate ? `&end_date=${toApiDate(options.endDate)}` : ''}`;
+async function fetchFinMindRows(
+  url: string,
+  options: { timeoutMs: number; retries: number },
+): Promise<any[]> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= options.retries; attempt += 1) {
     const controller = new AbortController();
@@ -322,16 +425,7 @@ async function fetchSymbolPrices(
       if (payload?.status !== 200 || payload?.msg !== 'success' || !Array.isArray(payload.data)) {
         throw new Error(payload?.msg || 'FinMind 回應失敗');
       }
-
-      return payload.data
-        .map((row: any) => ({
-          symbol: String(row.stock_id || symbol),
-          date: String(row.date || '').replace(/-/g, ''),
-          close: Number(row.close),
-        }))
-        .filter((quote: StockPriceQuote) => (
-          /^\d{8}$/.test(quote.date) && Number.isFinite(quote.close) && quote.close > 0
-        ));
+      return payload.data;
     } catch (error) {
       lastError = error instanceof Error && error.name === 'AbortError'
         ? new Error(`請求逾時（${options.timeoutMs}ms）`)
@@ -344,6 +438,92 @@ async function fetchSymbolPrices(
     }
   }
   throw lastError instanceof Error ? lastError : new Error('同步失敗');
+}
+
+async function fetchSymbolPrices(
+  symbol: string,
+  startDate: Date,
+  options: { timeoutMs: number; retries: number; endDate?: Date },
+): Promise<StockPriceQuote[]> {
+  const url = `${API_BASE}?dataset=TaiwanStockPrice&data_id=${encodeURIComponent(symbol)}&start_date=${toApiDate(startDate)}${options.endDate ? `&end_date=${toApiDate(options.endDate)}` : ''}`;
+  const rows = await fetchFinMindRows(url, options);
+  return rows
+    .map((row: any) => ({
+      symbol: String(row.stock_id || symbol),
+      date: String(row.date || '').replace(/-/g, ''),
+      close: Number(row.close),
+    }))
+    .filter((quote: StockPriceQuote) => (
+      /^\d{8}$/.test(quote.date) && Number.isFinite(quote.close) && quote.close > 0
+    ));
+}
+
+function normalizeApiDate(value: unknown): string | null {
+  if (typeof value !== 'string') return null;
+  const digits = value.replace(/-/g, '').trim();
+  return /^\d{8}$/.test(digits) ? digits : null;
+}
+
+async function fetchSymbolCashDividends(
+  symbol: string,
+  startDate: Date,
+  today: Date,
+  options: { timeoutMs: number; retries: number },
+): Promise<Array<{ date: string; cashPerShare: number }>> {
+  const url = `${API_BASE}?dataset=TaiwanStockDividend&data_id=${encodeURIComponent(symbol)}&start_date=${toApiDate(startDate)}&end_date=${toApiDate(today)}`;
+  const rows = await fetchFinMindRows(url, options);
+  const cashByExDate = new Map<string, number>();
+
+  rows.forEach((row: any) => {
+    const date = normalizeApiDate(row.CashExDividendTradingDate);
+    if (!date) return;
+    const cash = Number(row.CashEarningsDistribution || 0) + Number(row.CashStatutorySurplus || 0);
+    if (!Number.isFinite(cash) || cash <= 0) return;
+    cashByExDate.set(date, (cashByExDate.get(date) || 0) + cash);
+  });
+
+  return Array.from(cashByExDate.entries())
+    .map(([date, cashPerShare]) => ({ date, cashPerShare }))
+    .sort((left, right) => left.date.localeCompare(right.date));
+}
+
+/**
+ * Convert cash dividend rows into price-adjustment factors. Stock dividends
+ * are not adjusted here because they already add shares through zero-cost lots;
+ * only the cash portion should move historical closes.
+ */
+function buildDividendAdjustments(
+  cashDividends: Array<{ date: string; cashPerShare: number }>,
+  rawPrices: Record<string, number>,
+): StockDividendAdjustment[] {
+  const dates = Object.keys(rawPrices).filter(date => /^\d{8}$/.test(date)).sort();
+  const firstPriceDate = dates[0];
+
+  return cashDividends.flatMap(dividend => {
+    if (!/^\d{8}$/.test(dividend.date) || !(dividend.cashPerShare > 0)) return [];
+    let previousDate: string | undefined;
+    for (let index = dates.length - 1; index >= 0; index -= 1) {
+      if (dates[index] < dividend.date) {
+        previousDate = dates[index];
+        break;
+      }
+    }
+    // No quote exists before this ex-date, so no held position could cross it.
+    if (!previousDate) {
+      if (!firstPriceDate || dividend.date <= firstPriceDate) return [];
+      throw new Error(`缺少 ${dividend.date} 除息前收盤價`);
+    }
+    const previousClose = rawPrices[previousDate];
+    const factor = (previousClose - dividend.cashPerShare) / previousClose;
+    if (!Number.isFinite(factor) || factor <= 0 || factor > 1) {
+      throw new Error(`${dividend.date} 除息金額高於前收盤價`);
+    }
+    return [{
+      date: dividend.date,
+      cashPerShare: dividend.cashPerShare,
+      factor: Math.round(factor * 1e8) / 1e8,
+    }];
+  });
 }
 
 /** Get the latest quote, or the quote `pointsAgo` trading observations earlier. */
@@ -485,6 +665,7 @@ export async function syncStockPrices(
   const failedSymbols: string[] = [];
   const quotes: StockPriceQuote[] = [];
   const metaUpdates: Record<string, StockPriceMeta> = {};
+  const adjustmentUpdates: Record<string, StockDividendAdjustment[]> = {};
 
   const workerCount = Math.max(1, Math.min(options.concurrency || 4, pendingSymbols.length || 1));
   let cursor = 0;
@@ -512,6 +693,32 @@ export async function syncStockPrices(
         if (symbolQuotes.length > 0) updatedSymbols.push(symbol);
         const fetchedDates = symbolQuotes.map(quote => quote.date).sort();
         const cachedDates = Object.keys(cache.prices[symbol] || {}).sort();
+
+        const requestedYmd = earliestYmd || toCacheDate(startDate);
+        const adjustmentStartYmd = previousMeta?.adjustmentFrom
+          && previousMeta.adjustmentFrom < requestedYmd
+          ? previousMeta.adjustmentFrom
+          : requestedYmd;
+        let adjustmentSynced = false;
+        let adjustmentError: string | undefined;
+        try {
+          const cashDividends = await fetchSymbolCashDividends(
+            symbol,
+            ymdToDate(adjustmentStartYmd),
+            today,
+            fetchOptions,
+          );
+          const rawPrices: Record<string, number> = { ...(cache.prices[symbol] || {}) };
+          symbolQuotes.forEach(quote => {
+            rawPrices[quote.date] = quote.close;
+          });
+          adjustmentUpdates[symbol] = buildDividendAdjustments(cashDividends, rawPrices);
+          adjustmentSynced = true;
+        } catch (error: any) {
+          adjustmentError = error?.message || '除權息資料同步失敗';
+          errors.push(`${symbol} 除權息：${adjustmentError}`);
+        }
+
         metaUpdates[symbol] = {
           lastAttemptAt: today.toISOString(),
           lastSuccessAt: today.toISOString(),
@@ -521,6 +728,12 @@ export async function syncStockPrices(
           lastError: undefined,
           failureCount: 0,
           backfillFrom: needsBackfill ? earliestYmd : previousMeta?.backfillFrom,
+          adjustmentFrom: adjustmentSynced ? adjustmentStartYmd : previousMeta?.adjustmentFrom,
+          adjustmentLastAttemptAt: today.toISOString(),
+          adjustmentLastSuccessAt: adjustmentSynced
+            ? today.toISOString()
+            : previousMeta?.adjustmentLastSuccessAt,
+          adjustmentError,
         };
       } catch (error: any) {
         const message = error?.message || '同步失敗';
@@ -534,13 +747,17 @@ export async function syncStockPrices(
           lastError: message,
           failureCount: (previousMeta?.failureCount ?? 0) + 1,
           backfillFrom: previousMeta?.backfillFrom,
+          adjustmentFrom: previousMeta?.adjustmentFrom,
+          adjustmentLastAttemptAt: previousMeta?.adjustmentLastAttemptAt,
+          adjustmentLastSuccessAt: previousMeta?.adjustmentLastSuccessAt,
+          adjustmentError: previousMeta?.adjustmentError,
         };
       }
     }
   });
   await Promise.all(workers);
 
-  cache = mergeStockPriceCache(cache, quotes, today, metaUpdates);
+  cache = mergeStockPriceCache(cache, quotes, today, metaUpdates, adjustmentUpdates);
   try {
     await saveStockPriceCache(cache);
   } catch (error: any) {

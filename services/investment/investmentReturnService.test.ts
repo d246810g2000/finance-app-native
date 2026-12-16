@@ -22,6 +22,13 @@ function makeCache(prices: Record<string, Record<string, number>>): StockPriceCa
   return { version: 3, syncedAt: null, prices, meta: {} };
 }
 
+function makeAdjustedCache(
+  prices: Record<string, Record<string, number>>,
+  adjustments: NonNullable<StockPriceCache['adjustments']>,
+): StockPriceCache {
+  return { version: 4, syncedAt: null, prices, adjustments, meta: {} };
+}
+
 describe('investmentReturnService', () => {
   it('computes a simple Modified Dietz return without flows', () => {
     const result = computePortfolioPeriodReturn({
@@ -447,5 +454,102 @@ describe('investmentReturnService estimates', () => {
     expect(result.estimated).toBe(false);
     expect(result.qualityIssueCount).toBe(0);
     expect(result.estimateReasons).toEqual([]);
+  });
+});
+
+describe('investmentReturnService dividend restoration', () => {
+  const openingBuy = makeTrade({
+    id: 'opening',
+    date: '20251220',
+    side: 'buy',
+    name: '台積電',
+    symbol: '2330',
+    purchasePrice: 100,
+    shares: 10,
+  });
+  const dividend = {
+    id: 'div',
+    sourceId: 'div',
+    date: '20260120',
+    name: '台積電',
+    symbol: '2330',
+    shares: 10,
+    dividendPerShare: 5,
+    amount: 50,
+    expectedAmount: 50,
+    account: '股票',
+    ownership: 'personal' as const,
+    lineNumber: 1,
+    note: '',
+    project: '',
+  };
+  const restoredCache = makeAdjustedCache(
+    {
+      '2330': {
+        '20251231': 100,
+        '20260115': 95,
+        '20260131': 95,
+      },
+    },
+    {
+      '2330': [{ date: '20260115', cashPerShare: 5, factor: 0.95 }],
+    },
+  );
+
+  it('offsets an ex-dividend drop at the opening boundary', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [openingBuy],
+      priceCache: restoredCache,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.startValue).toBe(950);
+    expect(result.endValue).toBe(950);
+    expect(result.gain).toBe(0);
+    expect(result.returnPercent).toBe(0);
+    expect(result.estimated).toBe(false);
+  });
+
+  it('does not double count a dividend already embedded in adjusted prices', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [openingBuy],
+      dividends: [dividend],
+      priceCache: restoredCache,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.dividendFlows).toBe(0);
+    expect(result.netFlows).toBe(0);
+    expect(result.gain).toBe(0);
+    expect(result.returnPercent).toBe(0);
+  });
+
+  it('deflates a buy before the ex-date so its contribution uses the same basis', () => {
+    const result = computePortfolioPeriodReturn({
+      trades: [makeTrade({
+        id: 'buy-before-ex',
+        date: '20260105',
+        side: 'buy',
+        name: '台積電',
+        symbol: '2330',
+        purchasePrice: 100,
+        shares: 10,
+      })],
+      priceCache: restoredCache,
+      startDate: new Date(2026, 0, 1),
+      endDate: new Date(2026, 0, 31),
+      today: new Date(2026, 1, 1),
+    });
+
+    expect(result.startValue).toBe(0);
+    expect(result.endValue).toBe(950);
+    expect(result.buyFlows).toBe(950);
+    expect(result.netFlows).toBe(950);
+    expect(result.gain).toBe(0);
+    expect(result.returnPercent).toBe(0);
   });
 });

@@ -8,6 +8,7 @@ import {
   getTradingPointQuote,
   getFirstTradingYearQuote,
   getYearStartQuote,
+  adjustQuoteForReturn,
   StockPriceCache,
 } from '../../services/investment/stockPriceService';
 
@@ -143,6 +144,12 @@ export function buildInvestmentPerformanceViewModel(options: {
 
       const baselineShares = trades ? (sharesAt(baseline.date).get(holding.id) || 0) : holding.shares;
       const currentMarketValue = current.close * holding.shares;
+      const adjustedBaseline = adjustQuoteForReturn(
+        priceCache,
+        holding.symbol,
+        baseline,
+        current.date,
+      );
       const base = {
         id: holding.id,
         name: holding.name,
@@ -151,17 +158,17 @@ export function buildInvestmentPerformanceViewModel(options: {
         baselineShares,
         currentPrice: current.close,
         currentDate: current.date,
-        baselinePrice: baseline.close,
+        baselinePrice: adjustedBaseline.close,
         baselineDate: baseline.date,
         currentMarketValue: Math.round(currentMarketValue),
       };
       if (baselineShares <= 0) return base;
 
-      const marketValueChange = (current.close - baseline.close) * baselineShares;
+      const marketValueChange = (current.close - adjustedBaseline.close) * baselineShares;
 
       return {
         ...base,
-        changePercent: round(signedDividend(marketValueChange, baseline.close * baselineShares)),
+        changePercent: round(signedDividend(marketValueChange, adjustedBaseline.close * baselineShares)),
         marketValueChange: Math.round(marketValueChange),
       };
     });

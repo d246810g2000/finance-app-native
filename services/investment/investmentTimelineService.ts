@@ -1,5 +1,9 @@
 import { StockTrade } from './stockTradeService';
-import { getQuoteOnOrBefore, type StockPriceCache, type StockPriceQuote } from './stockPriceService';
+import {
+  getAdjustedQuoteOnOrBefore,
+  type StockPriceCache,
+  type StockPriceQuote,
+} from './stockPriceService';
 
 export type InvestmentAssetTimelineSource = 'close' | 'estimate' | 'missing';
 
@@ -105,6 +109,7 @@ export function computeInvestmentAssetTimeline(
   const balances = new Map<string, { symbolKey: string; shares: number }>();
   const lastTradePrice = new Map<string, number>();
   const timeline: InvestmentAssetTimelinePoint[] = [];
+  const adjustmentAnchorYmd = throughYmd || monthEndYmd(lastMonth);
 
   for (let month = firstMonth; month.localeCompare(lastMonth) <= 0; month = nextMonth(month)) {
     tradesByMonth.get(month)?.forEach(trade => {
@@ -133,7 +138,12 @@ export function computeInvestmentAssetTimeline(
       if (balance.shares <= 0) return sum;
 
       const cached = priceCache
-        ? getQuoteOnOrBefore(priceCache, balance.symbolKey, ceiling)
+        ? getAdjustedQuoteOnOrBefore(
+          priceCache,
+          balance.symbolKey,
+          ceiling,
+          adjustmentAnchorYmd,
+        )
         : undefined;
       // Legacy callers only pass the latest quote; never apply it to older months.
       const latest = !priceCache && month === lastMonth

@@ -1,5 +1,11 @@
 import type { StockPriceCache, StockPriceQuote } from './stockPriceService';
-import { getQuoteOnOrBefore } from './stockPriceService';
+import {
+  adjustQuoteForReturn,
+  getDividendAdjustmentFactor,
+  getQuoteOnOrBefore,
+  hasDividendAdjustmentCoverage,
+  isDividendEmbeddedInAdjustedPrices,
+} from './stockPriceService';
 import { buildPortfolio } from './portfolioService';
 import type { StockTrade } from './stockTradeService';
 import type { StockDividend } from './stockTradeService';
@@ -82,27 +88,34 @@ function previousYmd(ymd: string): string {
   return toYmd(date);
 }
 
-function valueHoldings(
+function collectQuotesOnOrBefore(
   trades: StockTrade[],
   priceCache: StockPriceCache | null | undefined,
   ymd: string,
-  includeDate = true,
-  quoteYmd = ymd,
+): Record<string, StockPriceQuote> {
+  const quotes: Record<string, StockPriceQuote> = {};
+  if (!priceCache) return quotes;
+  new Set(
+    trades
+      .map(trade => trade.symbol)
+      .filter((symbol): symbol is string => Boolean(symbol)),
+  ).forEach(symbol => {
+    const quote = getQuoteOnOrBefore(priceCache, symbol, ymd);
+    if (quote) quotes[symbol] = quote;
+  });
+  return quotes;
+}
+
+function valueHoldings(
+  trades: StockTrade[],
+  ymd: string,
+  includeDate: boolean,
+  quotes: Record<string, StockPriceQuote>,
 ): { value: number; unpricedCost: number; unpricedCount: number } {
   const scoped = trades.filter(trade => (
     trade.shares > 0 && (includeDate ? trade.date <= ymd : trade.date < ymd)
   ));
   if (scoped.length === 0) return { value: 0, unpricedCost: 0, unpricedCount: 0 };
-
-  const quotes: Record<string, StockPriceQuote> = {};
-  new Set(
-    scoped
-      .map(trade => trade.symbol)
-      .filter((symbol): symbol is string => Boolean(symbol)),
-  ).forEach(symbol => {
-    const quote = priceCache ? getQuoteOnOrBefore(priceCache, symbol, quoteYmd) : undefined;
-    if (quote) quotes[symbol] = quote;
-  });
 
   const portfolio = buildPortfolio(scoped, quotes);
   return portfolio.positions.reduce((totals, position) => {
@@ -137,14 +150,36 @@ export function computePortfolioPeriodReturn(
 
   // The opening value is the last close *before* the period, so the first
   // day's move belongs to the period being measured.
-  const start = valueHoldings(
+  const endQuotes = collectQuotesOnOrBefore(input.trades, input.priceCache, endYmd);
+  // Dividend-restored symbols are put on the period-end total-return basis.
+  // Symbols without adjustment coverage stay on raw closes.
+  const adjustmentAnchorBySymbol = new Map<string, string>();
+  Object.entries(endQuotes).forEach(([symbol, quote]) => {
+    if (hasDividendAdjustmentCoverage(input.priceCache, symbol)) {
+      adjustmentAnchorBySymbol.set(symbol, quote.date);
+    }
+  });
+  const rawStartQuotes = collectQuotesOnOrBefore(
     input.trades,
     input.priceCache,
-    startYmd,
-    false,
     previousYmd(startYmd),
   );
-  const end = valueHoldings(input.trades, input.priceCache, endYmd);
+  const startQuotes: Record<string, StockPriceQuote> = {};
+  Object.entries(rawStartQuotes).forEach(([symbol, quote]) => {
+    const anchor = adjustmentAnchorBySymbol.get(symbol);
+    startQuotes[symbol] = anchor
+      ? adjustQuoteForReturn(input.priceCache, symbol, quote, anchor)
+      : quote;
+  });
+
+  const start = valueHoldings(input.trades, startYmd, false, startQuotes);
+  const end = valueHoldings(input.trades, endYmd, true, endQuotes);
+  const flowFactor = (symbol: string | undefined, date: string): number => {
+    if (!symbol) return 1;
+    const anchor = adjustmentAnchorBySymbol.get(symbol);
+    if (!anchor) return 1;
+    return getDividendAdjustmentFactor(input.priceCache, symbol, date, anchor);
+  };
 
   const inPeriod = (date: string) => date >= startYmd && date <= endYmd;
   const flowWeight = (date: string) => {
@@ -166,17 +201,19 @@ export function computePortfolioPeriodReturn(
   input.trades.forEach(trade => {
     if (!inPeriod(trade.date)) return;
     const fee = trade.fee || 0;
+    const factor = flowFactor(trade.symbol, trade.date);
     if (trade.side === 'buy') {
-      // Fee is cash out on top of the traded principal.
-      const contribution = trade.amount + fee;
+      // Fee is cash out on top of the traded principal. Deflate flows that
+      // predate an ex-date onto the period-end total-return basis.
+      const contribution = (trade.amount + fee) * factor;
       buyFlows += contribution;
       weightedFlows += contribution * flowWeight(trade.date);
     } else {
       // Prefer the reconciled net cash (轉帳 + 投資收入 − 投資支出 − 手續費);
       // the note principal minus fee is only a fallback.
-      const withdrawal = trade.cashProceeds !== undefined
+      const withdrawal = (trade.cashProceeds !== undefined
         ? trade.cashProceeds
-        : trade.amount - fee;
+        : trade.amount - fee) * factor;
       sellFlows += withdrawal;
       weightedFlows -= withdrawal * flowWeight(trade.date);
     }
@@ -184,8 +221,28 @@ export function computePortfolioPeriodReturn(
 
   (input.dividends || []).forEach(dividend => {
     if (!inPeriod(dividend.date)) return;
-    dividendFlows += dividend.amount;
-    weightedFlows -= dividend.amount * flowWeight(dividend.date);
+    const anchor = dividend.symbol
+      ? adjustmentAnchorBySymbol.get(dividend.symbol)
+      : undefined;
+    // Adjusted closes already include the cash dividend; counting the payment
+    // as a withdrawal again would double-count the return.
+    if (anchor && isDividendEmbeddedInAdjustedPrices(
+      input.priceCache,
+      dividend.symbol,
+      dividend.date,
+    )) {
+      return;
+    }
+    const amount = anchor && dividend.symbol
+      ? dividend.amount * getDividendAdjustmentFactor(
+        input.priceCache,
+        dividend.symbol,
+        dividend.date,
+        anchor,
+      )
+      : dividend.amount;
+    dividendFlows += amount;
+    weightedFlows -= amount * flowWeight(dividend.date);
   });
 
   const netFlows = buyFlows - sellFlows - dividendFlows;

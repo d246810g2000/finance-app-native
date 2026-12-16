@@ -194,6 +194,45 @@ describe('investmentTimelineService', () => {
     ]);
   });
 
+  it('restores cash dividends so month-end holdings do not show a fake ex-dividend drop', () => {
+    const trades = [
+      makeTrade({
+        id: 'buy',
+        date: '20251220',
+        side: 'buy',
+        name: '台積電',
+        symbol: '2330',
+        purchasePrice: 100,
+        shares: 10,
+      }),
+    ];
+    const cache: StockPriceCache = {
+      version: 4,
+      syncedAt: null,
+      prices: {
+        '2330': {
+          '20251231': 100,
+          '20260115': 95,
+          '20260131': 95,
+        },
+      },
+      adjustments: {
+        '2330': [{ date: '20260115', cashPerShare: 5, factor: 0.95 }],
+      },
+      meta: {},
+    };
+
+    expect(computeInvestmentAssetTimeline(
+      trades,
+      {},
+      new Date(2026, 0, 31),
+      cache,
+    )).toEqual([
+      { month: '2025-12', value: 950, source: 'close' },
+      { month: '2026-01', value: 950, source: 'close' },
+    ]);
+  });
+
   it('marks months that use trade-price estimates or have no price at all', () => {
     const trades = [
       makeTrade({
